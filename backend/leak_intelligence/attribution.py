@@ -35,6 +35,7 @@ from .uncertainty import (
 
 # v1.2.0 (D046): GhostTrace scores are uncalibrated rankings -> score_kind=heuristic_score, never a posterior.
 PAPER_SCORE_METHOD = "GhostTrace tempered-softmax ranking (uncalibrated)"
+SEMANTIC_CHANGE_FLAGS = frozenset({"numeric_or_unit_changed", "negation_changed", "operator_changed"})
 SETTER_SCORE_METHOD = "GhostTrace setter ranking (uncalibrated)"
 
 
@@ -176,11 +177,18 @@ class SourceAttributionEngine:
         ordered_leak_qids: list[str] = []
         decoy_or_unmatched = 0
         total_unique_items = 0
+        semantic_altered = 0
 
         for m in matches:
             if m.duplicate_of_index is not None:
                 continue
             total_unique_items += 1
+            if m.match_type is LeakItemMatchType.EDITED and set(m.meaningful_changes) & SEMANTIC_CHANGE_FLAGS:
+                # Changed numbers / negation / operators make it a different question (e.g. a fabricated
+                # near-variant of a templated item). Keep it as evidence but never as attribution support.
+                semantic_altered += 1
+                decoy_or_unmatched += 1
+                continue
             if m.match_type in (LeakItemMatchType.EXACT, LeakItemMatchType.EDITED) and m.question_id:
                 if m.question_id not in seen_qids:
                     seen_qids.add(m.question_id)
@@ -209,6 +217,11 @@ class SourceAttributionEngine:
         ]
         if fingerprints.notes:
             limitations.extend(fingerprints.notes)
+        if semantic_altered:
+            conflicting.append(
+                f"{semantic_altered}/{total_items} items resemble bank questions but change numbers, negation or "
+                "operators; they were not used as attribution evidence (possible fabricated near-variants)."
+            )
 
         # Short-circuit: fabricated or zero matches
         if num_matched == 0 or (num_matched / total_items) < 0.15:
