@@ -4,7 +4,7 @@
   "frozen_at": "2026-12-10T12:00:00Z",
   "merkle_root_sha256": "992e5c1d27e79e808df2c48f103420ac73b0c870e14c585d3d6b12927eb6290b",
   "num_assignments": 500,
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "signature_b64": "kT6EUX5F39vafZnu2inQhnJo2+f4S5Ppcjvgwxkgq4uNfqMvydfZd9bn6ZjMsUHbw1nLstlwV+frbG+eZ3jrIA==",
   "signer_key_id": "central-ed25519-fixture"
 }

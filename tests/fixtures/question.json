@@ -3,37 +3,37 @@
     "options": [
       {
         "label": "A",
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "text": "Synthetic option A for Q0001"
       },
       {
         "label": "B",
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "text": "Synthetic option B for Q0001"
       },
       {
         "label": "C",
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "text": "Synthetic option C for Q0001"
       },
       {
         "label": "D",
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "text": "Synthetic option D for Q0001"
       }
     ],
     "question_id": "Q0001",
-    "schema_version": "1.1.0",
+    "schema_version": "1.2.0",
     "stem": "[SYNTHETIC] Placeholder question 1 for topic T01. Which option is correct?",
     "topic_id": "T01"
   },
   "protected": {
-    "content_sha256": "7dc1761fc971a596937eb95f2f3d6966d0b7da9a6fe9e180e44155fc81cbbf4f",
+    "content_sha256": "35b878c57bba8b31268d53dfe25614658422899f4cdc1318d52fe215f172ed24",
     "correct_option": "B",
     "difficulty": -1.63,
     "question_id": "Q0001",
-    "schema_version": "1.1.0",
+    "schema_version": "1.2.0",
     "setter_id": "S01"
   },
-  "schema_version": "1.1.0"
+  "schema_version": "1.2.0"
 }

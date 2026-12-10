@@ -47,8 +47,8 @@
           "type": "string"
         },
         "schema_version": {
-          "const": "1.1.0",
-          "default": "1.1.0",
+          "const": "1.2.0",
+          "default": "1.2.0",
           "title": "Schema Version",
           "type": "string"
         }
@@ -89,8 +89,8 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "1.1.0",
-      "default": "1.1.0",
+      "const": "1.2.0",
+      "default": "1.2.0",
       "title": "Schema Version",
       "type": "string"
     }
@@ -103,5 +103,5 @@
   ],
   "title": "AssignmentProof",
   "type": "object",
-  "x-schema-version": "1.1.0"
+  "x-schema-version": "1.2.0"
 }

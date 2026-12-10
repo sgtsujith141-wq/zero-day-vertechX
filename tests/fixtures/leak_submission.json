@@ -24,6 +24,6 @@
   ],
   "leak_id": "LK-0001",
   "received_at": "2026-12-10T12:00:00Z",
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "source_description": "SYNTHETIC fixture: 20 items, 2 decoys"
 }

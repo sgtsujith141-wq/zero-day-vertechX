@@ -6,7 +6,7 @@
     "package_sha256": "92254bf6cc0d134c3509b5468879a5733c641bc9208ba5ca6d6eb1c60da9edf1",
     "paper_sha256": "62e756f2886a20e3a44368f0ea0214137f834b5d2e8d1afc44bd9f948722a4e1",
     "release_at": "2026-12-12T09:00:00Z",
-    "schema_version": "1.1.0"
+    "schema_version": "1.2.0"
   },
   "leaf_sha256": "18e772dc4e0068e95cfdb93c54850af99b2d3fe1c4a3656ad4d7ec6673036d4f",
   "merkle_root_sha256": "992e5c1d27e79e808df2c48f103420ac73b0c870e14c585d3d6b12927eb6290b",
@@ -14,5 +14,5 @@
     "R:0baff9fd639f6c71bfcbb5fb5782c51fe8ec717678a55e6cb1af7cdc0fe9866c",
     "L:eb2ffb36a6b01a7767512475848cc1f6afde9447efecd331be38e094d8b69817"
   ],
-  "schema_version": "1.1.0"
+  "schema_version": "1.2.0"
 }

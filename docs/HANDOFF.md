@@ -4,6 +4,12 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-S12 — Shared schema v1.2.0 uncertainty contract · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/schema-v1.2.0` (from `e9b1f84`). Kept off `m1/phase5-m3-integration` until M3 migrates, so the integration branch stays working.
+- `ScoreKind`, `HeuristicScore`, `CalibratedPosterior`; `PaperAttribution`/`SetterAttribution`/`LeakReport.score_kind`; strict validation; schemas and fixtures regenerated (`export --check` up to date). D046, docs/SCHEMA_V1_2_MIGRATION.md.
+- Results on this branch: M1 + schema tests pass (see the commit message); `tests/leak_intelligence` 29 failed / 51 passed, all due to M3's v1.1.0 field construction (expected, migration listed). `/leaks` with real GhostTrace fails until M3 migrates.
+- GhostResponse unchanged and advisory.
+
 ## M1-P5c — M2 takeover: GhostForge wired end to end · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 Working tree on `m1/phase5-m3-integration` (UNCOMMITTED, awaiting Sujith's authorization). M2's remote `cacf5ca` contains no GhostForge changes beyond `d462751` (it only merges M1 `d622dd9`). Nishu's reported "five follow-up files" are NOT on the remote.
 - `POST /papers:generate` (real M2 factories → same gate, no fixture fallback, 501 if absent) and `GET /analytics/papers` (aggregates for M4). D045.
