@@ -1,0 +1,161 @@
+"""Benchmarking harness for GhostTrace on held-out synthetic leaks."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Sequence
+
+from backend.schemas.models import LeakItemMatchType, LeakSourceClass
+
+from .investigator import GhostTraceInvestigator
+from .simulator import SyntheticExamWorld, generate_synthetic_case, generate_synthetic_world
+from .uncertainty import compute_ece_and_brier
+
+DEFAULT_BENCHMARK_SCENARIOS = (
+    "clean_single_paper",
+    "partial_leak",
+    "min_20_question_leak",
+    "max_90_question_leak",
+    "mixed_two_papers",
+    "mixed_three_papers",
+    "word_edits_10pct",
+    "decoys_20pct",
+    "reordered_leak",
+    "setter_memory_leak",
+    "fabricated_leak",
+    "duplicate_questions_leak",
+    "forged_paper_id_leak",
+    "rare_source_questions",
+)
+
+
+@dataclass(frozen=True)
+class BenchmarkReport:
+    num_cases: int
+    num_questions: int
+    num_papers: int
+    match_precision: float
+    match_recall: float
+    match_f1: float
+    source_top1_accuracy: float
+    source_top3_accuracy: float
+    mixed_set_precision: float
+    mixed_set_recall: float
+    setter_accuracy: float
+    fabricated_rejection_rate: float
+    false_positive_attribution_rate: float
+    abstention_rate: float
+    mean_latency_ms: float
+    ece: float
+    brier_score: float
+
+
+def run_benchmark(
+    *,
+    world: SyntheticExamWorld | None = None,
+    scenarios: Sequence[str] = DEFAULT_BENCHMARK_SCENARIOS,
+    eval_seed: int = 999,
+) -> BenchmarkReport:
+    """Run held-out synthetic benchmark and return measured metrics."""
+    if world is None:
+        world = generate_synthetic_world(num_questions=3000, num_centres=500, seed=42)
+
+    inv = GhostTraceInvestigator()
+    # Warm index once, then measure per-case investigation latency
+    tp = fp = fn = 0
+    single_total = single_top1 = single_top3 = 0
+    mixed_prec_sum = mixed_rec_sum = mixed_count = 0.0
+    setter_total = setter_ok = 0
+    fab_total = fab_rejected = fab_fp = 0
+    abstained = 0
+    latencies_ms: list[float] = []
+    cal_preds: list[tuple[float, int]] = []
+
+    for i, sc in enumerate(scenarios):
+        case = generate_synthetic_case(world, sc, leak_id=f"LK-B{i + 1:03d}", seed=eval_seed + i)
+        t0 = time.perf_counter()
+        report = inv.investigate(case.submission, world.bank, world.papers, world.assignments)
+        latencies_ms.append((time.perf_counter() - t0) * 1000.0)
+
+        # Item matching precision/recall
+        for m, true_qid in zip(report.item_matches, case.ground_truth.true_question_ids):
+            pred_matched = m.match_type in (LeakItemMatchType.EXACT, LeakItemMatchType.EDITED) and m.question_id is not None
+            if true_qid is not None:
+                if pred_matched and m.question_id == true_qid:
+                    tp += 1
+                elif pred_matched:
+                    fp += 1
+                    fn += 1
+                else:
+                    fn += 1
+            else:
+                if pred_matched:
+                    fp += 1
+
+        if report.source_class == LeakSourceClass.INCONCLUSIVE:
+            abstained += 1
+
+        pred_pids = [p.paper_id for p in report.paper_attributions]
+        gt_pids = set(case.ground_truth.source_paper_ids)
+
+        if case.ground_truth.expected_source_class == "single_paper":
+            single_total += 1
+            if pred_pids and pred_pids[0] in gt_pids:
+                single_top1 += 1
+            if any(pid in gt_pids for pid in pred_pids[:3]):
+                single_top3 += 1
+            if report.paper_attributions:
+                top_pa = report.paper_attributions[0]
+                cal_preds.append((top_pa.posterior, 1 if top_pa.paper_id in gt_pids else 0))
+
+        elif case.ground_truth.expected_source_class == "mixed_papers":
+            mixed_count += 1
+            pset = set(pred_pids)
+            if pset:
+                mixed_prec_sum += len(pset & gt_pids) / len(pset)
+            if gt_pids:
+                mixed_rec_sum += len(pset & gt_pids) / len(gt_pids)
+
+        elif case.ground_truth.expected_source_class == "setter_memory":
+            setter_total += 1
+            pred_sid = report.setter_attributions[0].setter_id if report.setter_attributions else None
+            if report.source_class == LeakSourceClass.SETTER_MEMORY and pred_sid in case.ground_truth.source_setter_ids:
+                setter_ok += 1
+
+        elif case.ground_truth.expected_source_class == "fabricated":
+            fab_total += 1
+            if report.source_class in (LeakSourceClass.FABRICATED, LeakSourceClass.INCONCLUSIVE):
+                fab_rejected += 1
+            else:
+                fab_fp += 1
+
+    prec = tp / max(tp + fp, 1)
+    rec = tp / max(tp + fn, 1)
+    f1 = (2 * prec * rec) / max(prec + rec, 1e-9)
+    ece, brier = compute_ece_and_brier(cal_preds)
+
+    return BenchmarkReport(
+        num_cases=len(scenarios),
+        num_questions=len(world.bank),
+        num_papers=len(world.papers),
+        match_precision=round(prec, 4),
+        match_recall=round(rec, 4),
+        match_f1=round(f1, 4),
+        source_top1_accuracy=round(single_top1 / max(single_total, 1), 4),
+        source_top3_accuracy=round(single_top3 / max(single_total, 1), 4),
+        mixed_set_precision=round(mixed_prec_sum / max(mixed_count, 1.0), 4),
+        mixed_set_recall=round(mixed_rec_sum / max(mixed_count, 1.0), 4),
+        setter_accuracy=round(setter_ok / max(setter_total, 1), 4),
+        fabricated_rejection_rate=round(fab_rejected / max(fab_total, 1), 4),
+        false_positive_attribution_rate=round(fab_fp / max(fab_total, 1), 4),
+        abstention_rate=round(abstained / max(len(scenarios), 1), 4),
+        mean_latency_ms=round(sum(latencies_ms) / max(len(latencies_ms), 1), 2),
+        ece=ece,
+        brier_score=brier,
+    )
+
+
+if __name__ == "__main__":
+    rep = run_benchmark()
+    print(rep)

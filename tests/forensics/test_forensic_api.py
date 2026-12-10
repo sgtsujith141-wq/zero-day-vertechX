@@ -204,4 +204,9 @@ def test_leaks_endpoint_with_real_ghosttrace_when_merged(post):
     assert r.status_code == 200, r.text[:500]
     report = LeakReport.model_validate(r.json()["report"])
     assert report.leak_id == "L-REAL" and report.num_items == 25
+    j = r.json()
+    assert j["adapter_mode"] == "investigate_with_evidence(leak, bank, papers, assignments)"
+    assert j["evidence_bundle_id"] and "detailed_matches" not in r.text  # bundle vaulted, not returned
+    m = c.get(f"/api/v1/exams/{EXAM}/evidence/{j['evidence_bundle_id']}", headers=c.h["investigator"])
+    assert m.status_code == 200 and items[0] not in m.text  # metadata only, no content
 

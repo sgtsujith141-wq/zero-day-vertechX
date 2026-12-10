@@ -84,4 +84,3 @@ def overlap_stats(trios) -> dict:
     return {"pairs": len(vals), "max_overlap": max(vals) if vals else 0,
             "mean_overlap": round(sum(vals) / len(vals), 4) if vals else 0.0,
             "zero_overlap_pairs": sum(v == 0 for v in vals)}
-

@@ -8,13 +8,16 @@ from scripts.simulate_release import run_simulation
 pytestmark = pytest.mark.slow
 
 
-def test_too_short_lead_is_reported_as_not_tested(tmp_path):
+def test_tiny_lead_never_reports_an_unexecuted_probe_as_passed(tmp_path):
+    """1 s lead (the time service refuses T <= now, so overrun cannot be forced deterministically).
+    Whichever way the race goes, the report must be honest and the time lock must hold."""
     rep = run_simulation(tmp_path / "short", lead_s=1, n_centres=6, n_offline=2)
     adv = rep["adversarial"]
-    assert adv["early_release_blocked"] != True  # noqa: E712 — explicitly NOT a pass
-    assert str(adv["early_release_blocked"]).startswith("not tested")
-    assert rep["seconds_before_T_when_ready"] <= 0 < rep["provisioning_s"]
-    # the time lock itself still held: everything released only after T
+    if adv["early_release_blocked"] is True:   # probe executed before T and was refused
+        assert adv["all_trustees_plus_centre_before_T"] == "blocked (no time factor)"
+    else:                                      # provisioning overran T: explicitly NOT a pass
+        assert str(adv["early_release_blocked"]).startswith("not tested")
+        assert "all_trustees_plus_centre_before_T" not in adv
     assert rep["online"]["success_rate"] == 1.0 and rep["offline"]["success_rate"] == 1.0
 
 

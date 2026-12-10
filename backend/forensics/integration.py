@@ -208,12 +208,20 @@ def build_forensic_context(system, *, max_upload_bytes: int = 10 * 1024 * 1024) 
 
 
 # ---------------------------------------------------------------------------- M3 factories
+_FACTORY_MODULES = ("backend.leak_intelligence", "backend.leak_intelligence.brain", "backend.leak_intelligence.response")
+
+
 def _factory(name: str):
-    try:
-        mod = importlib.import_module("backend.leak_intelligence")
-    except ImportError:
-        return None
-    return getattr(mod, name, None)
+    """Find M3's factory by name in the package or its brain/response subpackages (M3 exports there)."""
+    for modname in _FACTORY_MODULES:
+        try:
+            mod = importlib.import_module(modname)
+        except ImportError:
+            continue
+        f = getattr(mod, name, None)
+        if f is not None:
+            return f
+    return None
 
 
 def load_investigator():
@@ -228,20 +236,61 @@ def load_investigator():
     return inv
 
 
-def load_ghostbrain(context: ForensicContext):
-    """Construct GhostBrain via make_ghostbrain(). Signature-agnostic: passes the context as
-    ``context=`` if the factory accepts it, else calls it bare and uses ``bind(context)`` if present."""
+class GatedExamDataProvider:
+    """M1's ExamDataProvider for GhostBrain: exam data only through ForensicContext.forensic_inputs,
+    i.e. the same release-state gate, grant rules and access audit as GhostTrace."""
+
+    def __init__(self, context: ForensicContext, actor: Actor = GHOSTBRAIN):
+        self.__context = context
+        self.__actor = actor
+
+    def get_exam_data(self, exam_id: str):
+        inputs = self.__context.forensic_inputs(exam_id, self.__actor)
+        return list(inputs.bank), list(inputs.papers), list(inputs.assignments)
+
+
+def load_ghostbrain(context: ForensicContext, *, db_path=None):
+    """Construct GhostBrain via make_ghostbrain() WITHOUT silent synthetic fallbacks.
+
+    * factory accepts ``context`` -> ``f(context=context)``
+    * factory accepts ``data_provider`` (M3 actual, feb2664) -> gated M1 provider, persistent ``db_path``
+      (required) and ``synthetic_mode=False`` when that parameter exists
+    * otherwise -> IntegrationPending (never a brain wired to synthetic data or an in-memory store)."""
     f = _factory("make_ghostbrain")
     if f is None:
         return None
     params = inspect.signature(f).parameters
     if "context" in params:
         return f(context=context)
-    brain = f()
-    if hasattr(brain, "bind"):
-        brain.bind(context)
-    return brain
+    if "data_provider" in params:
+        if db_path is None and "db_path" in params:
+            raise IntegrationPending("GhostBrain needs a persistent db_path; refusing the in-memory default")
+        kw = {"data_provider": GatedExamDataProvider(context)}
+        if "db_path" in params:
+            kw["db_path"] = db_path
+        if "synthetic_mode" in params:
+            kw["synthetic_mode"] = False
+        return f(**kw)
+    raise IntegrationPending("make_ghostbrain() accepts neither context nor data_provider; "
+                             "refusing to construct GhostBrain on its synthetic defaults")
 
+
+
+def _evidence_mode(investigator) -> str:
+    """Dispatch on the ACTUAL signature, never on the method name alone."""
+    fn = getattr(investigator, "investigate_with_evidence", None)
+    if fn is None:
+        return "investigate"
+    try:
+        params = [p for p in inspect.signature(fn).parameters.values()
+                  if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    except (TypeError, ValueError):
+        return "investigate"
+    if len(params) == 2:
+        return "investigate_with_evidence(leak, inputs)"
+    if len(params) == 4:
+        return "investigate_with_evidence(leak, bank, papers, assignments)"
+    return "investigate"
 
 class GhostTraceAdapter:
     """Runs M3's investigator on authorised, exam-scoped inputs. Does not alter its algorithm or output."""
@@ -259,19 +308,26 @@ class GhostTraceAdapter:
         submission = json.dumps(leak.model_dump(mode="json"), sort_keys=True).encode()
         stored = self.context.vault.store(exam_id, submission, actor, declared_media_type="application/json",
                                           original_name="leak_submission.json")
-        if hasattr(self.investigator, "investigate_with_evidence"):
+        bank, papers, assignments = list(inputs.bank), list(inputs.papers), list(inputs.assignments)
+        bundle_id = None
+        mode = _evidence_mode(self.investigator)
+        if mode == "investigate_with_evidence(leak, inputs)":       # M1-proposed optional form
             report = self.investigator.investigate_with_evidence(leak, inputs)
-            mode = "investigate_with_evidence"
+        elif mode == "investigate_with_evidence(leak, bank, papers, assignments)":  # M3 GhostTrace actual form
+            report, bundle = self.investigator.investigate_with_evidence(leak, bank, papers, assignments)
+            if hasattr(bundle, "to_dict"):  # central-only artefact (may hold matched content): vault, never HTTP
+                raw = json.dumps(bundle.to_dict(), sort_keys=True, default=str).encode()
+                bundle_id = self.context.vault.store(exam_id, raw, actor, declared_media_type="application/json",
+                                                     original_name="ghosttrace_evidence_bundle.json").evidence_id
         else:
-            report = self.investigator.investigate(leak, list(inputs.bank), list(inputs.papers), list(inputs.assignments))
-            mode = "investigate"
+            report = self.investigator.investigate(leak, bank, papers, assignments)
         if not isinstance(report, LeakReport) or report.exam_id != exam_id or report.leak_id != leak.leak_id:
             raise TypeError("investigator returned an invalid LeakReport for this leak")
         self.context._audit(exam_id, {"access_op": "leak_investigated", "leak_id": leak.leak_id,
                                       "report_id": report.report_id, "source_class": report.source_class.value,
                                       "evidence_id": stored.evidence_id, "actor_role": actor.role})
         return {"report": report.model_dump(mode="json"), "adapter_mode": mode,
-                "submission_evidence_id": stored.evidence_id,
+                "submission_evidence_id": stored.evidence_id, "evidence_bundle_id": bundle_id,
                 "evidence_context": {"release_evidence_sha256": inputs.release_evidence.snapshot_sha256,
                                      "audit_snapshot_sha256": inputs.audit.snapshot_sha256,
                                      "access_basis": inputs.access_basis},

@@ -43,7 +43,6 @@ def test_real_factory_when_present():
 def test_context_surface_and_inputs(tmp_path):
     env = to_state(build(tmp_path, 6, 2), "RELEASE_READY")
     ctx = build_forensic_context(env.system)
-    assert load_ghostbrain(ctx) is None
     assert not hasattr(ctx, "system")  # no public handle to mutating system methods
     with pytest.raises(ForensicAccessDenied):
         ctx.forensic_inputs(EXAM, Actor("investigator", "i"))
@@ -81,5 +80,44 @@ def test_adapter_prefers_evidence_aware_method(tmp_path):
     from backend.schemas.models import LeakSubmission
     leak = LeakSubmission(leak_id="L2", exam_id=EXAM, received_at="2027-03-01T10:00:00Z", items=["x"] * 20)
     out = GhostTraceAdapter(EvidenceAware(), ctx).investigate(EXAM, leak, Actor("investigator", "i"))
-    assert out["adapter_mode"] == "investigate_with_evidence" and seen["confirmed"] == 0
+    assert out["adapter_mode"] == "investigate_with_evidence(leak, inputs)" and seen["confirmed"] == 0
     assert "not findings of guilt" in out["interpretation"]
+
+
+def test_ghostbrain_loader_unavailable(tmp_path, monkeypatch):
+    import backend.forensics.integration as integ
+    monkeypatch.setattr(integ, "_factory", lambda name: None)
+    ctx = build_forensic_context(build(tmp_path, 2, 0).system)
+    assert load_ghostbrain(ctx) is None
+
+
+def test_ghostbrain_loader_refuses_synthetic_defaults(tmp_path, monkeypatch):
+    import backend.forensics.integration as integ
+    from backend.forensics.integration import IntegrationPending
+    ctx = build_forensic_context(build(tmp_path, 2, 0).system)
+    monkeypatch.setattr(integ, "_factory", lambda name: (lambda: object()))
+    with pytest.raises(IntegrationPending):
+        load_ghostbrain(ctx)
+
+
+def test_real_ghostbrain_wired_non_synthetic_and_gated(tmp_path):
+    """M3's real make_ghostbrain(): persistent store, synthetic_mode False, data only via the M1 gate.
+    SKIPPED when M3 is not merged."""
+    import importlib
+    if not hasattr(importlib.import_module("backend.leak_intelligence.brain.orchestrator"), "make_ghostbrain"):
+        pytest.skip("M3 GhostBrain not merged")
+    from backend.forensics.integration import IntegrationPending
+    import backend.forensics.integration as integ
+    monkey = integ._factory("make_ghostbrain")
+    assert monkey is not None
+    env = to_state(build(tmp_path, 6, 2), "RELEASE_READY")
+    ctx = build_forensic_context(env.system)
+    with pytest.raises(IntegrationPending):
+        load_ghostbrain(ctx)  # no persistent db -> refused, never in-memory
+    brain = load_ghostbrain(ctx, db_path=tmp_path / "ghostbrain.sqlite3")
+    assert brain.config.synthetic_mode is False
+    provider = brain.data_provider
+    assert isinstance(provider, integ.GatedExamDataProvider)
+    with pytest.raises(Exception):  # GhostBrain role has no content access (D033): fails closed
+        provider.get_exam_data(EXAM)
+
