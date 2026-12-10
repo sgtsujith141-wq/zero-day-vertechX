@@ -36,7 +36,11 @@ def _accounts(app):
     for s in ("S01", "S05"):
         svc.create_account(username=f"setter.{s.lower()}", display_name=s, role="paper_setter", password=PW,
                            exam_id=EXAM, setter_id=s)
-    svc.create_account(username="trustee.01", display_name="T1", role="trustee", password=PW, trustee_number=1)
+    for n in range(1, 6):
+        svc.create_account(username=f"trustee.0{n}", display_name=f"T{n}", role="trustee", password=PW,
+                           trustee_number=n)
+    svc.create_account(username="investigator.other", display_name="I2", role="security_ops", password=PW,
+                       exam_id="EX-OTHER1")
 
 
 def _login(c, user, hint=None):
@@ -206,7 +210,9 @@ def test_external_trustee_keys_quorum_and_time_locked_release(live, tmp_path):
     com = c.get(f"/api/v1/exams/{EXAM}/assignments/commitment").json()
     # the server-held trustee keys are NOT accepted in external mode
     internal = c.app.state.system.trustee_sign(EXAM, 1)
-    r = c.post(f"/api/v1/exams/{EXAM}/approvals", json=internal.model_dump(mode="json"))
+    t1 = _login(c, "trustee.01")
+    assert c.post(f"/api/v1/exams/{EXAM}/approvals", json=internal.model_dump(mode="json")).status_code == 401
+    r = c.post(f"/api/v1/exams/{EXAM}/approvals", json=internal.model_dump(mode="json"), headers=t1)
     assert r.status_code == 403 and r.json()["code"] == "trustee_not_enrolled"
     stores = {}
     for i in (1, 2, 4):
@@ -223,7 +229,11 @@ def test_external_trustee_keys_quorum_and_time_locked_release(live, tmp_path):
     cred = env.cred("C001")
     for n, i in enumerate((1, 2, 4)):
         a = sign_approval(stores[i], PASSPHRASE, st)
-        r = c.post(f"/api/v1/exams/{EXAM}/approvals", json=a.model_dump(mode="json"))
+        other = _login(c, "trustee.05")  # T5 cannot submit T{i}'s approval (identity binding, D051)
+        assert c.post(f"/api/v1/exams/{EXAM}/approvals", json=a.model_dump(mode="json"),
+                      headers=other).status_code == 403
+        r = c.post(f"/api/v1/exams/{EXAM}/approvals", json=a.model_dump(mode="json"),
+                   headers=_login(c, f"trustee.0{i}"))
         assert r.status_code == 200, r.text
         if n < 2:  # no quorum yet -> release refused (exam not RELEASE_READY)
             r = c.post(f"/api/v1/exams/{EXAM}/release/C001", headers=signed_centre_headers(cred, "release", EXAM))
@@ -253,3 +263,26 @@ def test_wrong_passphrase_and_tampered_statement_refused(tmp_path):
     with pytest.raises(SignerError):  # commitment not signed by the pinned authority
         check_statement(ks, st, {"exam_id": EXAM, "merkle_root_sha256": "a" * 64, "num_assignments": 6,
                                  "schema_version": "1.2.0"})
+
+
+def test_exam_isolation_dashboard_gate_and_refresh_lifetime(live):
+    """D051: exam-bound sessions cannot act on other exams; dashboards need a session in live mode;
+    refresh rotates the token but never extends the absolute session lifetime."""
+    c = live
+    auth = _login(c, "authority.01")
+    other = _login(c, "investigator.other")
+    assert c.get(f"/api/v1/exams/{EXAM}/audit", headers=other).status_code == 403
+    assert c.get(f"/api/v1/exams/{EXAM}/evidence", headers=other).status_code == 403
+    assert c.get(f"/api/v1/exams/{EXAM}/dashboard").status_code == 401
+    assert c.get(f"/api/v1/exams/{EXAM}/compliance").status_code == 401
+    assert c.get(f"/api/v1/exams/{EXAM}/compliance", headers=other).status_code == 403
+    assert c.get(f"/api/v1/exams/{EXAM}/compliance", headers=auth).status_code == 404  # past the gate; no such exam yet
+    first = c.get("/api/v1/auth/session", headers=auth).json()
+    r = c.post("/api/v1/auth/refresh", headers=auth)
+    assert r.status_code == 200
+    new = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert c.get("/api/v1/auth/session", headers=auth).status_code == 401  # old token revoked
+    again = c.get("/api/v1/auth/session", headers=new).json()
+    assert again["expires_at"] == first["expires_at"]
+    r2 = c.post("/api/v1/auth/refresh", headers=new)
+    assert r2.json()["expires_at"] == first["expires_at"]

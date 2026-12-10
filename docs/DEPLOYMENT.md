@@ -43,7 +43,7 @@
 ## 2. One-time setup (every device)
 
 ```bash
-git clone <repo> && cd vertex             # branch m1/final-fullstack
+git clone <repo> && cd vertex && git switch main && git pull --ff-only   # main is the only deployment branch (D052)
 python3.12 -m venv .venv && .venv/bin/pip install --prefer-binary -r backend/requirements-dev.txt
 cd frontend && npm ci && npm run build && cd ..
 cd blockchain && npm ci && cd ..           # main PC only (Hardhat)
@@ -115,10 +115,24 @@ deploy/start_centre.sh ~/ghost-deploy/centre.env          # 1st run: creates the
 
 The centre server runs **before distribution**, so blind selection is signed by this laptop before the freeze.
 
-* **Operator token:** the server prints the path of its operator token (`DATA_DIR/operator_token`, 0600).
-  The superintendent pastes it into the Centre pages, where it is held in that browser tab's memory only.
-* **Exam duration:** the centre server enforces it (`DURATION_MIN`). The deadline is counted from the later
-  of the local release and the candidate's session start, and saves after the deadline are refused.
+* **Superintendent sign-in (centre-local, D051):** before the exam, create the local superintendent account on the
+  centre laptop: `python -m offline_client operator-add --data-dir "$DATA_DIR" --username supt.c001` (password
+  prompted, ≥ 12 chars; re-running resets it and revokes its sessions). The Centre pages then show a sign-in form;
+  the session is an HttpOnly cookie checked by the centre server itself, so it keeps working while the central link
+  is down (8 h absolute, 30 min idle, lockout after 5 failures for 15 min). The static `DATA_DIR/operator_token`
+  (0600) remains only for scripts and the CLI; nobody pastes it into a browser any more.
+* **Candidates:** admit-card PIN, 5 failures lock that candidate for 15 min (the superintendent can clear it). Each
+  login issues a fresh HttpOnly session secret and invalidates the previous terminal's; the session id alone never
+  authorizes anything.
+* **Exam window (D051):** fixed at the FIRST release on this centre server: `start = release time`,
+  `end = start + DURATION_MIN`, persisted. Re-release, reloads and server restarts cannot move it; the server's clock
+  never goes backwards (persisted high-water mark). After `end`, saves are refused and each session is finalised with
+  its last saved answers.
+* **Restart recovery:** after release the token is kept in `DATA_DIR/release_token.json` (0600), so a restarted
+  centre server re-decrypts the paper by itself. Plaintext questions are still never written to disk. Disk access
+  plus the centre credential would therefore reveal the paper after T; protect the laptop accordingly.
+* **Receipts:** submitting (or the deadline) writes one centre-signed response manifest (no answer key) and shows
+  the candidate a receipt (submission id + manifest SHA-256). Superintendents export them from `/local/v1/manifests`.
 
 ## 7. Trustee devices
 
@@ -126,7 +140,7 @@ The centre server runs **before distribution**, so blind selection is signed by 
 python -m trustee_signer init --trustee-id 1 --keystore ~/ghost-trustee/t1.json \
        --central-url https://192.168.50.10:8443 --ca ~/ghost-trustee/ca.crt      # prints public_key_b64
 # the Central Authority enrols it: Secure Release → Trustee approval keys (permanent for this deployment)
-python -m trustee_signer approve --keystore ~/ghost-trustee/t1.json --exam EX-LIVE01 \
+python -m trustee_signer approve --keystore ~/ghost-trustee/t1.json --exam EX-LIVE01 --username trustee.01 \
        --central-url https://192.168.50.10:8443 --ca ~/ghost-trustee/ca.crt [--chain-rpc … --chain-deployment …]
 ```
 

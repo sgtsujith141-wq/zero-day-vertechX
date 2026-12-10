@@ -280,6 +280,9 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                 if p is None:
                     raise HTTPException(401, "session missing, expired or revoked")
                 request.state.principal = p
+                path_exam = request.path_params.get("exam_id")
+                if path_exam and p.exam_id and p.exam_id != path_exam:  # exam isolation (D051)
+                    raise HTTPException(403, "account is bound to another examination")
                 for r in allowed:
                     if r in p.capabilities:
                         return r
@@ -290,6 +293,20 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                     return r
             raise HTTPException(403, "role not permitted for this operation")
         return dep
+
+    def staff_read(request: Request, authorization: str | None = Header(default=None)) -> None:
+        """Operational dashboards: open in development/tests; in a live deployment (static role tokens
+        disabled) any signed-in staff session, bound to this exam if the account is exam-bound (D051)."""
+        if request.app.state.settings.static_role_tokens:
+            return None
+        tok = authorization[7:] if authorization and authorization.startswith("Bearer ") else ""
+        p = request.app.state.accounts.resolve(tok) if tok else None
+        if p is None:
+            raise HTTPException(401, "authentication required")
+        ex = request.path_params.get("exam_id")
+        if ex and p.exam_id and p.exam_id != ex:
+            raise HTTPException(403, "account is bound to another examination")
+        return None
 
     def principal(*roles: str) -> Callable:
         """Institutional session of one of `roles` (trustee, centre_admin, paper_setter, ...)."""
@@ -354,7 +371,7 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         return {**s.exam_summary(exam_id), "centre_status": s.centre_statuses(exam_id)}
 
     @app.get("/api/v1/exams/{exam_id}/readiness")
-    def readiness(exam_id: str, s: GhostPaperSystem = Depends(sysd)) -> dict:
+    def readiness(exam_id: str, s: GhostPaperSystem = Depends(sysd), _r: None = Depends(staff_read)) -> dict:
         return s.readiness(exam_id)
 
     @app.get("/api/v1/exams/{exam_id}/assignments/commitment")
@@ -380,9 +397,20 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                 "valid_trustees": sorted(valid), "quorum_reached": len(valid) >= 3, "required": 3}
 
     @app.post("/api/v1/exams/{exam_id}/approvals")
-    def submit_approval(exam_id: str, approval: TrusteeApproval, s: GhostPaperSystem = Depends(sysd)) -> dict:
+    def submit_approval(exam_id: str, approval: TrusteeApproval, request: Request,
+                        authorization: str | None = Header(default=None),
+                        s: GhostPaperSystem = Depends(sysd)) -> dict:
         if approval.exam_id != exam_id:
             raise HTTPException(422, "approval exam_id does not match path")
+        # Identity binding (D051): with static tokens disabled (live deployments) the submitter must be the
+        # signed-in trustee whose number is in the approval; the signature is still verified independently.
+        if not request.app.state.settings.static_role_tokens or (authorization or "").startswith("Bearer gps_"):
+            tok = (authorization or "")[7:] if (authorization or "").startswith("Bearer ") else ""
+            p = request.app.state.accounts.resolve(tok) if tok else None
+            if p is None:
+                raise HTTPException(401, "trustee session required")
+            if p.role != "trustee" or p.trustee_number != approval.trustee_id:
+                raise HTTPException(403, "approval must be submitted by the trustee who signed it")
         return s.submit_approval(approval)
 
     @app.post("/api/v1/exams/{exam_id}/papers:generate")
@@ -422,16 +450,16 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                 "question_sources": contrib}
 
     @app.get("/api/v1/exams/{exam_id}/analytics/papers")
-    def paper_analytics(exam_id: str, s: GhostPaperSystem = Depends(sysd)) -> dict:
+    def paper_analytics(exam_id: str, s: GhostPaperSystem = Depends(sysd), _r: None = Depends(staff_read)) -> dict:
         """Aggregates only (no question text, answers, membership or setter-question mapping)."""
         return s.paper_analytics(exam_id)
 
     @app.get("/api/v1/exams/{exam_id}/dashboard")
-    def dashboard(exam_id: str, s: GhostPaperSystem = Depends(sysd)) -> dict:
+    def dashboard(exam_id: str, s: GhostPaperSystem = Depends(sysd), _r: None = Depends(staff_read)) -> dict:
         return s.dashboard(exam_id)
 
     @app.get("/api/v1/exams/{exam_id}/compliance")
-    def compliance(exam_id: str, s: GhostPaperSystem = Depends(sysd)) -> dict:
+    def compliance(exam_id: str, s: GhostPaperSystem = Depends(sysd), _r: None = Depends(staff_read)) -> dict:
         s._exam(exam_id)
         return evaluate(s, exam_id).model_dump(mode="json")
 

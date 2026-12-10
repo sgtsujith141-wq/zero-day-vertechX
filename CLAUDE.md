@@ -2,6 +2,8 @@
 
 Follow `AGENTS.md` in full — it is the single source of rules for all agents. Summary:
 
+0. **Branch policy (D052):** work directly on `main` (`git pull --ff-only origin main` first); push verified
+   commits to `origin/main`; never force-push; keep old branches as recovery points.
 1. **First**, recover state: `git status`, `git log --oneline -15`, read `docs/HANDOFF.md`,
    `docs/TASKS.md`, `docs/DECISIONS.md`, run `pytest -q`.
 2. Edit only directories owned by the member you are working for (ownership table in `AGENTS.md`).

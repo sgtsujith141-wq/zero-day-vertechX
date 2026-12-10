@@ -102,4 +102,33 @@ test.describe('Live backend acceptance (no mock services)', () => {
     await expect(page.getByText(/Verified approvals/).first()).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('verified').first()).toBeVisible()
   })
+
+  // D051: centre superintendent signs in to THIS centre server (HttpOnly session); no operator token is pasted.
+  // Needs LIVE_CENTRE_URL and LIVE_CENTRE_OPERATOR (path to {"username","password"} created with operator-add).
+  test('centre superintendent uses a centre-local sign-in, not a pasted token', async ({ browser }) => {
+    const centreUrl = process.env.LIVE_CENTRE_URL
+    const opFile = process.env.LIVE_CENTRE_OPERATOR
+    test.skip(!centreUrl || !opFile, 'LIVE_CENTRE_URL / LIVE_CENTRE_OPERATOR not set')
+    const op = JSON.parse(fs.readFileSync(opFile!, 'utf8')) as { username: string; password: string }
+    const ctx = await browser.newContext({ baseURL: centreUrl, ignoreHTTPSErrors: true })
+    const page = await ctx.newPage()
+    await uiLogin(page, 'Centre Superintendent', 'supt.c001', pw('supt.c001'))
+    await page.getByRole('link', { name: /^Offline Operations$/ }).first().click()
+    await expect(page.getByText('Centre superintendent sign-in')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByPlaceholder('operator token')).toHaveCount(0)
+    await page.getByPlaceholder('username').last().fill(op.username)
+    await page.getByPlaceholder('password').last().fill('wrong-password-xyz')
+    await page.getByRole('button', { name: /^Sign in$/ }).click()
+    await expect(page.getByText(/invalid username or password/)).toBeVisible()
+    await page.getByPlaceholder('password').last().fill(op.password)
+    await page.getByRole('button', { name: /^Sign in$/ }).click()
+    await expect(page.getByText(/Centre session:/)).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(op.username).first()).toBeVisible()
+    const cookies = await ctx.cookies()
+    const sess = cookies.find((c) => c.name === 'gp_op')
+    expect(sess?.httpOnly).toBe(true)
+    expect(sess?.sameSite).toBe('Strict')
+    expect(await page.evaluate(() => document.cookie)).not.toContain('gp_op')
+    await ctx.close()
+  })
 })

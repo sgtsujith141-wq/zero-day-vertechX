@@ -32,8 +32,7 @@ def _pw() -> str:
 
 
 def _plan(exam: str, centres: list[str], setters: list[str]) -> list[dict]:
-    plan = [{"username": "authority.01", "display_name": "Central Authority (synthetic)", "role": "exam_authority",
-             "exam_id": exam},
+    plan = [{"username": "authority.01", "display_name": "Central Authority (synthetic)", "role": "exam_authority"},
             {"username": "investigator.01", "display_name": "Investigator (synthetic)", "role": "security_ops",
              "exam_id": exam}]
     plan += [{"username": f"trustee.0{i}", "display_name": f"Exam Trustee {i} (synthetic)", "role": "trustee",

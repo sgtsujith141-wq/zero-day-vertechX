@@ -3,10 +3,13 @@
 **Secure, resilient and traceable examination ecosystem**: fair paper generation, time-bound
 threshold release (online and offline), verifiable assignment integrity, and leak attribution.
 
-> **Status: Phase 1 — foundation and shared contracts only.** No paper generation, cryptography,
-> release, integrity or forensic functionality is implemented yet. See `docs/HANDOFF.md` for the
-> exact current state and `docs/TESTING.md` for the requirement traceability matrix
-> (all 28 requirements are currently **pending**).
+> **Branch:** everything — development, demonstration and deployment — runs from **`main`** (D052).
+> `git clone … && cd vertex && git switch main && git pull --ff-only`.
+>
+> **Status:** integrated full-stack system (generation, threshold time-locked release online/offline, Merkle/on-chain
+> integrity, leak forensics, six live workspaces). Product-completion work is in progress; see
+> `docs/HANDOFF.md` for the exact state, `docs/FINAL_REPOSITORY_AUDIT.md` for the security audit and its
+> unreviewed inventory, `docs/TESTING.md` for the R01–R28 matrix and `docs/DEPLOYMENT.md` for the LAN runbook.
 
 ## Quick start (native; verified)
 

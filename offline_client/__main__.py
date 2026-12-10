@@ -5,6 +5,7 @@ except `serve --central-url`, which is optional).
     python -m offline_client verify   --bundle C001.bundle.json
     python -m offline_client release  --bundle B --credential C (--token T | --sms-outbox F)
     python -m offline_client batch-release --manifest M     # simulation helper
+    python -m offline_client operator-add --data-dir D --username supt.c001   # password prompted
     python -m offline_client serve    --bundle B --credential C --data-dir D [--central-url U] [--port 8200]
     python -m offline_client serve    --credential C --data-dir D --exam EX --central-url https://MAIN:8443 \
         --ca lan-ca.pem --authority-pub KEY --host 0.0.0.0 --port 8443 --tls-cert c.pem --tls-key c.key \
@@ -56,6 +57,9 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--sms-outbox")
     b = sub.add_parser("batch-release")
     b.add_argument("--manifest", required=True)
+    o = sub.add_parser("operator-add", help="create/reset a centre-local superintendent login (password prompted)")
+    o.add_argument("--data-dir", required=True)
+    o.add_argument("--username", required=True)
     s = sub.add_parser("serve")
     s.add_argument("--bundle", help="pre-staged bundle; omit to start before distribution")
     s.add_argument("--credential", required=True)
@@ -113,6 +117,26 @@ def main(argv: list[str] | None = None) -> int:
                 out.append({"ok": False, "centre_id": it.get("centre_id"), "error": f"{type(exc).__name__}: {exc}"})
         print(json.dumps({"results": out, "total_s": round(time.perf_counter() - t0, 3)}))
         return 0 if all(r["ok"] for r in out) else 1
+    if a.cmd == "operator-add":
+        import getpass
+        import sqlite3
+        import threading
+
+        from .local_auth import LocalAuth, LocalClock
+        pw = getpass.getpass("New superintendent password (min 12 chars): ")
+        if pw != getpass.getpass("Repeat: "):
+            print(json.dumps({"ok": False, "error": "passwords differ"}))
+            return 1
+        Path(a.data_dir).mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(str(Path(a.data_dir) / "local.sqlite3"))
+        lock = threading.RLock()
+        try:
+            LocalAuth(db, lock, LocalClock(db, lock)).add_operator(a.username, pw)
+        except ValueError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}))
+            return 1
+        print(json.dumps({"ok": True, "username": a.username, "note": "existing sessions for this user revoked"}))
+        return 0
     if a.cmd == "serve":
         import uvicorn
 

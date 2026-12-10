@@ -3,7 +3,7 @@
  * (the centre's Ed25519 credential never leaves it); roster registration goes to the central API.
  */
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, CloudOff, Download, KeyRound, PlugZap, RefreshCw, Send, Unlock, UserPlus } from 'lucide-react'
 import { DataTable } from '@/components/shared/DataTable'
 import { GlassPanel } from '@/components/shared/GlassPanel'
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { KV, LiveBadge, Mono, QueryView, SectionTitle, Tag, short, useAction } from '@/features/live/kit'
 import { useLocalStatus, type LocalStatus } from '@/services/live/hooks'
-import { centralFetch, localApiConfigured, localFetch } from '@/services/live/liveApi'
+import { centralFetch, describeError, localApiConfigured, localFetch } from '@/services/live/liveApi'
 import { useAegisStore } from '@/stores/aegisStore'
 
 function NotOnCentreHost() {
@@ -28,17 +28,41 @@ function NotOnCentreHost() {
   )
 }
 
+/** Centre-local superintendent session (D051): username + password checked by THIS centre server, so it keeps
+ * working while the central link is down. The session secret lives only in an HttpOnly cookie. */
+export function useOperatorSession() {
+  return useQuery({
+    queryKey: ['live', 'operator-session'],
+    queryFn: () => localFetch<{ username: string; centre_id: string; exam_id: string }>('/local/v1/operator/session'),
+    enabled: localApiConfigured(),
+    retry: false,
+    refetchInterval: 60_000,
+  })
+}
+
 export function OperatorTokenGate({ children }: { children: React.ReactNode }) {
-  const token = useAegisStore((s) => s.operatorToken)
-  const setToken = useAegisStore((s) => s.setOperatorToken)
-  const [value, setValue] = useState('')
+  const op = useOperatorSession()
+  const qc = useQueryClient()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   if (!localApiConfigured()) return <NotOnCentreHost />
-  if (token) {
+  if (op.isSuccess) {
     return (
       <>
         <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
-          <KeyRound className="h-3.5 w-3.5" /> Operator token loaded in memory only
-          <Button size="xs" variant="ghost" onClick={() => setToken(null)}>Forget</Button>
+          <KeyRound className="h-3.5 w-3.5" /> Centre session: <Mono>{op.data.username}</Mono> (local to this centre server)
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={async () => {
+              await localFetch('/local/v1/operator/logout', { method: 'POST' }).catch(() => undefined)
+              await qc.invalidateQueries({ queryKey: ['live'] })
+            }}
+          >
+            Lock
+          </Button>
         </div>
         {children}
       </>
@@ -46,15 +70,32 @@ export function OperatorTokenGate({ children }: { children: React.ReactNode }) {
   }
   return (
     <GlassPanel>
-      <SectionTitle>Centre operator token</SectionTitle>
+      <SectionTitle>Centre superintendent sign-in</SectionTitle>
       <p className="text-xs text-[#A1A1AA]">
-        Read it from the centre server console / <Mono>&lt;data-dir&gt;/operator_token</Mono> (0600). It is kept in this tab's memory
-        only and cleared on sign-out.
+        Local centre account (created on this laptop with <Mono>python -m offline_client operator-add</Mono>). Works without the central link.
       </p>
-      <div className="mt-3 flex gap-2">
-        <Input type="password" value={value} onChange={(e) => setValue(e.target.value.trim())} placeholder="operator token" className="font-mono-tech" />
-        <Button variant="primary" disabled={value.length < 20} onClick={() => setToken(value)}>Unlock</Button>
-      </div>
+      <form
+        className="mt-3 flex flex-wrap gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          setError(null)
+          try {
+            await localFetch('/local/v1/operator/login', { method: 'POST', body: { username, password } })
+            setPassword('')
+            await qc.invalidateQueries({ queryKey: ['live'] })
+          } catch (err) {
+            setError(describeError(err))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <Input value={username} onChange={(e) => setUsername(e.target.value.trim())} placeholder="username" autoComplete="username" />
+        <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password" autoComplete="current-password" />
+        <Button variant="primary" type="submit" disabled={!username || !password || busy}>Sign in</Button>
+      </form>
+      {error && <p className="mt-2 text-xs text-[#F87171]">{error}</p>}
     </GlassPanel>
   )
 }
@@ -106,15 +147,15 @@ export function LiveCentreHome() {
 
 export function LiveCentreSelection() {
   const { run, busy } = useAction()
-  const token = useAegisStore((s) => s.operatorToken)
+  const signedIn = useOperatorSession().isSuccess
   const view = useQuery({
-    queryKey: ['live', 'local-selection', token],
+    queryKey: ['live', 'local-selection', signedIn],
     queryFn: () =>
       localFetch<{ options: string[]; label_commitment: string; allocation_commitment: string; selected: { label: string; method: string } | null }>(
         '/local/v1/selection',
         { operator: true }
       ),
-    enabled: Boolean(token) && localApiConfigured(),
+    enabled: signedIn && localApiConfigured(),
     retry: false,
   })
   const [choice, setChoice] = useState<string | null>(null)
@@ -273,10 +314,11 @@ export function LiveCentreOffline() {
   const st = useLocalStatus()
   const { run, busy } = useAction()
   const [token, setToken] = useState('')
+  const signedIn = useOperatorSession().isSuccess
   const auditQ = useQuery({
-    queryKey: ['live', 'local-audit', useAegisStore.getState().operatorToken],
+    queryKey: ['live', 'local-audit', signedIn],
     queryFn: () => localFetch<{ events: Array<{ sequence: number; timestamp: string; action: string; event_sha256: string }> }>('/local/v1/audit', { operator: true }),
-    enabled: Boolean(useAegisStore.getState().operatorToken) && localApiConfigured(),
+    enabled: signedIn && localApiConfigured(),
     refetchInterval: 5000,
   })
   return (

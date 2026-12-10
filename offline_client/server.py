@@ -34,12 +34,13 @@ import random
 import re
 import secrets
 import sqlite3
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -49,9 +50,14 @@ from backend.schemas.models import AuditAction, AuditEvent, DistributedPaper, Re
 from backend.schemas.token_codec import to_base64
 from backend.security.package import package_sha256
 from backend.security.secure_files import write_secret
-from backend.security.primitives import b64e, ed25519_public_from_private, ed25519_sign
+from backend.schemas.canonical import canonical_json, sha256_hex
+from backend.security.primitives import b64e, ed25519_public_from_private, ed25519_sign, key_id
 
 from .edge import CentreCredential, EdgeError, VerifiedBundle, release_locally, token_fingerprint, verify_bundle
+from .local_auth import CAND_COOKIE, OP_COOKIE, AuthFailure, LocalAuth, LocalClock, iso, new_candidate_secret, parse, sha
+
+MANIFEST_LABEL = "ghost-paper/v1/response-manifest"
+MANIFEST_SCHEMA = "ghostscore-manifest/v1"
 
 ORDER_DEPENDENT = re.compile(r"\b(all|none|both|neither) of (the )?(above|these)\b|\bboth\b|\bneither\b", re.I)
 NO_STORE = {"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache"}
@@ -70,6 +76,12 @@ class LoginIn(BaseModel):
 class AnswerIn(BaseModel):
     question_id: str = Field(pattern=r"^Q\d{4}$")
     display_label: str | None = Field(default=None, pattern=r"^[ABCD]$")
+    seq: int | None = Field(default=None, ge=1, le=2**53)  # client update counter; stale replays rejected
+
+
+class OperatorLoginIn(BaseModel):
+    username: str = Field(min_length=2, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class ConnectivityIn(BaseModel):
@@ -82,10 +94,6 @@ class SelectionChoiceIn(BaseModel):
 
 class BundleImportIn(BaseModel):
     bundle: dict
-
-
-def _parse(ts: str) -> datetime:
-    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
 
 def _now() -> str:
@@ -173,6 +181,22 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
             channel TEXT, token_fingerprint TEXT, paper_id TEXT);
     """)
     db.commit()
+    lock = threading.RLock()  # serialises every DB transaction (one shared connection, threadpool handlers)
+    for col, decl in (("secret_sha", "TEXT"), ("last_seq", "INTEGER NOT NULL DEFAULT 0"), ("finalized_reason", "TEXT")):
+        if col not in {r[1] for r in db.execute("PRAGMA table_info(sessions)")}:
+            db.execute(f"ALTER TABLE sessions ADD COLUMN {col} {decl}")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS exam_window (id INTEGER PRIMARY KEY CHECK (id = 1), start_at TEXT NOT NULL,
+            duration_min INTEGER NOT NULL, end_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS manifests (submission_id TEXT PRIMARY KEY, session_id TEXT UNIQUE NOT NULL,
+            candidate_id TEXT UNIQUE NOT NULL, manifest_json TEXT NOT NULL, manifest_sha256 TEXT NOT NULL,
+            signature_b64 TEXT NOT NULL, created_at TEXT NOT NULL, sync_status TEXT NOT NULL DEFAULT 'pending',
+            sync_detail TEXT);
+    """)
+    db.commit()
+    clock = LocalClock(db, lock)
+    auth = LocalAuth(db, lock, clock)
+    token_path = data_dir / "release_token.json"  # post-T release material, 0600: restart recovery (D051)
     ed_pub = ed25519_public_from_private(cred.ed25519_private)
 
     def persist(ev: AuditEvent) -> None:
@@ -228,13 +252,22 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
     if cors_origins:
         from fastapi.middleware.cors import CORSMiddleware
         app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_methods=["GET", "POST", "PUT"],
-                           allow_headers=["Content-Type", "X-Operator-Token"])
+                           allow_headers=["Content-Type", "X-Operator-Token", "X-GP-Request"],
+                           allow_credentials=True)
     app.state.operator_token_path = op_path
 
-    def operator(x_operator_token: str | None = Header(default=None)) -> None:
-        if not x_operator_token or not hmac.compare_digest(x_operator_token, operator_token):
-            audit(AuditAction.AUTH_REJECTED, stage="local_operator")
-            raise HTTPException(401, "operator authentication required")
+    def operator(request: Request, x_operator_token: str | None = Header(default=None),
+                 x_gp_request: str | None = Header(default=None)) -> str:
+        if x_operator_token and hmac.compare_digest(x_operator_token, operator_token):
+            return "operator-token"
+        user = auth.operator_resolve(request.cookies.get(OP_COOKIE))
+        if user is not None:
+            # cookie sessions: unsafe methods need a custom header (blocks cross-site form/CSRF requests)
+            if request.method not in ("GET", "HEAD") and x_gp_request != "1":
+                raise HTTPException(403, "missing X-GP-Request header")
+            return user
+        audit(AuditAction.AUTH_REJECTED, stage="local_operator")
+        raise HTTPException(401, "operator authentication required")
 
     @app.middleware("http")
     async def no_store(request: Request, call_next):
@@ -248,14 +281,29 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
             raise HTTPException(409, "paper not released at this centre yet")
         return state["paper"]
 
-    def _accept(paper: DistributedPaper, channel: str, fp: str, token_text: str) -> dict:
+    def _window() -> dict | None:
+        r = db.execute("SELECT start_at, duration_min, end_at FROM exam_window WHERE id=1").fetchone()
+        return {"start_at": r[0], "duration_min": r[1], "end_at": r[2]} if r else None
+
+    def _accept(paper: DistributedPaper, channel: str, fp: str, token_text: str, *, restored: bool = False) -> dict:
         raw_sha = hashlib.sha256(base64.b64decode(token_text.strip(), validate=True)).hexdigest()
-        state["paper"] = paper
-        db.execute("INSERT INTO release_state VALUES (1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
-                   "released_at=excluded.released_at, channel=excluded.channel, "
-                   "token_fingerprint=excluded.token_fingerprint, paper_id=excluded.paper_id",
-                   (_now(), channel, fp, paper.paper_id))
-        db.commit()
+        with lock:
+            prev = db.execute("SELECT paper_id FROM release_state WHERE id=1").fetchone()
+            if prev and prev[0] != paper.paper_id:
+                raise HTTPException(409, "a different paper was already released at this centre")
+            state["paper"] = paper
+            now = clock.now()
+            # FIRST release fixes the examination window; re-release or restart never moves it (D051).
+            db.execute("INSERT OR IGNORE INTO release_state VALUES (1,?,?,?,?)", (iso(now), channel, fp, paper.paper_id))
+            db.execute("INSERT OR IGNORE INTO exam_window VALUES (1,?,?,?)",
+                       (iso(now), duration_minutes, iso(now + timedelta(minutes=duration_minutes))))
+            db.commit()
+            if not token_path.exists():
+                write_secret(token_path, {"token_b64": token_text.strip(), "channel": channel}, exclusive=True)
+        if restored:
+            audit(AuditAction.PACKAGE_DECRYPTED, evidence_schema="decrypt-evidence/v1", channel=channel,
+                  paper_id=paper.paper_id, restored_after_restart=True, token_raw_sha256=raw_sha)
+            return {"released": True, "paper_id": paper.paper_id, "restored": True}
         # Non-secret correlation fields (decrypt-evidence/v1, D031). token_raw_sha256 is a hash of a
         # >=640-bit-entropy token; it lets central match the issued token without ever seeing it here.
         vb = need_bundle()
@@ -265,6 +313,16 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
               package_sha256=package_sha256(vb.package), merkle_root=vb.commitment.merkle_root_sha256,
               release_at=pctx.release_at, token_raw_sha256=raw_sha)
         return {"released": True, "paper_id": paper.paper_id, "questions": len(paper.questions), "channel": channel}
+
+    # restart recovery: the paper was released before this process started -> decrypt it again locally
+    if ctx["vb"] is not None and token_path.exists():
+        try:
+            saved = json.loads(token_path.read_text())
+            _accept(release_locally(ctx["vb"], cred, saved["token_b64"],
+                                    channel="online" if saved["channel"] == "online" else "offline"),
+                    saved["channel"], token_fingerprint(saved["token_b64"]), saved["token_b64"], restored=True)
+        except (EdgeError, KeyError, ValueError, HTTPException) as exc:
+            audit(AuditAction.INTEGRITY_FAILURE, stage="restart_restore", reason=str(exc)[:80])
 
     @app.get("/local/v1/status")
     def status() -> dict:
@@ -280,7 +338,8 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
                 "connectivity": "online" if state["online"] else "offline",
                 "central_configured": http is not None, "unsynced_audit_events": unsynced,
                 "merkle_root": vb.commitment.merkle_root_sha256 if vb else None,
-                "candidates_registered": len(ctx["roster"]),
+                "candidates_registered": len(ctx["roster"]), "operators_configured": auth.operator_count(),
+                "exam_window": _window(),
                 "sessions": db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0],
                 "submitted": db.execute("SELECT COUNT(*) FROM sessions WHERE submitted_at IS NOT NULL").fetchone()[0]}
 
@@ -386,41 +445,130 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
             return JSONResponse(status_code=403, content={"detail": str(exc), "code": "token_rejected"})
         return _accept(paper, "online", token_fingerprint(token_b64), token_b64)
 
+    def _cookie(resp: Response, request: Request, name: str, value: str, max_age: int, path: str = "/local/") -> None:
+        resp.set_cookie(name, value, max_age=max_age, path=path, httponly=True, samesite="strict",
+                        secure=request.url.scheme == "https")
+
+    # ---------------------------------------------------------------- superintendent (centre-local) session
+    @app.post("/local/v1/operator/login")
+    def operator_login(body: OperatorLoginIn, request: Request, response: Response):
+        try:
+            tok, exp = auth.operator_login(body.username, body.password)
+        except AuthFailure as exc:
+            audit(AuditAction.AUTH_REJECTED, stage="operator_login", code=exc.code)
+            return JSONResponse(status_code=exc.status, content={"detail": exc.detail, "code": exc.code})
+        _cookie(response, request, OP_COOKIE, tok, 8 * 3600)
+        audit(AuditAction.CENTRE_AUTHENTICATED, event="operator_login", operator=body.username)
+        return {"username": body.username, "centre_id": cred.centre_id, "exam_id": exam(), "expires_at": exp}
+
+    @app.get("/local/v1/operator/session")
+    def operator_session(who: str = Depends(operator)):
+        return {"username": who, "centre_id": cred.centre_id, "exam_id": exam()}
+
+    @app.post("/local/v1/operator/logout")
+    def operator_logout(request: Request, response: Response):
+        auth.operator_logout(request.cookies.get(OP_COOKIE))
+        response.delete_cookie(OP_COOKIE, path="/local/")
+        return {"logged_out": True}
+
+    @app.post("/local/v1/candidates/{candidate_id}/unlock", dependencies=[Depends(operator)])
+    def candidate_unlock(candidate_id: str):
+        auth.unlock_candidate(candidate_id)
+        audit(AuditAction.CANDIDATE_SESSION, event="pin_lock_cleared", candidate_id=candidate_id)
+        return {"unlocked": candidate_id}
+
+    # ---------------------------------------------------------------- candidates
     @app.post("/local/v1/sessions")
-    def login(body: LoginIn):
+    def login(body: LoginIn, request: Request, response: Response):
         need_bundle()
+        try:
+            auth.candidate_check_lock(body.candidate_id)
+        except AuthFailure as exc:
+            audit(AuditAction.AUTH_REJECTED, stage="candidate_login", code=exc.code)
+            return JSONResponse(status_code=exc.status, content={"detail": exc.detail, "code": exc.code})
         entry = ctx["roster"].get(body.candidate_id)
         ok = False
         if entry is not None:
             digest = hashlib.scrypt(body.pin.encode(), salt=bytes.fromhex(entry["salt_hex"]), n=2**12, r=8, p=1).hex()
             ok = hmac.compare_digest(digest, entry["pin_scrypt_hex"])
         if not ok:
+            if entry is not None:
+                auth.candidate_failure(body.candidate_id)
             audit(AuditAction.AUTH_REJECTED, stage="candidate_login")
             raise HTTPException(403, "invalid admit card credentials")
-        row = db.execute("SELECT session_id FROM sessions WHERE candidate_id=?", (body.candidate_id,)).fetchone()
-        if row:  # session recovery (e.g. terminal failure): same session, same order
-            audit(AuditAction.CANDIDATE_SESSION, event="resumed", candidate_id=body.candidate_id)
-            return {"session_id": row[0], "resumed": True}
-        sid = secrets.token_urlsafe(16)
-        db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL)", (sid, body.candidate_id, secrets.token_hex(16), _now()))
-        db.commit()
-        audit(AuditAction.CANDIDATE_SESSION, event="started", candidate_id=body.candidate_id)
-        return {"session_id": sid, "resumed": False}
+        auth.candidate_success(body.candidate_id)
+        secret = new_candidate_secret()  # fresh on every login: any older browser/terminal loses access
+        with lock:
+            row = db.execute("SELECT session_id FROM sessions WHERE candidate_id=?", (body.candidate_id,)).fetchone()
+            if row:
+                db.execute("UPDATE sessions SET secret_sha=? WHERE session_id=?", (sha(secret), row[0]))
+                sid, resumed = row[0], True
+            else:
+                sid, resumed = secrets.token_urlsafe(16), False
+                db.execute("INSERT INTO sessions (session_id, candidate_id, seed_hex, created_at, secret_sha) "
+                           "VALUES (?,?,?,?,?)", (sid, body.candidate_id, secrets.token_hex(16), iso(clock.now()),
+                                                  sha(secret)))
+            db.commit()
+        _cookie(response, request, CAND_COOKIE, secret, 12 * 3600)
+        audit(AuditAction.CANDIDATE_SESSION, event="resumed" if resumed else "started", candidate_id=body.candidate_id)
+        return {"session_id": sid, "resumed": resumed}
 
     def _deadline(sid: str) -> str | None:
-        """Server-authoritative end time: duration counted from the later of local release and session start."""
-        rs = db.execute("SELECT released_at FROM release_state WHERE id=1").fetchone()
-        row = db.execute("SELECT * FROM sessions WHERE session_id=?", (sid,)).fetchone()
-        if not rs or not rs[0] or row is None:
-            return None
-        start = max(_parse(rs[0]), _parse(row[3]))
-        return (start + timedelta(minutes=duration_minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        """Common, immutable window fixed at the FIRST release on this server (D051); never per-login."""
+        w = _window()
+        return w["end_at"] if w else None
 
-    def _session(sid: str):
-        row = db.execute("SELECT candidate_id, seed_hex, submitted_at FROM sessions WHERE session_id=?", (sid,)).fetchone()
-        if row is None:
-            raise HTTPException(404, "unknown session")
+    def _session(sid: str, request: Request, x_candidate_secret: str | None):
+        row = db.execute("SELECT candidate_id, seed_hex, submitted_at, secret_sha, last_seq FROM sessions "
+                         "WHERE session_id=?", (sid,)).fetchone()
+        presented = x_candidate_secret or request.cookies.get(CAND_COOKIE) or ""
+        if row is None or not row[3] or not hmac.compare_digest(sha(presented), row[3]):
+            audit(AuditAction.AUTH_REJECTED, stage="candidate_session")
+            raise HTTPException(401, "candidate session not authenticated on this terminal")
+        if request.method not in ("GET", "HEAD") and not x_candidate_secret and \
+                request.headers.get("x-gp-request") != "1":
+            raise HTTPException(403, "missing X-GP-Request header")
         return row
+
+    def _finalize(sid: str, cand: str, reason: str) -> dict:
+        """Atomically close the session and write ONE centre-signed response manifest (no answer key)."""
+        with lock:
+            m = db.execute("SELECT manifest_json, manifest_sha256, signature_b64, submission_id FROM manifests "
+                           "WHERE session_id=?", (sid,)).fetchone()
+            if m is None:
+                now = clock.now()
+                w = _window()
+                submitted_at = iso(now) if reason == "candidate" or w is None else w["end_at"]
+                rows = db.execute("SELECT question_id, original_label, saved_at FROM responses WHERE session_id=? "
+                                  "ORDER BY question_id", (sid,)).fetchall()
+                paper_id = db.execute("SELECT paper_id FROM release_state WHERE id=1").fetchone()
+                body = {"schema": MANIFEST_SCHEMA, "exam_id": exam(), "centre_id": cred.centre_id,
+                        "candidate_id": cand, "session_id": sid, "paper_id": paper_id[0] if paper_id else None,
+                        "submission_id": "SUB-" + secrets.token_hex(8), "finalized_reason": reason,
+                        "submitted_at": submitted_at, "window_end_at": w["end_at"] if w else None,
+                        "responses": [{"question_id": q, "original_label": lab} for q, lab, _ in rows],
+                        "answered": sum(1 for _, lab, _ in rows if lab is not None),
+                        "centre_key_id": key_id(ed_pub)}
+                raw = canonical_json(body)
+                sig = b64e(ed25519_sign(cred.ed25519_private, MANIFEST_LABEL, raw))
+                db.execute("UPDATE sessions SET submitted_at=?, finalized_reason=? WHERE session_id=? "
+                           "AND submitted_at IS NULL", (submitted_at, reason, sid))
+                db.execute("INSERT INTO manifests (submission_id, session_id, candidate_id, manifest_json, "
+                           "manifest_sha256, signature_b64, created_at) VALUES (?,?,?,?,?,?,?)",
+                           (body["submission_id"], sid, cand, raw.decode(), sha256_hex(raw), sig, iso(now)))
+                db.commit()
+                audit(AuditAction.CANDIDATE_SESSION, event="submitted", candidate_id=cand, answered=body["answered"],
+                      reason=reason, manifest_sha256=sha256_hex(raw))
+                m = (raw.decode(), sha256_hex(raw), sig, body["submission_id"])
+        man = json.loads(m[0])
+        return {"submitted": True, "receipt": {"submission_id": m[3], "manifest_sha256": m[1], "signature_b64": m[2],
+                                               "centre_id": cred.centre_id, "centre_key_id": man["centre_key_id"],
+                                               "submitted_at": man["submitted_at"], "answered": man["answered"],
+                                               "finalized_reason": man["finalized_reason"]}}
+
+    def _expired() -> bool:
+        w = _window()
+        return w is not None and clock.now() > parse(w["end_at"])
 
     def _view(seed_hex: str, paper: DistributedPaper) -> list[dict]:
         rng = random.Random(int(seed_hex, 16))
@@ -437,9 +585,11 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
         return out
 
     @app.get("/local/v1/sessions/{sid}/paper")
-    def paper_view(sid: str):
-        cand, seed, _ = _session(sid)
+    def paper_view(sid: str, request: Request, x_candidate_secret: str | None = Header(default=None)):
+        cand, seed, submitted, _, _ = _session(sid, request, x_candidate_secret)
         view = _view(seed, _paper())
+        if not submitted and _expired():
+            _finalize(sid, cand, "deadline")
         saved = {r[0]: r[1] for r in db.execute("SELECT question_id, original_label FROM responses WHERE session_id=?",
                                                 (sid,))}
         for q in view:
@@ -449,17 +599,19 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
             for o in q["options"]:
                 o.pop("_orig")
         submitted = db.execute("SELECT submitted_at FROM sessions WHERE session_id=?", (sid,)).fetchone()[0]
+        w = _window()
         return {"candidate_id": cand, "questions": view, "marks_per_question": 1,
-                "duration_minutes": duration_minutes, "deadline_at": _deadline(sid), "server_time": _now(),
+                "duration_minutes": w["duration_min"] if w else duration_minutes, "deadline_at": _deadline(sid),
+                "window_start_at": w["start_at"] if w else None, "server_time": iso(clock.now()),
                 "submitted_at": submitted}
 
     @app.put("/local/v1/sessions/{sid}/responses")
-    def save_answer(sid: str, body: AnswerIn):
-        cand, seed, submitted = _session(sid)
+    def save_answer(sid: str, body: AnswerIn, request: Request, x_candidate_secret: str | None = Header(default=None)):
+        cand, seed, submitted, _, last_seq = _session(sid, request, x_candidate_secret)
         if submitted:
             raise HTTPException(409, "already submitted")
-        dl = _deadline(sid)
-        if dl is not None and datetime.now(timezone.utc) > _parse(dl) + timedelta(seconds=30):
+        if _expired():  # deadline is exact: the durable state at the deadline is final
+            _finalize(sid, cand, "deadline")
             audit(AuditAction.AUTH_REJECTED, stage="response_after_deadline", candidate_id=cand)
             raise HTTPException(409, "examination time is over; responses are closed")
         view = {q["question_id"]: q for q in _view(seed, _paper())}
@@ -469,24 +621,46 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
         orig = None
         if body.display_label:
             orig = next(o["_orig"] for o in q["options"] if o["display_label"] == body.display_label)
-        db.execute("INSERT INTO responses VALUES (?,?,?,?) ON CONFLICT(session_id, question_id) DO UPDATE SET "
-                   "original_label=excluded.original_label, saved_at=excluded.saved_at",
-                   (sid, body.question_id, orig, _now()))
-        db.commit()
+        with lock:
+            cur = db.execute("SELECT last_seq, submitted_at FROM sessions WHERE session_id=?", (sid,)).fetchone()
+            if cur[1]:
+                raise HTTPException(409, "already submitted")
+            if body.seq is not None and body.seq <= cur[0]:
+                return JSONResponse(status_code=409, content={"detail": "stale update (a newer one was saved)",
+                                                              "code": "stale_update", "last_seq": cur[0]})
+            now = iso(clock.now())
+            db.execute("INSERT INTO responses VALUES (?,?,?,?) ON CONFLICT(session_id, question_id) DO UPDATE SET "
+                       "original_label=excluded.original_label, saved_at=excluded.saved_at",
+                       (sid, body.question_id, orig, now))
+            if body.seq is not None:
+                db.execute("UPDATE sessions SET last_seq=? WHERE session_id=?", (body.seq, sid))
+            db.commit()
         audit(AuditAction.CANDIDATE_RESPONSE, candidate_id=cand, question_id=body.question_id,
               answered=orig is not None)
-        return {"saved": True}
+        return {"saved": True, "question_id": body.question_id, "saved_at": now, "seq": body.seq}
 
     @app.post("/local/v1/sessions/{sid}/submit")
-    def submit(sid: str):
-        cand, _, submitted = _session(sid)
+    def submit(sid: str, request: Request, x_candidate_secret: str | None = Header(default=None)):
+        cand, _, submitted, _, _ = _session(sid, request, x_candidate_secret)
+        return _finalize(sid, cand, "deadline" if _expired() else "candidate")
+
+    @app.get("/local/v1/sessions/{sid}/receipt")
+    def receipt(sid: str, request: Request, x_candidate_secret: str | None = Header(default=None)):
+        cand, _, submitted, _, _ = _session(sid, request, x_candidate_secret)
         if not submitted:
-            db.execute("UPDATE sessions SET submitted_at=? WHERE session_id=?", (_now(), sid))
-            db.commit()
-            n = db.execute("SELECT COUNT(*) FROM responses WHERE session_id=? AND original_label IS NOT NULL",
-                           (sid,)).fetchone()[0]
-            audit(AuditAction.CANDIDATE_SESSION, event="submitted", candidate_id=cand, answered=n)
-        return {"submitted": True}
+            if not _expired():
+                raise HTTPException(409, "not submitted yet")
+            return _finalize(sid, cand, "deadline")
+        return _finalize(sid, cand, "candidate")  # returns the existing manifest; never re-signs
+
+    @app.get("/local/v1/manifests", dependencies=[Depends(operator)])
+    def manifests_export():
+        """Centre-signed response manifests (no answer keys, no paper content) for central scoring."""
+        rows = db.execute("SELECT manifest_json, manifest_sha256, signature_b64, sync_status FROM manifests "
+                          "ORDER BY candidate_id").fetchall()
+        return {"exam_id": exam(), "centre_id": cred.centre_id, "centre_key_id": key_id(ed_pub),
+                "label": MANIFEST_LABEL, "manifests": [{"manifest": json.loads(a), "manifest_sha256": b,
+                                                        "signature_b64": c, "sync_status": d} for a, b, c, d in rows]}
 
     @app.get("/local/v1/responses", dependencies=[Depends(operator)])
     def responses_export():
@@ -511,6 +685,7 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
         return do_sync()
 
     app.state.sync = do_sync
+    app.state.clock = clock
     app.state.bundle = ctx["vb"]
     app.state.ctx = ctx
     if static_dir is not None:

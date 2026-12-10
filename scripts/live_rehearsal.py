@@ -51,7 +51,7 @@ def expect(name: str, r: httpx.Response, codes: tuple[int, ...], note: str = "")
 
 class Api:
     def __init__(self, base: str, ca: str, token: str | None = None, operator: str | None = None):
-        h = {}
+        h = {"X-GP-Request": "1"}  # centre cookie sessions require it on state-changing requests (D051)
         if token:
             h["Authorization"] = f"Bearer {token}"
         if operator:
@@ -169,6 +169,8 @@ def main() -> int:
             s = expect(f"{c['id']} candidate login (before release)", c["anon"].post("/local/v1/sessions", json={
                 "candidate_id": cand["candidate_id"], "pin": cand["pin"]}), (200,))
             cand["sid"] = s["session_id"]
+            step(f"{c['id']} session id alone is not authorisation", None,
+                 httpx.get(f"{c['url']}/local/v1/sessions/{s['session_id']}/paper", verify=a.ca).status_code == 401, "")
             expect(f"{c['id']} paper unavailable before decryption", c["anon"].get(f"/local/v1/sessions/{s['session_id']}/paper"), (409,))
         expect("wrong PIN rejected", centres[0]["anon"].post("/local/v1/sessions", json={
             "candidate_id": admit[centres[0]["id"]][1]["candidate_id"], "pin": "000000"}), (403,))

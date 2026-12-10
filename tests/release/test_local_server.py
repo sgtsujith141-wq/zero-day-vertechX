@@ -31,6 +31,7 @@ def _cards(env, cid):
 def _local(env, cid, *, operator=True, **kw):
     app = create_local_app(env.bundle_path(cid), env.creds[cid], env.tmp / "local" / cid, **kw)
     headers = {"X-Operator-Token": app.state.operator_token_path.read_text().strip()} if operator else {}
+    headers["X-GP-Request"] = "1"  # the portal sends this on every request (cookie CSRF guard, D051)
     return TestClient(app, headers=headers)
 
 
@@ -86,7 +87,7 @@ def test_offline_release_sessions_and_shuffle(released):
                 assert texts[3] == "All of the above"
 
 
-def test_restart_recovers_sessions_but_not_plaintext(released):
+def test_restart_recovers_sessions_and_paper_without_plaintext_on_disk(released):
     cid = "C006"
     tok = released.system.issue_offline_token(EXAM, cid)["token_b64"]
     card = _cards(released, cid)[0]
@@ -99,12 +100,15 @@ def test_restart_recovers_sessions_but_not_plaintext(released):
     disk = b"".join(p.read_bytes() for p in (released.tmp / "local" / cid).iterdir())
     assert b"Placeholder stem" not in disk
     with _local(released, cid) as c:  # restart
+        # D051 (§11 server-restart recovery): the persisted release token re-decrypts the paper locally;
+        # the examination window is unchanged by the restart.
         st = c.get("/local/v1/status").json()
-        assert st["paper_in_memory"] is False and st["previously_released"]["channel"] == "manual"
+        assert st["paper_in_memory"] is True and st["previously_released"]["channel"] == "manual"
+        window = st["exam_window"]
         r = c.post("/local/v1/sessions", json={"candidate_id": card["candidate_id"], "pin": card["pin"]}).json()
         assert r == {"session_id": sid, "resumed": True}
-        assert c.get(f"/local/v1/sessions/{sid}/paper").status_code == 409  # must re-release
-        c.post("/local/v1/release", json={"token_b64": tok})
+        assert c.post("/local/v1/release", json={"token_b64": tok}).status_code == 200  # idempotent re-release
+        assert c.get("/local/v1/status").json()["exam_window"] == window
         again = c.get(f"/local/v1/sessions/{sid}/paper").json()["questions"]
         assert again[5]["question_id"] == q["question_id"]  # same order after recovery
         assert next(x for x in again if x["question_id"] == q["question_id"])["answered"]

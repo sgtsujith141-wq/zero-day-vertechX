@@ -3,8 +3,8 @@
  *
  * - centralFetch: central authority API. The in-memory session bearer (session.sessionId in live mode) is
  *   attached automatically; 401 marks the session expired so the shell returns to the login portal.
- * - localFetch: the centre's own examination server (/local/v1). Operator calls carry the in-memory
- *   X-Operator-Token; candidate calls use the candidate's local session id.
+ * - localFetch: the centre's own examination server (/local/v1), authenticated by HttpOnly centre-session cookies
+ *   (superintendent and candidate); a session id alone never authorizes anything.
  * - Never falls back to mock data. Every failure surfaces as ApiHttpError with the backend's code/detail.
  */
 import { getRuntimeConfig } from '@/services/config'
@@ -98,21 +98,9 @@ export function localFetch<T>(path: string, opts: FetchOptions & { operator?: bo
       })
     )
   }
-  const headers = { ...(opts.headers ?? {}) }
-  if (opts.operator) {
-    const token = useAegisStore.getState().operatorToken
-    if (!token) {
-      return Promise.reject(
-        new ApiHttpError({
-          status: 401,
-          code: 'unauthorized',
-          detail: 'Enter the centre operator token (shown on the centre server console) to use this action.',
-          path,
-        })
-      )
-    }
-    headers['X-Operator-Token'] = token
-  }
+  // Centre sessions (superintendent and candidate) are HttpOnly same-origin cookies; X-GP-Request is the
+  // CSRF guard the centre server requires on every state-changing cookie-authenticated request (D051).
+  const headers: Record<string, string> = { 'X-GP-Request': '1', ...(opts.headers ?? {}) }
   return doFetch<T>(localApiBaseUrl, path, { ...opts, headers })
 }
 

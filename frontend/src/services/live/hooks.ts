@@ -122,7 +122,7 @@ export function useExamSummary(examId: string | null) {
 export function useReadiness(examId: string | null) {
   return useQuery({
     queryKey: ['live', 'readiness', examId],
-    queryFn: () => centralFetch<ReadinessResponse>(`/api/v1/exams/${examId}/readiness`, { auth: false }),
+    queryFn: () => centralFetch<ReadinessResponse>(`/api/v1/exams/${examId}/readiness`),
     enabled: Boolean(examId),
     refetchInterval: POLL_MS,
   })
@@ -131,7 +131,7 @@ export function useReadiness(examId: string | null) {
 export function useDashboard(examId: string | null) {
   return useQuery({
     queryKey: ['live', 'dashboard', examId],
-    queryFn: () => centralFetch<DashboardResponse>(`/api/v1/exams/${examId}/dashboard`, { auth: false }),
+    queryFn: () => centralFetch<DashboardResponse>(`/api/v1/exams/${examId}/dashboard`),
     enabled: Boolean(examId),
     refetchInterval: POLL_MS,
   })
@@ -149,7 +149,7 @@ export function useApprovalStatus(examId: string | null) {
 export function useCompliance(examId: string | null) {
   return useQuery({
     queryKey: ['live', 'compliance', examId],
-    queryFn: () => centralFetch<ComplianceResponse>(`/api/v1/exams/${examId}/compliance`, { auth: false }),
+    queryFn: () => centralFetch<ComplianceResponse>(`/api/v1/exams/${examId}/compliance`),
     enabled: Boolean(examId),
     refetchInterval: 10_000,
   })
@@ -169,7 +169,7 @@ export function useCentresLive() {
 export function usePaperAnalytics(examId: string | null) {
   return useQuery({
     queryKey: ['live', 'analytics', examId],
-    queryFn: () => centralFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/analytics/papers`, { auth: false }),
+    queryFn: () => centralFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/analytics/papers`),
     enabled: Boolean(examId),
     refetchInterval: 10_000,
   })

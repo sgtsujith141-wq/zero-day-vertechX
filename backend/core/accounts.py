@@ -175,11 +175,11 @@ class AccountService:
         token, session_id = self._new_session(row["user_id"], now)
         return self._principal(row, session_id, now + SESSION_TTL_S), token
 
-    def _new_session(self, user_id: str, now: float) -> tuple[str, str]:
+    def _new_session(self, user_id: str, now: float, expires_at: float | None = None) -> tuple[str, str]:
         token = "gps_" + secrets.token_urlsafe(32)
         session_id = "ses-" + secrets.token_hex(8)
         self.conn.execute("INSERT INTO auth_sessions VALUES (?,?,?,?,?,?,0)",
-                          (_sha(token), session_id, user_id, now, now + SESSION_TTL_S, now))
+                          (_sha(token), session_id, user_id, now, expires_at or now + SESSION_TTL_S, now))
         self.conn.commit()
         return token, session_id
 
@@ -208,9 +208,10 @@ class AccountService:
         if p is None:
             raise AuthError(401, "session_expired", "session missing, expired or revoked")
         self.conn.execute("UPDATE auth_sessions SET revoked=1 WHERE token_sha256=?", (_sha(token),))
-        new_token, session_id = self._new_session(p.user_id, self.clock())
+        # Rotation only: the new token inherits the ORIGINAL absolute expiry (refresh never extends a session).
+        new_token, session_id = self._new_session(p.user_id, self.clock(), expires_at=p.expires_at)
         row = self.conn.execute("SELECT * FROM accounts WHERE user_id=?", (p.user_id,)).fetchone()
-        return self._principal(row, session_id, self.clock() + SESSION_TTL_S), new_token
+        return self._principal(row, session_id, p.expires_at), new_token
 
     def logout(self, token: str) -> None:
         self.conn.execute("UPDATE auth_sessions SET revoked=1 WHERE token_sha256=?", (_sha(token),))

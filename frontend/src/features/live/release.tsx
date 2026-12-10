@@ -267,7 +267,8 @@ export function LiveTrustee({ section }: { section: 'overview' | 'authorize' | '
                     </p>
                     <pre className="mt-3 overflow-x-auto rounded-[10px] border border-white/20 bg-[#080809] p-3 font-mono-tech text-[11px] text-[#E3E5E8]">
 {`python -m trustee_signer approve --keystore ~/ghost-trustee/t${n ?? 'N'}.json \\
-  --exam ${s.statement.exam_id} --central-url ${central} --ca ~/ghost-trustee/lan-ca.pem`}
+  --exam ${s.statement.exam_id} --central-url ${central} --ca ~/ghost-trustee/lan-ca.pem \\
+  --username trustee.0${n ?? 'N'}`}
                     </pre>
                     <p className="mt-4 text-xs text-[#A1A1AA]">Air-gapped device? Sign with <Mono>sign-file</Mono> and upload the resulting approval file here (it contains no secret):</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">

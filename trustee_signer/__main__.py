@@ -5,11 +5,11 @@
         --central-url https://10.0.0.10:8443 --ca ~/ghost-trustee/lan-ca.pem
     # 2. at release: fetch + independently verify the statement, confirm, sign, submit
     python -m trustee_signer approve --keystore ~/ghost-trustee/t2.json --exam EX-LIVE01 \
-        --central-url https://10.0.0.10:8443 --ca ~/ghost-trustee/lan-ca.pem [--chain-rpc http://10.0.0.10:8545 \
+        --central-url https://10.0.0.10:8443 --ca ~/ghost-trustee/lan-ca.pem --username trustee.02 [--chain-rpc http://10.0.0.10:8545 \
         --chain-deployment deployment.json] [--reject]
     # air-gapped alternative: sign files carried on removable media
     python -m trustee_signer sign-file --keystore K --statement statement.json --commitment commitment.json --out a.json
-    python -m trustee_signer submit-file --approval a.json --central-url URL --ca CA
+    python -m trustee_signer submit-file --approval a.json --central-url URL --ca CA --username trustee.02
 
 The authority key is pinned at init (trust on first use from /api/v1/trust-anchors, or --authority-pub).
 """
@@ -32,6 +32,22 @@ def _client(url: str, ca: str | None) -> httpx.Client:
         print("note: using the system trust store for TLS; pass --ca for the LAN certificate authority",
               file=sys.stderr)
     return httpx.Client(base_url=url, timeout=10.0, verify=ca if ca else True)
+
+
+def _submit(c: httpx.Client, username: str | None, approval: dict) -> httpx.Response:
+    """Approvals are accepted only from the signed-in trustee whose number is in the approval (D051)."""
+    headers = {}
+    if username:
+        r = c.post("/api/v1/auth/login", json={"identifier": username, "selected_role_hint": "trustee",
+                                               "password": getpass.getpass(f"account password for {username}: ")})
+        if r.status_code != 200:
+            raise SignerError(f"sign-in refused ({r.status_code}): {r.text[:200]}")
+        headers["Authorization"] = f"Bearer {r.json()['session']['access_token']}"
+    try:
+        return c.post(f"/api/v1/exams/{approval['exam_id']}/approvals", json=approval, headers=headers)
+    finally:
+        if headers:
+            c.post("/api/v1/auth/logout", headers=headers)
 
 
 def _onchain_root(args, exam_id: str) -> str | None:
@@ -74,6 +90,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--chain-rpc")
         p.add_argument("--chain-deployment")
         p.add_argument("--reject", action="store_true")
+        p.add_argument("--username", help="trustee account (e.g. trustee.02); required by live deployments")
     sf = sub.add_parser("sign-file")
     sf.add_argument("--keystore", required=True)
     sf.add_argument("--statement", required=True)
@@ -84,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     sm.add_argument("--approval", required=True)
     sm.add_argument("--central-url", required=True)
     sm.add_argument("--ca")
+    sm.add_argument("--username", help="trustee account (e.g. trustee.02); required by live deployments")
     sh = sub.add_parser("show")
     sh.add_argument("--keystore", required=True)
     args = ap.parse_args(argv)
@@ -118,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
             checks = check_statement(ks, st.json(), com.json(), onchain_root=_onchain_root(args, args.exam))
             _confirm(st.json(), checks, decision)
             approval = sign_approval(ks, getpass.getpass("keystore passphrase: "), st.json(), decision=decision)
-            r = c.post(f"/api/v1/exams/{args.exam}/approvals", json=approval.model_dump(mode="json"))
+            r = _submit(c, args.username, approval.model_dump(mode="json"))
             print(f"central answered {r.status_code}: {r.text}")
             return 0 if r.status_code == 200 else 1
         elif args.cmd == "sign-file":
@@ -132,8 +150,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"signed approval written to {args.out} (contains no secret)")
         elif args.cmd == "submit-file":
             approval = json.loads(Path(args.approval).read_text())
-            r = _client(args.central_url, args.ca).post(f"/api/v1/exams/{approval['exam_id']}/approvals",
-                                                        json=approval)
+            r = _submit(_client(args.central_url, args.ca), args.username, approval)
             print(f"central answered {r.status_code}: {r.text}")
             return 0 if r.status_code == 200 else 1
     except (SignerError, httpx.HTTPError) as exc:

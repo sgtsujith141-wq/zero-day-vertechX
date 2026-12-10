@@ -90,9 +90,26 @@ export function LiveCandidateExam({ stage }: { stage: Stage }) {
   return <ExamConsole view={paper.data} sid={sid!} confirmSubmit={stage === 'submit'} />
 }
 
+interface Receipt {
+  submission_id: string
+  manifest_sha256: string
+  centre_id: string
+  centre_key_id: string
+  submitted_at: string
+  answered: number
+  finalized_reason: 'candidate' | 'deadline'
+}
+
 function Complete({ view }: { view: PaperView }) {
   const navigate = useNavigate()
+  const sid = useAegisStore((s) => s.session?.sessionId)
   const answered = view.questions.filter((q) => q.answered).length
+  const receipt = useQuery({
+    queryKey: ['live', 'receipt', sid],
+    queryFn: () => localFetch<{ receipt: Receipt }>(`/local/v1/sessions/${sid}/receipt`),
+    enabled: Boolean(sid) && Boolean(view.submitted_at),
+    retry: 2,
+  })
   return (
     <div className="mx-auto max-w-xl p-6">
       <GlassPanel>
@@ -101,6 +118,15 @@ function Complete({ view }: { view: PaperView }) {
         <p className="text-sm text-[#E3E5E8]">
           {view.submitted_at ? `Submitted at ${view.submitted_at} (centre server time).` : 'Submitted.'} {answered} of {view.questions.length} questions answered.
         </p>
+        {receipt.data ? (
+          <div className="mt-3 space-y-1 text-xs text-[#A1A1AA]" data-testid="candidate-receipt">
+            <div>Receipt <span className="font-mono-tech text-white">{receipt.data.receipt.submission_id}</span>{receipt.data.receipt.finalized_reason === 'deadline' ? ' · closed at the deadline' : ''}</div>
+            <div className="break-all">Manifest SHA-256 <span className="font-mono-tech text-white">{receipt.data.receipt.manifest_sha256}</span></div>
+            <div>Signed by centre {receipt.data.receipt.centre_id} (key {receipt.data.receipt.centre_key_id}). Answers recorded: {receipt.data.receipt.answered}.</div>
+          </div>
+        ) : receipt.error ? (
+          <p className="mt-3 text-xs text-[#FFD60A]">Receipt not available yet: {describeError(receipt.error)}</p>
+        ) : null}
         <Button className="mt-4" variant="secondary" onClick={() => { useAegisStore.getState().setSession(null); navigate('/login', { replace: true }) }}>
           Finish
         </Button>
@@ -124,7 +150,8 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
       return new Set()
     }
   })
-  const queue = useRef<Array<{ question_id: string; display_label: string | null }>>([])
+  const queue = useRef<Array<{ question_id: string; display_label: string | null; seq: number }>>([])
+  const seqRef = useRef(0)
   const [pending, setPending] = useState(0)
   const [linkOk, setLinkOk] = useState(true)
   const [closed, setClosed] = useState(false)
@@ -153,6 +180,10 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
           setLinkOk(true)
         } catch (e) {
           const st = (e as { status?: number }).status
+          if (st === 409 && (e as { backendCode?: string }).backendCode === 'stale_update') {
+            queue.current.shift() // a newer change for this terminal was already saved
+            continue
+          }
           if (st === 409) {
             setClosed(true)
             queue.current = []
@@ -182,7 +213,9 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
   function choose(qid: string, label: string | null) {
     if (closed || remaining === 0) return
     setAnswers((a) => ({ ...a, [qid]: label }))
-    queue.current = [...queue.current.filter((x) => x.question_id !== qid), { question_id: qid, display_label: label }]
+    // strictly increasing per change (server rejects an older retry arriving after a newer save)
+    seqRef.current = Math.max(seqRef.current + 1, Date.now() * 1000)
+    queue.current = [...queue.current.filter((x) => x.question_id !== qid), { question_id: qid, display_label: label, seq: seqRef.current }]
     setPending(queue.current.length)
     void flush()
   }

@@ -30,8 +30,14 @@ Do not start work until you know: current branch, uncommitted changes, last mile
 
 ## 3. Engineering rules
 
-- Work on a branch `m<N>/<topic>`; merge to `main` only with tests green.
-- Never `git reset --hard`, `git clean`, force-push `main`, or overwrite uncommitted work.
+- **`main` is the single source of truth** (D052). `git pull --ff-only origin main` before starting; make
+  meaningful incremental commits on `main`; run the relevant regression tests (backend `pytest`, and for frontend
+  changes `npm run lint && npm run typecheck && npm test && npm run build` in `frontend/`) before every push;
+  push verified changes directly to `origin/main`. Do not create feature branches unless asked. Existing
+  `m<N>/*` branches and the `baseline/*` tag are kept as recovery points — never delete them.
+- If a change fails validation, fix it before publishing; never push a red `main`.
+- Never `git reset --hard`, `git clean`, force-push (any branch), rewrite published history, or overwrite
+  uncommitted work.
 - Never commit secrets, keys, `.env`, real exam data or `data/`.
 - Cryptography: established libraries only (`cryptography`, `pycryptodome`). Do not invent
   algorithms or modes. Use `backend/schemas/canonical.py` for anything hashed or signed.

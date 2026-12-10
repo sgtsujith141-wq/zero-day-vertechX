@@ -4,6 +4,69 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## MAIN-CONSOLIDATION + PRODUCT PHASE 1 (security) · 2026-12-11 · Member 1 (Claude Code, Opus 5.5)
+**Branch policy (D052):** `main` is now the single development, integration and deployment branch.
+- `main` was fast-forwarded to the verified `57ebff3`. Every M1, M2, M3 and M4 branch (`m2/paper-engine` 8eb3142, `m3/ghostbrain` 25c4f9b, `m4/aegis-frontend` 32451e6) was already an ancestor, so there were no conflicts and no history was rewritten.
+- Recovery points kept: `m1/final-fullstack`, `m1/product-final` (identical to 57ebff3), all `m2/*`, `m3/*` and `m4/*` branches, and tag `baseline/final-fullstack-57ebff3`.
+- AGENTS.md, CLAUDE.md, README.md and docs/DEPLOYMENT.md now say to work, demonstrate and deploy from `main`.
+
+**Phase 1 — audit and authentication fixes (D051; findings D-01 to D-11 in `docs/FINAL_REPOSITORY_AUDIT.md`):**
+- Central:
+  - exam isolation is enforced in `role()`;
+  - refresh cannot extend the absolute session lifetime;
+  - trustee identity binding on `POST /approvals` (live mode);
+  - staff session required for readiness, dashboard, compliance and analytics (live mode);
+  - the national authority account is not exam-bound.
+- Centre server (`offline_client/server.py`, new `offline_client/local_auth.py`):
+  - centre-local superintendent accounts (`python -m offline_client operator-add`) with HttpOnly SameSite=Strict sessions, lockout and an `X-GP-Request` CSRF header; they work with central offline. The pasted operator token is gone from the UI (the static token remains for CLI and scripts);
+  - candidate per-login session secret (a session id alone is no longer authorization) with PIN lockout and superintendent unlock;
+  - immutable exam window from the first release; clock high-water mark; finalisation at the deadline;
+  - `seq` rejects stale answer retries;
+  - restart recovery re-decrypts from the persisted (0600) release token, with no plaintext on disk;
+  - atomic, centre-signed `ghostscore-manifest/v1` with a candidate receipt.
+  - The centre DB migration is additive: verified on a copy of a pre-change database, all rows kept.
+- `trustee_signer approve|submit-file --username`: signs in, with the password prompted, before submitting.
+- Frontend (M4 area, under the integration mandate):
+  - superintendent sign-in form replaces the token paste;
+  - `localFetch` sends `X-GP-Request` and relies on HttpOnly cookies;
+  - candidate answer `seq` and a receipt panel;
+  - dashboards send the staff session;
+  - trustee command hint includes `--username`.
+- Tests:
+  - added `tests/release/test_local_auth.py` (5) and `test_exam_isolation_dashboard_gate_and_refresh_lifetime`;
+  - extended the trustee test with no-session (401) and wrong-trustee (403) cases;
+  - live E2E: centre superintendent sign-in test.
+- Changed by requirement, not weakened: the restart test previously asserted that the paper was lost on restart. It now asserts recovery, an unchanged window, and still no plaintext on disk.
+
+**Verification (this commit):**
+- Backend `pytest -q`: **469 passed, 1 skipped** (Windows-only), 0 failed (789.9 s); baseline was 463/1.
+- `backend.schemas.export --check` is up to date. The shared contracts did not change.
+- `tests.render_matrix --check` is in sync.
+- Frontend:
+  - lint: 0 errors (warnings only);
+  - typecheck: clean;
+  - vitest: 41/41;
+  - build: OK;
+  - mock E2E: 2/2.
+- Fresh single-machine TLS emulation, started with the real `deploy/start_main.sh` and `deploy/start_centre.sh` (main + C001 online + C002 offline, exam EX-LIVE02):
+  - `scripts/live_rehearsal.py` passed **126/126** steps;
+  - **live-backend Playwright passed 5/5**, including the new superintendent sign-in, HttpOnly cookie and no-token-field checks.
+- Live compliance for the 2-centre exam is R01/R02/R07/R10 `fail`. These are scale requirements, evidenced only by the 500-centre simulation (which passes in the suite). All other requirements pass.
+
+**Not done (continuation point, in order):** see `docs/FINAL_REPOSITORY_AUDIT.md` §5.
+1. GhostReview.
+2. Browser trustee signing and share custody.
+3. Distribution statuses, configurable T and bundled QR decoder.
+4. GhostScore central sync and scoring.
+5. Investigator consolidation and GhostResponse out of navigation.
+6. Multi-PC and mobile deployment.
+7. GhostVault.
+8. Physical checklist.
+
+The audit is not a complete line-by-line review; the unreviewed inventory is in §4 of that document. Physical devices are still unverified.
+
+---
+
 ## M1-FULLSTACK — live full-stack integration and multi-device deployment · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 **Branch:** `m1/final-fullstack`. Built from `m1/final-integration` @ `9190d02` with these merges:
 - M2 `m2/paper-engine` @ `8eb3142` (`7b9aed3`);
