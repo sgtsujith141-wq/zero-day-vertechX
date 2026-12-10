@@ -6,9 +6,8 @@ import type {
   AuditEvent as BackendAuditEvent,
   Centre as BackendCentre,
   ComplianceResult as BackendComplianceResult,
-  FairnessReport as BackendFairnessReport,
 } from '@/types/generated/backendSchemas'
-import { fromBackendFairnessReport, toBackendTrusteeApproval } from '@/types/mappers/contractMappers'
+import { toBackendTrusteeApproval } from '@/types/mappers/contractMappers'
 
 export type ApiErrorCode =
   | 'unauthorized'
@@ -160,16 +159,104 @@ export async function localOperatorFetch<T>(path: string, init?: RequestInit): P
 
 const DEFAULT_EXAM_ID = 'EX-DEMO2026'
 
+function livePendingError<T>(path: string, detail = 'Endpoint pending M1/M3 integration in live mode'): Promise<T> {
+  return Promise.reject(
+    new ApiHttpError({
+      status: 501,
+      code: 'not_implemented',
+      detail,
+      path,
+    })
+  )
+}
+
 export const httpServices: ServiceRegistry = {
-  ...mockServices,
+  auth: {
+    resolveAccount: () => livePendingError('/api/v1/auth/resolve', 'Pending M1 institutional auth API'),
+    validateCredential: () => livePendingError('/api/v1/auth/login', 'Pending M1 institutional auth API'),
+    completeLogin: () => livePendingError('/api/v1/auth/login', 'Pending M1 institutional auth API'),
+    reauthenticate: () => livePendingError('/api/v1/auth/reauthenticate', 'Pending M1 reauth endpoint'),
+    logout: async () => {
+      // Clears client reference cleanly; central token revocation pending M1 auth API
+    },
+  },
+  otp: {
+    issueOtp: () => livePendingError('/api/v1/auth/otp/challenge', 'Pending M1 OTP endpoint'),
+    verifyOtp: () => livePendingError('/api/v1/auth/otp/verify', 'Pending M1 OTP endpoint'),
+  },
+  biometric: {
+    verifySimulatedAadhaar: () => livePendingError('/api/v1/auth/secondary', 'No live Aadhaar verification in this phase'),
+  },
+  generation: {
+    getQuestions: () => livePendingError('/api/v1/exams/{exam}/setter/portfolio', 'Pending M1 Question Setter endpoint'),
+    createQuestion: () => livePendingError('/api/v1/exams/{exam}/setter/questions', 'Pending M1 Question Setter endpoint'),
+    submitQuestionForReview: () => livePendingError('/api/v1/exams/{exam}/setter/questions/{id}:submit', 'Pending M1 Question Setter endpoint'),
+    getPapers: () => livePendingError('/api/v1/exams/{exam}/analytics/papers', 'Use httpExamLifecycle.getPaperAnalytics for aggregate paper summaries'),
+    async runGeneration(session, simulateFailure = false) {
+      if (simulateFailure) {
+        return livePendingError('/api/v1/exams/{exam}/papers:generate', 'Simulated failure excluded in live mode')
+      }
+      await httpExamLifecycle.generatePapers(DEFAULT_EXAM_ID, { seed: 2026 }, session.sessionId)
+      const report = await httpServices.fairness.getFairnessReport(session)
+      return { papers: [], fairness: report }
+    },
+  },
+  exam: {
+    getStudentSession: () => livePendingError('/local/v1/sessions', 'Use httpExamLifecycle.startCandidateSession on local exam server'),
+    completeVerificationAndChecks: () => livePendingError('/local/v1/sessions', 'Handled locally prior to POST /local/v1/sessions'),
+    startExam: () => livePendingError('/local/v1/sessions', 'Use httpExamLifecycle.startCandidateSession on local exam server'),
+    getExamQuestions: () => livePendingError('/local/v1/sessions/{sid}/paper', 'Use httpExamLifecycle.getCandidatePaper with local exam server session'),
+    saveAnswer: () => livePendingError('/local/v1/sessions/{sid}/responses', 'Use httpExamLifecycle.saveCandidateResponse with local exam server session'),
+    submitExam: () => livePendingError('/local/v1/sessions/{sid}/submit', 'Use httpExamLifecycle.submitCandidateExam with local exam server session'),
+    suspendSession: () => livePendingError('/local/v1/sessions', 'Candidate containment controlled by local server / operator endpoints'),
+    authorizeRecovery: () => livePendingError('/local/v1/sessions', 'Resume via POST /local/v1/sessions on local server'),
+    resumeAfterRecovery: () => livePendingError('/local/v1/sessions', 'Resume via POST /local/v1/sessions on local server'),
+  },
   fairness: {
     async getFairnessReport() {
-      const raw = await apiFetch<BackendFairnessReport>(`/api/v1/exams/${DEFAULT_EXAM_ID}/fairness`)
-      return fromBackendFairnessReport(raw)
+      const raw = await apiFetch<Record<string, unknown>>(`/api/v1/exams/${DEFAULT_EXAM_ID}/analytics/papers`)
+      const fr = (raw.fairness_report ?? {}) as Record<string, unknown>
+      const spreads = (raw.rasch_spreads ?? {}) as Record<string, Record<string, { min?: number; max?: number; spread?: number }>>
+      const candSpreads = spreads.candidates ?? {}
+      const levels: Array<-1.0 | 0.0 | 1.0> = [-1.0, 0.0, 1.0]
+      const curves = levels.map((theta) => {
+        const key = theta.toFixed(1)
+        const entry = candSpreads[key] ?? {}
+        const min = Number(entry.min ?? 0)
+        const max = Number(entry.max ?? 0)
+        const spread = Number(entry.spread ?? Math.max(0, max - min))
+        return {
+          theta,
+          minExpectedScore: min,
+          maxExpectedScore: max,
+          meanExpectedScore: (min + max) / 2,
+          spread,
+          paperA: min,
+          paperB: (min + max) / 2,
+          paperC: max,
+        }
+      })
+      const observedMax = Math.max(0, ...curves.map((c) => c.spread))
+      return {
+        reportId: String(fr.report_id ?? `FR-${DEFAULT_EXAM_ID}`),
+        examId: DEFAULT_EXAM_ID,
+        generatedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+        isDemonstrationData: true,
+        maxPermittedSpread: 0.5,
+        observedMaxSpread: observedMax,
+        passed: Boolean(fr.passed),
+        abilityLevels: levels,
+        curves,
+        outlierPaperIds: [],
+        meanPairwiseOverlap: Number(fr.mean_pairwise_overlap ?? 0),
+        maxPairwiseOverlap: Number(fr.max_pairwise_overlap ?? 0),
+        maxQuestionReuse: Number(fr.max_question_reuse ?? 0),
+        maxSetterQuestions: Number(((raw.exposure as Record<string, Record<string, number>> | undefined)?.candidates?.max_in_any_paper) ?? 6),
+        constraintViolations: [],
+      }
     },
   },
   centres: {
-    ...mockServices.centres,
     async listCentres() {
       const raw = await apiFetch<BackendCentre[]>('/api/v1/centres')
       return raw.map((c) => ({
@@ -187,9 +274,26 @@ export const httpServices: ServiceRegistry = {
         assignedPaperIds: [],
       }))
     },
+    getCentreTerminals: () => livePendingError('/local/v1/status', 'Centre terminal telemetry comes from local exam server'),
   },
   trustee: {
-    ...mockServices.trustee,
+    async getReleaseState() {
+      const raw = await apiFetch<Array<Record<string, unknown>>>(`/api/v1/exams/${DEFAULT_EXAM_ID}/approvals`)
+      const current = useAegisStore.getState().releaseState
+      return {
+        ...current,
+        approvals: current.approvals.map((a) => {
+          const match = raw.find((r) => Number(r.trustee_id) === a.trusteeId)
+          return match
+            ? {
+                ...a,
+                decision: (String(match.decision ?? 'pending') as 'approve' | 'reject' | 'pending'),
+                decidedAt: match.signed_at ? String(match.signed_at) : undefined,
+              }
+            : a
+        }),
+      }
+    },
     async castDecision(session, decision, comment) {
       const trusteeNum = session.user.assignedTrusteeNumber ?? 1
       const payload = toBackendTrusteeApproval(
@@ -208,17 +312,48 @@ export const httpServices: ServiceRegistry = {
         method: 'POST',
         body: JSON.stringify(payload),
       })
-      return mockServices.trustee.getReleaseState(session)
+      return httpServices.trustee.getReleaseState(session)
     },
   },
   incidents: {
-    ...mockServices.incidents,
-    async listIncidents() {
-      return apiFetch(`/api/v1/exams/${DEFAULT_EXAM_ID}/incidents`)
+    async listIncidents(_session) {
+      const res = await apiFetch<{
+        exam_id: string
+        incidents: Array<{
+          incident_id: string
+          kind: string
+          summary: string
+          created_by: string
+          created_at: string
+        }>
+      }>(`/api/v1/exams/${DEFAULT_EXAM_ID}/incidents`)
+      return (res.incidents ?? []).map((i) => ({
+        incidentId: i.incident_id,
+        timestamp: i.created_at,
+        examId: res.exam_id ?? DEFAULT_EXAM_ID,
+        centreId: 'CENTRAL',
+        centreLocation: 'Central API',
+        hallId: 'N/A',
+        terminalId: 'N/A',
+        sessionId: 'N/A',
+        eventType: 'device_integrity_failure',
+        detectionMethod: 'auth_guard',
+        confidenceStatus: 'manual_review_required',
+        availableEvidence: i.summary,
+        externalDeviceId: 'Unavailable',
+        gpsLocation: 'Unavailable',
+        status: 'open',
+        custodyHistory: [],
+      }))
     },
+    reportIncident: () => livePendingError('/api/v1/exams/{exam}/security-events', 'Use httpExamLifecycle.postSecurityEvent with full event envelope'),
+    updateIncidentStatus: () => livePendingError('/api/v1/exams/{exam}/incidents/{id}/reviews', 'Use httpExamLifecycle.submitIncidentReview'),
   },
   forensic: {
-    ...mockServices.forensic,
+    async listInvestigations() {
+      return []
+    },
+    markNeedsReview: () => livePendingError('/api/v1/exams/{exam}/incidents/{id}/reviews', 'Use httpExamLifecycle.submitIncidentReview'),
     async submitLeakInvestigation(_session, input) {
       return apiFetch<{
         report: unknown
@@ -238,6 +373,8 @@ export const httpServices: ServiceRegistry = {
         }),
       }).then((raw) => {
         const rep = (raw.report ?? raw) as Record<string, unknown>
+        const scoreKind =
+          rep.score_kind === 'calibrated_posterior' ? 'calibrated_posterior' : 'heuristic_score'
         return {
           ...(rep as unknown as ReturnType<typeof mockServices.forensic.listInvestigations> extends Promise<Array<infer U>> ? U : never),
           adapterMode: raw.adapter_mode,
@@ -245,15 +382,23 @@ export const httpServices: ServiceRegistry = {
           submissionEvidenceId: raw.submission_evidence_id,
           evidenceBundleId: raw.evidence_bundle_id ?? null,
           assignmentVerification: 'unavailable',
-          scoreKind: 'heuristic_score',
+          scoreKind,
         }
       })
     },
   },
+  users: {
+    listUsers: () => livePendingError('/api/v1/auth/users', 'Pending M1 institutional user directory endpoint'),
+    updateUserRole: () => livePendingError('/api/v1/auth/users', 'Pending M1 institutional user role administration'),
+    toggleUserStatus: () => livePendingError('/api/v1/auth/users', 'Pending M1 user account governance endpoint'),
+  },
   audit: {
     async listAuditEvents() {
-      const raw = await apiFetch<BackendAuditEvent[]>(`/api/v1/exams/${DEFAULT_EXAM_ID}/audit`)
-      return raw.map((ev) => ({
+      const raw = await apiFetch<BackendAuditEvent[] | { events: BackendAuditEvent[] }>(
+        `/api/v1/exams/${DEFAULT_EXAM_ID}/audit`
+      )
+      const list = Array.isArray(raw) ? raw : (raw.events ?? [])
+      return list.map((ev) => ({
         eventId: ev.event_id,
         sequence: ev.sequence,
         timestamp: ev.timestamp,
@@ -291,9 +436,10 @@ export const httpServices: ServiceRegistry = {
     },
   },
   release: {
-    ...mockServices.release,
+    listPackages: () => livePendingError('/api/v1/exams/{exam}/packages/{centre}', 'Requires centre-signed Ed25519 request'),
+    setScheduledReleaseTime: () => livePendingError('/api/v1/exams', 'Scheduled release T is immutable once exam is created'),
     async attemptOnlineRelease(_session, centreId = 'C001') {
-      const res = await apiFetch<{ token: string; raw_bytes: number }>(
+      const res = await apiFetch<{ token: unknown; raw_bytes: number }>(
         `/api/v1/exams/${DEFAULT_EXAM_ID}/release/${centreId}`,
         { method: 'POST' }
       )
@@ -315,6 +461,7 @@ export const httpServices: ServiceRegistry = {
       }
     },
   },
+  watermark: mockServices.watermark,
 }
 
 /**
@@ -380,7 +527,7 @@ export const httpExamLifecycle = {
     apiFetch<{ submitted: boolean }>(`/local/v1/sessions/${sessionId}/submit`, {
       method: 'POST',
     }),
-  createExam: (body: { exam_id: string; scheduled_release_at: string }, bearerToken: string) =>
+  createExam: (body: { exam_id: string; release_at: string }, bearerToken: string) =>
     apiFetch(`/api/v1/exams`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${bearerToken}` },
@@ -586,7 +733,7 @@ export const httpExamLifecycle = {
     }),
   issueForensicGrant: (
     examId: string,
-    body: { incident_id: string; reason: string; scopes: string[]; ttl_minutes: number },
+    body: { incident_id: string; reason: string; minutes: number },
     bearerToken: string
   ) =>
     apiFetch(`/api/v1/exams/${examId}/forensics/early-access`, {

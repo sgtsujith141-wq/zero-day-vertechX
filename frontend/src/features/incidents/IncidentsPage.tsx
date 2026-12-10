@@ -152,8 +152,7 @@ export function IncidentsPage() {
           {
             incident_id: selected.incidentId,
             reason: grantReason.trim() || 'Authorized pre-release forensic inspection',
-            scopes: ['forensics:papers', 'forensics:bank', 'forensics:assignments'],
-            ttl_minutes: ttlMinutes,
+            minutes: Math.min(240, Math.max(1, ttlMinutes)),
           },
           session.sessionId
         )

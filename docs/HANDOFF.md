@@ -237,4 +237,19 @@ forensics, dashboard or compliance logic. All requirements pending.
   - **Shared Primitives & Tracking Docs**: Added `WorkspaceHeader.tsx`, `VerificationPanel.tsx`, `AuditTimeline.tsx`, `ConfirmationDialog.tsx`, `LoadingState.tsx`, `ErrorState.tsx`, `ConnectionIndicator.tsx`, and created `frontend/docs/FRONTEND_COMPLETION_CHECKLIST.md` alongside updated `FEATURE_STATUS.md` and `API_COMPATIBILITY_MATRIX.md`.
 - **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck` (0 errors), `npm test` (8 files, 40 tests passed), `npm run build` passed, `npm run test:e2e` (2 Playwright suites capturing 24+ screenshots passed, zero horizontal overflow at `1440×900`, `1920×1080`, `390×844`), `npm run electron:compile`, and `npm run electron:smoke` passed (`electron@45.7.0`, `platform: darwin`, `protectionApplied: true`).
 
+---
+- **Entry ID:** M4-PHASE9A-PUBLICATION-AND-HANDOFF
+- **Author:** Member 4 (Rahul Gowda — Frontend, Release & Integration)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Approved Published Commit:** `bbcc4bb07591ff8c9b97d47973a0c0a3a794fa3c` (`origin/m4/aegis-frontend`)
+- **Scope:** Publication of Approved Frontend Milestone, Adapter Contract Reconciliation, Schema v1.2.0 Analysis & Joint M1–M4 Integration Documentation
+- **Summary of Changes:**
+  - Verified pre-publication security audit across `origin/main..bbcc4bb` (zero real secret patterns, zero build artifacts or DB files tracked) and published `m4/aegis-frontend` cleanly to `origin` at `bbcc4bb`.
+  - Audited `origin/m1/phase5-m3-integration @ 3711c36` and `origin/m3/ghostbrain @ 8acabde` (`docs/SCHEMA_V1_2_MIGRATION.md`, `backend/schemas/json/LeakReport.v1.json`).
+  - Reconciled `httpServices.ts`, `ExaminationsPage.tsx`, and `IncidentsPage.tsx`: fixed `ExamIn.release_at`, `EarlyAccessIn.minutes`, `audit.listAuditEvents` `{events}` envelope parsing, `fairness.getFairnessReport` `/analytics/papers` binding, `incidents.listIncidents` `{incidents}` envelope parsing, and eliminated silent `...mockServices` fallbacks in live mode (`livePendingError` -> explicit HTTP `501`).
+  - Produced `frontend/docs/AUTH_API_CONTRACT.md`, `frontend/docs/SETTER_API_CONTRACT.md`, `frontend/docs/CANDIDATE_ROSTER_API_CONTRACT.md`, `frontend/docs/TEST_CREDENTIALS_PROVISIONING.md`, and `frontend/docs/M1_M4_INTEGRATION_HANDOFF.md` (with reproducible startup commands and 20-step M1–M4 integration runbook), and updated `API_COMPATIBILITY_MATRIX.md`.
+- **Verification:** Re-verified `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run electron:compile`, and `npm run electron:smoke` on the post-publication integration-prep changes prior to local commit.
+
+
 

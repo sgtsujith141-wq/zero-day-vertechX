@@ -73,7 +73,7 @@ export function ExaminationsPage() {
     try {
       if (isLive && session) {
         await httpExamLifecycle.createExam(
-          { exam_id: cleanId, scheduled_release_at: isoRelease },
+          { exam_id: cleanId, release_at: isoRelease },
           session.sessionId
         )
       }

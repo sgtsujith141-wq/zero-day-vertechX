@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ApiHttpError, classifyHttpStatus, getLocalOperatorBridge, httpExamLifecycle } from '@/services/http/httpServices'
+import { ApiHttpError, classifyHttpStatus, getLocalOperatorBridge, httpExamLifecycle, httpServices } from '@/services/http/httpServices'
 import { useAegisStore } from '@/stores/aegisStore'
 import { DEMO_USERS } from '@/mocks/fixtures/seedData'
 
@@ -102,5 +102,24 @@ describe('Phase 4B & Live Backend Integration Readiness', () => {
     expect(typeof httpExamLifecycle.createIncident).toBe('function')
     expect(typeof httpExamLifecycle.correlateIncident).toBe('function')
     expect(typeof httpExamLifecycle.submitIncidentReview).toBe('function')
+  })
+
+  it('rejects unimplemented live auth and setter adapters with HTTP 501 without mock fallback', async () => {
+    await expect(httpServices.auth.resolveAccount('m.kulkarni')).rejects.toMatchObject({
+      status: 501,
+      code: 'not_implemented',
+    })
+    await expect(
+      httpServices.generation.createQuestion(null as never, {
+        topicId: 'T01',
+        stem: 'Synthetic stem text over fifteen characters.',
+        options: ['A', 'B', 'C', 'D'],
+        correctOptionIndex: 0,
+        difficultyB: 0,
+      })
+    ).rejects.toMatchObject({
+      status: 501,
+      code: 'not_implemented',
+    })
   })
 })
