@@ -4,6 +4,13 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-P5c — M2 takeover: GhostForge wired end to end · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Working tree on `m1/phase5-m3-integration` (UNCOMMITTED, awaiting Sujith's authorization). M2's remote `cacf5ca` contains no GhostForge changes beyond `d462751` (it only merges M1 `d622dd9`). Nishu's reported "five follow-up files" are NOT on the remote.
+- `POST /papers:generate` (real M2 factories → same gate, no fixture fallback, 501 if absent) and `GET /analytics/papers` (aggregates for M4). D045.
+- `tests/paper_engine/test_backend_integration.py`: 4 tests on the full-scale GhostForge run over the authenticated API (in-process).
+- Real TCP localhost: `scripts/http_ingest_ghostforge.py --generate` → 1,500 papers in 89.7 s, groups kept (overlap 0), R03–R09 pass live (`docs/evidence_ghostforge_http_generate.json`). File-ingest path: `docs/evidence_ghostforge_http_ingest.json`. Release workflow on GhostForge papers: `docs/evidence_ghostforge_simulation_report.json`.
+- **M2 checklist (20):** 1–20 VERIFIED, except **2 is PARTIAL**: difficulties are synthetic estimates, not calibrated from real responses. 6 = 500 selected via M1's real blind selection; 12 = actual within-centre overlap 0/0; 19 = authenticated HTTP ingestion, both in-process and over TCP.
+
 ## M1-P5b — M3 d107e5a integration addendum · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 Branch `m1/phase5-m3-integration` (merges `m3/ghostbrain` @ d107e5a; M3 code and tests unmodified; HANDOFF conflict resolved by keeping both entries).
 - **GhostTrace adapter:** prefers `investigate_forensic_details(leak, inputs)` (signature-checked) and keeps the shared `investigate` protocol. It validates that every report and bundle identifier is in the authorised exam before storing anything. The bundle is vault-encrypted, investigator-only, and has no plaintext at rest (tests).

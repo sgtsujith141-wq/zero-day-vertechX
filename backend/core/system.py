@@ -249,7 +249,7 @@ class GhostPaperSystem:
     # ------------------------------------------------------------------ GENERATED
     def ingest(self, exam_id: str, bank: list[Question], papers: list[Paper], report: FairnessReport,
                *, expected_papers: int = NUM_CANDIDATE_PAPERS,
-               candidate_groups: list[list[str]] | None = None) -> dict:
+               candidate_groups: list[list[str]] | None = None, generation: dict | None = None) -> dict:
         """candidate_groups (optional, D036): generator-proposed triples, each delivered to ONE centre.
         Groups are kept intact; which centre receives which group and the A/B/C labels stay random."""
         self._require(exam_id, ExamState.DRAFT)
@@ -277,9 +277,11 @@ class GhostPaperSystem:
             self.conn.executemany("INSERT INTO candidate_groups VALUES (?,?,?)",
                                   [(exam_id, i, pid) for i, g in enumerate(candidate_groups) for pid in g])
         self.conn.commit()
+        perf = {f"gen_{k}": v for k, v in (generation or {}).items()
+                if isinstance(v, (int, float, str)) and not isinstance(v, bool)}  # scalar metrics only
         self.log.append(exam_id, AuditAction.PAPERS_GENERATED, details={
             "papers": len(papers), "generator": ",".join(stats["generator_versions"]),
-            "report_id": report.report_id})
+            "report_id": report.report_id, **perf})
         self.log.append(exam_id, AuditAction.FAIRNESS_VERIFIED, details={
             f"gate_spread_{k}": v for k, v in stats["rasch_spread"].items()})
         self._transition(exam_id, ExamState.GENERATED)
@@ -928,6 +930,76 @@ class GhostPaperSystem:
             "audit": {"chains": len(self.audit.chains()), "central_chain_ok": self.audit.verify("central-authority").ok},
             "incidents": incidents,
         }
+
+    def paper_analytics(self, exam_id: str) -> dict:
+        """Aggregates for the dashboard (M4). Counts and statistics only: no question text, no answers,
+        no paper membership, no setter-to-question mapping. Every value is measured from stored data."""
+        import math
+        from backend.core.compliance import evaluate
+        ex = self._exam(exam_id)
+        bank, papers = self._bank(exam_id), self._papers(exam_id)
+        out: dict = {"exam_id": exam_id, "state": ex["state"],
+                     "data_source": "SYNTHETIC FIXTURES" if ex["synthetic"] else "ingested papers",
+                     "generator_versions": sorted({p.generator_version for p in papers.values()})}
+        if not papers:
+            return {**out, "papers_ingested": False}
+        topics = Counter(q.content.topic_id for q in bank.values())
+        setters = Counter(q.protected.setter_id for q in bank.values())
+        assigns = self._assignments(exam_id)
+        selected = [papers[a.selected_paper_id] for a in assigns.values() if a.selected_paper_id]
+
+        def spreads(ps):
+            r = {}
+            for theta in (-1.0, 0.0, 1.0):
+                es = [math.fsum(1 / (1 + math.exp(-(theta - bank[q].protected.difficulty))) for q in p.question_ids)
+                      for p in ps]
+                r[str(theta)] = {"min": round(min(es), 4), "max": round(max(es), 4),
+                                 "spread": round(max(es) - min(es), 4)}
+            return r
+
+        def exposure(ps):
+            use = Counter(q for p in ps for q in p.question_ids)
+            vals = [use.get(q, 0) for q in bank]
+            st = Counter()
+            for p in ps:
+                st.update(bank[q].protected.setter_id for q in p.question_ids)
+            return {"question": {"min": min(vals), "max": max(vals), "mean": round(sum(vals) / len(vals), 3),
+                                 "unused": sum(v == 0 for v in vals)},
+                    "setter": {"min": min(st.values()), "max": max(st.values()),
+                               "mean": round(sum(st.values()) / len(st), 3),
+                               "max_in_any_paper": max(max(Counter(bank[q].protected.setter_id
+                                                                   for q in p.question_ids).values()) for p in ps)}}
+
+        rows = self.conn.execute("SELECT paper_a, paper_b, paper_c FROM allocations WHERE exam_id=?",
+                                 (exam_id,)).fetchall()
+        gen = None
+        for (body,) in self.conn.execute("SELECT body_json FROM audit_events WHERE exam_id=? AND body_json LIKE ? "
+                                         "ORDER BY rowid DESC LIMIT 1", (exam_id, '%"papers_generated"%')):
+            d = json.loads(body).get("details", {})
+            gen = {k[4:]: v for k, v in d.items() if k.startswith("gen_")} or None
+        fr = self.conn.execute("SELECT json FROM fairness_reports WHERE exam_id=?", (exam_id,)).fetchone()
+        report = None
+        if fr:
+            r = FairnessReport.model_validate_json(fr[0])
+            report = {"report_id": r.report_id, "passed": r.passed,
+                      "all_constraints_satisfied": r.all_constraints_satisfied,
+                      "max_pairwise_overlap": r.max_pairwise_overlap, "mean_pairwise_overlap": r.mean_pairwise_overlap,
+                      "max_question_reuse": r.max_question_reuse}
+        comp = {c.requirement_id: {"status": c.status.value, "measured": c.measured_value}
+                for c in evaluate(self, exam_id).checks if c.requirement_id in {f"R0{i}" for i in range(3, 10)}}
+        return {**out, "papers_ingested": True,
+                "questions": {"total": len(bank), "topics": dict(sorted(topics.items()))},
+                "setters": {"total": len(setters), "per_setter": dict(sorted(setters.items()))},
+                "candidate_papers": len(papers), "selected_papers": len(selected),
+                "rasch_spreads": {"candidates": spreads(list(papers.values())),
+                                  "selected": spreads(selected) if selected else None},
+                "exposure": {"candidates": exposure(list(papers.values())),
+                             "selected": exposure(selected) if selected else None},
+                "centre_overlap": ({"mode": "precomputed_groups" if self._candidate_groups(exam_id) else "random",
+                                    **sel.overlap_stats([[papers[x] for x in r] for r in rows])} if rows else None),
+                "generation_performance": gen,
+                "fairness_report": report,
+                "compliance_R03_R09": comp}
 
     def _release_evidence_counts(self, exam_id: str) -> dict | None:
         from backend.forensics.reader import ForensicReader
