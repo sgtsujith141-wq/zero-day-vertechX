@@ -6,7 +6,7 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ## M3-P5 continuation — Production GhostBrain providers · 2026-12-10 · Member 3 (Pranav)
 
-**Branch / base commit:** `m3/ghostbrain` @ `d107e5a` (milestone changes verified locally; no push).
+**Branch / commit:** `m3/ghostbrain` @ `1f98189` (production integration; pushed to `origin/m3/ghostbrain`).
 
 **What changed**
 - Added `ProductionGhostBrainService`, bound to M1's `ForensicContext`, investigator-authorized inputs, restricted `EvidencePort`, verified audit/release snapshots, and append-only `IncidentStore`. Production factory calls reject synthetic providers and local GhostBrain storage.
