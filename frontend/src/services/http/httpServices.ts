@@ -147,16 +147,33 @@ export const httpServices: ServiceRegistry = {
   forensic: {
     ...mockServices.forensic,
     async submitLeakInvestigation(_session, input) {
-      return apiFetch(`/api/v1/exams/${DEFAULT_EXAM_ID}/leaks`, {
+      return apiFetch<{
+        report: unknown
+        adapter_mode?: string
+        adapter_signature?: string
+        submission_evidence_id?: string
+        evidence_bundle_id?: string | null
+      }>(`/api/v1/exams/${DEFAULT_EXAM_ID}/leaks`, {
         method: 'POST',
         body: JSON.stringify({
-          schema_version: '1.0.0',
+          schema_version: '1.1.0',
           leak_id: `LK-${Date.now().toString().slice(-4)}`,
           exam_id: DEFAULT_EXAM_ID,
           received_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
           source_description: input.sourceDocumentName,
           items: input.rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
         }),
+      }).then((raw) => {
+        const rep = (raw.report ?? raw) as Record<string, unknown>
+        return {
+          ...(rep as unknown as ReturnType<typeof mockServices.forensic.listInvestigations> extends Promise<Array<infer U>> ? U : never),
+          adapterMode: raw.adapter_mode,
+          adapterSignature: raw.adapter_signature,
+          submissionEvidenceId: raw.submission_evidence_id,
+          evidenceBundleId: raw.evidence_bundle_id ?? null,
+          assignmentVerification: 'unavailable',
+          scoreKind: 'heuristic_score',
+        }
       })
     },
   },

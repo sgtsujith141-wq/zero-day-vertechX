@@ -507,6 +507,12 @@ export interface ForensicInvestigationReport {
   evidenceHash: string
   exposedCentreIds: string[]
   status: 'completed' | 'needs_review'
+  adapterMode?: string
+  adapterSignature?: string
+  evidenceBundleId?: string | null
+  submissionEvidenceId?: string
+  assignmentVerification?: 'verified' | 'invalid' | 'unavailable'
+  scoreKind?: 'heuristic_score' | 'calibrated_posterior'
   graph: {
     nodes: ForensicNode[]
     edges: ForensicEdge[]

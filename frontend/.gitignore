@@ -2,3 +2,5 @@ qa-screenshots/
 playwright-report/
 test-results/
 .env.local
+dist/
+dist-electron/

@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { AnswerOperationQueue } from '@/features/student/answerQueue'
+import { SecurityEventPipeline } from '@/security/pipeline/securityEventPipeline'
 import {
   DEMO_USERS,
   EXAM_CONFIG,
@@ -76,6 +78,8 @@ export interface AegisState {
   complianceChecks: ComplianceCheckView[]
   toasts: ToastMessage[]
   notifications: ToastMessage[]
+  securityPipeline: SecurityEventPipeline
+  answerQueue: AnswerOperationQueue
 
   setReducedMotion: (v: boolean) => void
   setSidebarCollapsed: (v: boolean) => void
@@ -171,6 +175,24 @@ export const useAegisStore = create<AegisState>((set) => ({
   complianceChecks: structuredClone(SEED_COMPLIANCE_CHECKS),
   toasts: [],
   notifications: [],
+  answerQueue: new AnswerOperationQueue(),
+  securityPipeline: new SecurityEventPipeline({
+    dedupWindowMs: 5000,
+    maxEventsPerMinute: 30,
+    onAudit: (ev) => {
+      useAegisStore
+        .getState()
+        .appendAuditEvent(
+          ev.sessionId,
+          'student',
+          `security_${ev.sourceModule.toLowerCase()}_${ev.category}`,
+          'security_event',
+          ev.eventId,
+          ev.severity === 'critical' || ev.severity === 'high' ? 'warning' : 'success',
+          `${ev.sourceModule}: ${ev.detail}`
+        )
+    },
+  }),
 
   setReducedMotion: (reducedMotion) => {
     if (typeof document !== 'undefined') {
@@ -291,6 +313,7 @@ export const useAegisStore = create<AegisState>((set) => ({
       forensicReports: structuredClone(SEED_FORENSIC_REPORTS),
       auditEvents: structuredClone(SEED_AUDIT_EVENTS),
       complianceChecks: structuredClone(SEED_COMPLIANCE_CHECKS),
+      answerQueue: new AnswerOperationQueue(),
       toasts: [],
     })
   },

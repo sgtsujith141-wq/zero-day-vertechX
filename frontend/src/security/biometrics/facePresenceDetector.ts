@@ -1,11 +1,19 @@
 export type FaceQualityStatus = 'optimal' | 'low_light' | 'overexposed' | 'occluded' | 'no_signal'
 
+export type FaceModelStatus = 'uninitialized' | 'loading' | 'ready' | 'unavailable'
+
+export interface FaceBoundingBox {
+  topLeft: [number, number]
+  bottomRight: [number, number]
+  probability: number
+}
+
 export interface FaceFrameAnalysis {
   timestamp: string
+  modelStatus: FaceModelStatus
   cameraTrackLive: boolean
   meanLuminance: number
-  centerSkinRatio: number
-  subjectRegionsDetected: number
+  boundingBoxes: FaceBoundingBox[]
   facePresenceDetected: boolean
   multipleFacesDetected: boolean
   noFaceDetected: boolean
@@ -28,22 +36,52 @@ export interface TemporalFaceState {
 export interface FaceDetectorConfig {
   confidenceThreshold: number
   requiredConsecutiveFrames: number
-  minSkinRatio: number
+}
+
+export interface BlazeFaceModelLike {
+  estimateFaces: (
+    input: HTMLVideoElement | HTMLCanvasElement | HTMLImageElement | ImageData,
+    returnTensors?: boolean
+  ) => Promise<
+    Array<{
+      topLeft: number[] | { arraySync?: () => number[] }
+      bottomRight: number[] | { arraySync?: () => number[] }
+      probability?: number | number[] | { arraySync?: () => number[] }
+    }>
+  >
 }
 
 const DEFAULT_CONFIG: FaceDetectorConfig = {
-  confidenceThreshold: 0.55,
+  confidenceThreshold: 0.7,
   requiredConsecutiveFrames: 3,
-  minSkinRatio: 0.14,
+}
+
+function toTuple(val: number[] | { arraySync?: () => number[] }): [number, number] {
+  const arr = Array.isArray(val) ? val : val.arraySync ? val.arraySync() : [0, 0]
+  return [Number(arr[0] ?? 0), Number(arr[1] ?? 0)]
+}
+
+function toProb(val?: number | number[] | { arraySync?: () => number[] }): number {
+  if (typeof val === 'number') return val
+  if (Array.isArray(val)) return Number(val[0] ?? 0)
+  if (val && typeof val.arraySync === 'function') {
+    const a = val.arraySync()
+    return Number(a[0] ?? 0)
+  }
+  return 0.75
 }
 
 /**
- * Local browser face-presence and image-quality analyzer.
- * Operates strictly on transient pixel buffers in memory — never uploads or persists frames.
- * Explicitly distinguishes local face-presence detection from face recognition/identity matching.
+ * Local ML face-presence detector powered by TensorFlow.js BlazeFace.
+ * Uses only bounding-box model outputs + frame luminance quality checks
+ * (never skin-colour heuristics, never uploads frames, and explicitly
+ * separates local face presence from identity recognition/liveness).
  */
 export class LocalFacePresenceDetector {
   private readonly config: FaceDetectorConfig
+  private model: BlazeFaceModelLike | null = null
+  private modelStatus: FaceModelStatus = 'uninitialized'
+  private modelError: string | null = null
   private state: TemporalFaceState = {
     consecutivePresent: 0,
     consecutiveAbsent: 0,
@@ -56,111 +94,136 @@ export class LocalFacePresenceDetector {
     livenessSimulated: true,
   }
 
-  constructor(config: Partial<FaceDetectorConfig> = {}) {
+  constructor(config: Partial<FaceDetectorConfig> = {}, injectedModel?: BlazeFaceModelLike) {
     this.config = { ...DEFAULT_CONFIG, ...config }
+    if (injectedModel) {
+      this.model = injectedModel
+      this.modelStatus = 'ready'
+    }
   }
 
-  analyzePixels(
-    rgba: Uint8ClampedArray,
+  getModelInfo(): { status: FaceModelStatus; error: string | null } {
+    return { status: this.modelStatus, error: this.modelError }
+  }
+
+  async initializeModel(): Promise<{ ok: boolean; status: FaceModelStatus; error: string | null }> {
+    if (this.model && this.modelStatus === 'ready') {
+      return { ok: true, status: 'ready', error: null }
+    }
+    this.modelStatus = 'loading'
+    this.modelError = null
+    try {
+      const tf = await import('@tensorflow/tfjs')
+      await tf.ready()
+      const blazeface = await import('@tensorflow-models/blazeface')
+      this.model = (await blazeface.load({
+        maxFaces: 4,
+        scoreThreshold: this.config.confidenceThreshold,
+      })) as unknown as BlazeFaceModelLike
+      this.modelStatus = 'ready'
+      return { ok: true, status: 'ready', error: null }
+    } catch (err) {
+      this.model = null
+      this.modelStatus = 'unavailable'
+      this.modelError = err instanceof Error ? err.message : 'BlazeFace model failed to load offline'
+      return { ok: false, status: 'unavailable', error: this.modelError }
+    }
+  }
+
+  computeLuminanceQuality(
+    rgba: Uint8ClampedArray | null,
     width: number,
     height: number,
-    cameraTrackLive = true
-  ): TemporalFaceState {
-    if (!cameraTrackLive || width <= 0 || height <= 0 || rgba.length < width * height * 4) {
-      const dead: FaceFrameAnalysis = {
-        timestamp: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+    cameraTrackLive: boolean
+  ): { meanLuminance: number; quality: FaceQualityStatus } {
+    if (!cameraTrackLive || !rgba || width <= 0 || height <= 0 || rgba.length < width * height * 4) {
+      return { meanLuminance: 0, quality: 'no_signal' }
+    }
+    let lumSum = 0
+    let samples = 0
+    for (let y = 0; y < height; y += 2) {
+      for (let x = 0; x < width; x += 2) {
+        const idx = (y * width + x) * 4
+        lumSum += 0.299 * rgba[idx]! + 0.587 * rgba[idx + 1]! + 0.114 * rgba[idx + 2]!
+        samples += 1
+      }
+    }
+    const meanLuminance = Number((lumSum / Math.max(1, samples)).toFixed(1))
+    let quality: FaceQualityStatus = 'optimal'
+    if (meanLuminance < 18) quality = 'occluded'
+    else if (meanLuminance < 45) quality = 'low_light'
+    else if (meanLuminance > 225) quality = 'overexposed'
+    return { meanLuminance, quality }
+  }
+
+  async detectFrame(
+    source: HTMLVideoElement | HTMLCanvasElement | ImageData | null,
+    options: {
+      cameraTrackLive: boolean
+      rgba?: Uint8ClampedArray | null
+      width?: number
+      height?: number
+    }
+  ): Promise<TemporalFaceState> {
+    const timestamp = new Date().toISOString().replace(/\.\d+Z$/, 'Z')
+    const { meanLuminance, quality } = this.computeLuminanceQuality(
+      options.rgba ?? null,
+      options.width ?? 0,
+      options.height ?? 0,
+      options.cameraTrackLive
+    )
+
+    if (!options.cameraTrackLive || !source) {
+      return this.applyTemporalDebounce({
+        timestamp,
+        modelStatus: this.modelStatus,
         cameraTrackLive: false,
         meanLuminance: 0,
-        centerSkinRatio: 0,
-        subjectRegionsDetected: 0,
+        boundingBoxes: [],
         facePresenceDetected: false,
         multipleFacesDetected: false,
         noFaceDetected: true,
         quality: 'no_signal',
         confidence: 0,
-      }
-      return this.applyTemporalDebounce(dead)
+      })
     }
 
-    let lumSum = 0
-    let centerPixels = 0
-    let centerSkin = 0
-    let leftSkin = 0
-    let rightSkin = 0
-    let sidePixels = 0
-
-    const x0 = Math.floor(width * 0.28)
-    const x1 = Math.floor(width * 0.72)
-    const y0 = Math.floor(height * 0.15)
-    const y1 = Math.floor(height * 0.85)
-
-    for (let y = 0; y < height; y += 2) {
-      for (let x = 0; x < width; x += 2) {
-        const idx = (y * width + x) * 4
-        const r = rgba[idx]!
-        const g = rgba[idx + 1]!
-        const b = rgba[idx + 2]!
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b
-        lumSum += lum
-
-        // Generalized YCbCr skin-chrominance heuristic for local presence bounding
-        const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b
-        const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
-        const isSkin = cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && lum > 35
-
-        if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
-          centerPixels += 1
-          if (isSkin) centerSkin += 1
-        } else {
-          sidePixels += 1
-          if (isSkin) {
-            if (x < x0) leftSkin += 1
-            else rightSkin += 1
-          }
-        }
-      }
+    if (this.modelStatus !== 'ready' || !this.model) {
+      return this.applyTemporalDebounce({
+        timestamp,
+        modelStatus: this.modelStatus,
+        cameraTrackLive: true,
+        meanLuminance,
+        boundingBoxes: [],
+        facePresenceDetected: false,
+        multipleFacesDetected: false,
+        noFaceDetected: false,
+        quality,
+        confidence: 0,
+      })
     }
 
-    const totalSamples = Math.max(1, Math.ceil(width / 2) * Math.ceil(height / 2))
-    const meanLuminance = lumSum / totalSamples
-    const centerSkinRatio = centerSkin / Math.max(1, centerPixels)
-    const leftRatio = leftSkin / Math.max(1, sidePixels / 2)
-    const rightRatio = rightSkin / Math.max(1, sidePixels / 2)
+    const predictions = await this.model.estimateFaces(source, false)
+    const boxes: FaceBoundingBox[] = predictions
+      .map((p) => ({
+        topLeft: toTuple(p.topLeft),
+        bottomRight: toTuple(p.bottomRight),
+        probability: Number(toProb(p.probability).toFixed(3)),
+      }))
+      .filter((b) => b.probability >= this.config.confidenceThreshold)
 
-    let quality: FaceQualityStatus = 'optimal'
-    if (meanLuminance < 18) quality = 'occluded'
-    else if (meanLuminance < 45) quality = 'low_light'
-    else if (meanLuminance > 225) quality = 'overexposed'
-
-    const presentScore = Math.min(1, centerSkinRatio / Math.max(0.01, this.config.minSkinRatio * 2))
-    const confidence =
-      quality === 'occluded' ? 0 : Number(Math.min(0.99, presentScore).toFixed(3))
-
-    const facePresenceDetected =
-      quality !== 'occluded' &&
-      centerSkinRatio >= this.config.minSkinRatio &&
-      confidence >= this.config.confidenceThreshold
-
-    const multipleFacesDetected =
-      facePresenceDetected &&
-      (leftRatio >= this.config.minSkinRatio * 1.1 || rightRatio >= this.config.minSkinRatio * 1.1)
-
-    const subjectRegionsDetected =
-      (facePresenceDetected ? 1 : 0) +
-      (leftRatio >= this.config.minSkinRatio * 1.1 ? 1 : 0) +
-      (rightRatio >= this.config.minSkinRatio * 1.1 ? 1 : 0)
-
+    const maxConf = boxes.length > 0 ? Math.max(...boxes.map((b) => b.probability)) : 0
     return this.applyTemporalDebounce({
-      timestamp: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
-      cameraTrackLive,
-      meanLuminance: Number(meanLuminance.toFixed(1)),
-      centerSkinRatio: Number(centerSkinRatio.toFixed(3)),
-      subjectRegionsDetected,
-      facePresenceDetected,
-      multipleFacesDetected,
-      noFaceDetected: !facePresenceDetected,
+      timestamp,
+      modelStatus: this.modelStatus,
+      cameraTrackLive: true,
+      meanLuminance,
+      boundingBoxes: boxes,
+      facePresenceDetected: boxes.length >= 1,
+      multipleFacesDetected: boxes.length > 1,
+      noFaceDetected: boxes.length === 0,
       quality,
-      confidence,
+      confidence: maxConf,
     })
   }
 
@@ -184,7 +247,9 @@ export class LocalFacePresenceDetector {
     return this.state
   }
 
-  reset(): void {
+  dispose(): void {
+    this.model = null
+    this.modelStatus = 'uninitialized'
     this.state = {
       consecutivePresent: 0,
       consecutiveAbsent: 0,

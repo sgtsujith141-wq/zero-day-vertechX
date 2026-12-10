@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, CheckCircle2, Fingerprint, IdCard, RefreshCw, ShieldAlert, Sun } from 'lucide-react'
 import { EnforcementNotice, SimulatedBadge } from '@/components/shared/SimulatedBadge'
 import { Badge } from '@/components/ui/Badge'
@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { Tabs } from '@/components/ui/Tabs'
+import { WebAuthnHarness, type WebAuthnCapabilities } from '@/security/auth/webAuthnHarness'
+import { LocalFacePresenceDetector, type FaceModelStatus } from '@/security/biometrics/facePresenceDetector'
+import { GhostEyeDetector } from '@/security/vision/ghostEyeDetector'
 import { getServices } from '@/services/factory'
 import { useAegisStore } from '@/stores/aegisStore'
 
@@ -30,13 +33,19 @@ export function GhostIdWorkspace({
 
   const [tab, setTab] = useState<string>(defaultTab)
 
-  // Face state
+  // Face & ML runtime detectors
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const faceDetector = useMemo(() => new LocalFacePresenceDetector({ requiredConsecutiveFrames: 2 }), [])
+  const eyeDetector = useMemo(() => new GhostEyeDetector({ requiredConsecutiveFrames: 3 }), [])
+  const webAuthnHarness = useMemo(() => new WebAuthnHarness(), [])
+
   const [cameraStatus, setCameraStatus] = useState<'idle' | 'ready' | 'unavailable' | 'denied'>('idle')
+  const [faceModelStatus, setFaceModelStatus] = useState<FaceModelStatus>('uninitialized')
   const [lightingQuality, setLightingQuality] = useState<'Optimal' | 'Low' | 'Unchecked'>('Unchecked')
   const [faceResult, setFaceResult] = useState<{ ok: boolean; note: string } | null>(null)
   const [faceLoading, setFaceLoading] = useState(false)
+  const [webAuthnCaps, setWebAuthnCaps] = useState<WebAuthnCapabilities | null>(null)
 
   // Fingerprint state
   const [fpProgress, setFpProgress] = useState(0)
@@ -52,12 +61,15 @@ export function GhostIdWorkspace({
   const [aadhaarLoading, setAadhaarLoading] = useState(false)
 
   useEffect(() => {
+    void webAuthnHarness.discoverCapabilities().then(setWebAuthnCaps)
     return () => {
       if (streamRef.current) {
         for (const track of streamRef.current.getTracks()) track.stop()
       }
+      faceDetector.dispose()
+      eyeDetector.dispose()
     }
-  }, [])
+  }, [faceDetector, eyeDetector, webAuthnHarness])
 
   async function requestCamera() {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -72,6 +84,9 @@ export function GhostIdWorkspace({
       }
       setCameraStatus('ready')
       setLightingQuality('Optimal')
+      setFaceModelStatus('loading')
+      const initRes = await faceDetector.initializeModel()
+      setFaceModelStatus(initRes.status)
     } catch {
       setCameraStatus('denied')
       setLightingQuality('Unchecked')
@@ -171,9 +186,14 @@ export function GhostIdWorkspace({
                 Distinguishes local camera availability from simulated identity verification.
               </CardDescription>
             </div>
-            <Badge tone={cameraStatus === 'ready' ? 'success' : 'neutral'}>
-              Camera: {cameraStatus.toUpperCase()}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge tone={faceModelStatus === 'ready' ? 'success' : faceModelStatus === 'unavailable' ? 'warning' : 'neutral'}>
+                BlazeFace: {faceModelStatus}
+              </Badge>
+              <Badge tone={cameraStatus === 'ready' ? 'success' : 'neutral'}>
+                Camera: {cameraStatus.toUpperCase()}
+              </Badge>
+            </div>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-[1.25fr_1fr]">
             <div className="relative flex min-h-[240px] aspect-video items-center justify-center overflow-hidden rounded-[6px] border border-[var(--aegis-border)] bg-[#080D14]">
@@ -280,7 +300,8 @@ export function GhostIdWorkspace({
                   Touch-Sensor Instructions (Simulated)
                 </p>
                 <p className="text-[11px] text-[var(--aegis-text-secondary)]">
-                  Trigger the deterministic mock sensor below to test authorization success or failure states.
+                  {webAuthnCaps?.note ??
+                    'Trigger the deterministic mock sensor below to test authorization success or failure states.'}
                 </p>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--aegis-bg-panel)]">
                   <div

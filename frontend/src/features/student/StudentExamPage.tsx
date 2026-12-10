@@ -22,6 +22,11 @@ import { FullScreenLockdown } from '@/features/student/FullScreenLockdown'
 import { mockExamConsoleAdapter } from '@/features/student/examConsoleAdapter'
 import { formatDurationSeconds } from '@/lib/format'
 import { browserCaptureProvider } from '@/security/capabilities/captureProtection'
+import {
+  RuntimeDeviceSecurityProvider,
+  type DeviceSecurityReport,
+  type ExamStartPolicyGateResult,
+} from '@/security/capabilities/deviceSecurityProvider'
 import { getServices } from '@/services/factory'
 import { useAegisStore } from '@/stores/aegisStore'
 import type { StudentQuestionView } from '@/types/generated/contracts'
@@ -31,12 +36,16 @@ export function StudentExamPage() {
   const examConfig = useAegisStore((s) => s.examConfig)
   const studentSessions = useAegisStore((s) => s.studentSessions)
   const pushToast = useAegisStore((s) => s.pushToast)
+  const answerQueue = useAegisStore((s) => s.answerQueue)
+  const securityPipeline = useAegisStore((s) => s.securityPipeline)
 
   const studentSession = studentSessions.find((s) => s.studentUserId === session?.user.id)
 
   const [currentIdx, setCurrentIdx] = useState(0)
   const [draftSelections, setDraftSelections] = useState<Record<string, number | null>>({})
-  const [queuedAnswers, setQueuedAnswers] = useState<Record<string, number | null>>({})
+  const [queueTick, setQueueTick] = useState(0)
+  const [deviceReport, setDeviceReport] = useState<DeviceSecurityReport | null>(null)
+  const [gateResult, setGateResult] = useState<ExamStartPolicyGateResult | null>(null)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [offlineSim, setOfflineSim] = useState(false)
   const [largeText, setLargeText] = useState(false)
@@ -77,23 +86,42 @@ export function StudentExamPage() {
     if (securityState !== 'active' && securityState !== 'resumed') return
 
     browserCaptureProvider.enable(examRegionRef.current)
-    const unsub = browserCaptureProvider.onSecurityEvent((ev) => {
-      getServices().incidents.reportIncident(session, {
+    const unsub = browserCaptureProvider.onSecurityEvent(async (ev) => {
+      const result = await securityPipeline.ingest({
+        examId: examConfig.examId,
         centreId,
         hallId,
         terminalId,
         sessionId,
-        eventType: ev.kind === 'clipboard_blocked' ? 'screenshot_policy_trigger' : 'unexpected_focus_loss',
+        sourceModule: 'GhostShield',
         detectionMethod: 'browser_policy',
-        availableEvidence: ev.detail,
+        category: ev.kind,
+        severity: ev.kind === 'clipboard_blocked' ? 'medium' : 'low',
+        observedConfidence: null,
+        verificationStatus: 'unverified_observation',
+        evidenceRefs: [],
+        reviewRequired: true,
+        policyMode: deviceReport?.runtime ?? 'browser_dev',
+        detail: ev.detail,
       })
-      pushToast({ title: 'Policy Event Logged', description: ev.detail, tone: 'warning' })
+      if (result.accepted) {
+        await getServices().incidents.reportIncident(session, {
+          centreId,
+          hallId,
+          terminalId,
+          sessionId,
+          eventType: ev.kind === 'clipboard_blocked' ? 'screenshot_policy_trigger' : 'unexpected_focus_loss',
+          detectionMethod: 'browser_policy',
+          availableEvidence: ev.detail,
+        })
+        pushToast({ title: 'Policy Event Logged', description: ev.detail, tone: 'warning' })
+      }
     })
     return () => {
       unsub()
       browserCaptureProvider.disable()
     }
-  }, [securityState, session, sessionId, centreId, hallId, terminalId, pushToast])
+  }, [securityState, session, sessionId, centreId, hallId, terminalId, pushToast, securityPipeline, examConfig.examId, deviceReport?.runtime])
 
   const sections = useMemo(() => {
     const map = new Map<number, { name: string; startIdx: number }>()
@@ -279,19 +307,39 @@ export function StudentExamPage() {
           </CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="space-y-1 text-[var(--aegis-text-secondary)]">
-              <p>Environment: Browser Development Mode (Native OS capture exclusion: Unavailable)</p>
+              <p>
+                Environment:{' '}
+                {deviceReport?.runtime === 'electron_native'
+                  ? `Native Electron (${deviceReport.platform})`
+                  : 'Browser Development Mode (Native OS capture exclusion: Unavailable)'}
+              </p>
               <p>Console Adapter: {mockExamConsoleAdapter.adapterName}</p>
+              {gateResult && (
+                <p className="text-[11px] text-[var(--aegis-text-muted)]">
+                  Policy Gate: {gateResult.allowed ? 'Allowed' : 'Blocked'} ·{' '}
+                  {gateResult.devExceptionApplied
+                    ? `Dev exception applied (${gateResult.missingMandatory.length} unverified native capability checks)`
+                    : 'All mandatory capabilities verified'}
+                </p>
+              )}
             </div>
             <Button
               size="sm"
               variant={studentSession.deviceChecked ? 'secondary' : 'primary'}
-              onClick={() =>
-                getServices().exam.completeVerificationAndChecks(
-                  session,
-                  studentSession.sessionId,
-                  'device'
-                )
-              }
+              onClick={async () => {
+                const provider = new RuntimeDeviceSecurityProvider()
+                const report = await provider.inspect()
+                const gate = provider.evaluateExamStartGate(report, true)
+                setDeviceReport(report)
+                setGateResult(gate)
+                if (gate.allowed) {
+                  await getServices().exam.completeVerificationAndChecks(
+                    session,
+                    studentSession.sessionId,
+                    'device'
+                  )
+                }
+              }}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               {studentSession.deviceChecked ? 'Checks Completed' : 'Run System Check'}
@@ -358,19 +406,31 @@ export function StudentExamPage() {
       : studentSession.answers[currentQuestion.id] ?? null
     : null
   const answeredCount = Object.keys(studentSession.answers).length
-  const queuedCount = Object.keys(queuedAnswers).length
+  const pendingOps =
+    queueTick >= 0
+      ? answerQueue
+          .getAll()
+          .filter((op) => op.sessionId === studentSession.sessionId && op.status !== 'acked')
+      : []
+  const queuedCount = pendingOps.length
 
   async function toggleOfflineSimulation() {
     const nextOffline = !offlineSim
     setOfflineSim(nextOffline)
     if (!nextOffline && session && studentSession && queuedCount > 0) {
-      for (const [qId, opt] of Object.entries(queuedAnswers)) {
-        await mockExamConsoleAdapter.persistResponse(session, studentSession.sessionId, qId, opt)
-      }
-      setQueuedAnswers({})
+      const res = await answerQueue.flush(async (op) => {
+        await mockExamConsoleAdapter.persistResponse(
+          session,
+          op.sessionId,
+          op.questionId,
+          op.optionIndex,
+          op.markForReview
+        )
+      })
+      setQueueTick((t) => t + 1)
       pushToast({
-        title: `Reconnected — Synced ${queuedCount} queued response(s)`,
-        tone: 'success',
+        title: `Reconnected — Synced ${res.synced} queued response(s)`,
+        tone: res.failed > 0 ? 'warning' : 'success',
       })
     }
   }
@@ -380,7 +440,12 @@ export function StudentExamPage() {
     setSaving(true)
     try {
       if (offlineSim) {
-        setQueuedAnswers((prev) => ({ ...prev, [currentQuestion.id]: activeSelection }))
+        answerQueue.enqueue({
+          sessionId: studentSession.sessionId,
+          questionId: currentQuestion.id,
+          optionIndex: activeSelection,
+        })
+        setQueueTick((t) => t + 1)
         pushToast({
           title: 'Saved to local offline queue',
           description: 'Will sync automatically when connectivity is restored.',
@@ -404,7 +469,12 @@ export function StudentExamPage() {
     if (!currentQuestion || !session || !studentSession) return
     setDraftSelections((prev) => ({ ...prev, [currentQuestion.id]: null }))
     if (offlineSim) {
-      setQueuedAnswers((prev) => ({ ...prev, [currentQuestion.id]: null }))
+      answerQueue.enqueue({
+        sessionId: studentSession.sessionId,
+        questionId: currentQuestion.id,
+        optionIndex: null,
+      })
+      setQueueTick((t) => t + 1)
     } else {
       await mockExamConsoleAdapter.persistResponse(session, studentSession.sessionId, currentQuestion.id, null)
     }
@@ -630,7 +700,8 @@ export function StudentExamPage() {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-6 gap-1.5">
               {questions.map((q, idx) => {
-                const answered = studentSession.answers[q.id] !== undefined || queuedAnswers[q.id] !== undefined
+                const queuedOp = pendingOps.some((op) => op.questionId === q.id && op.optionIndex !== null)
+                const answered = studentSession.answers[q.id] !== undefined || queuedOp
                 const marked = studentSession.markedForReview.includes(q.id)
                 const active = idx === currentIdx
                 return (

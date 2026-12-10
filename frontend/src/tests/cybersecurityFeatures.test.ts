@@ -10,7 +10,8 @@ import { LocalFacePresenceDetector } from '@/security/biometrics/facePresenceDet
 import { RuntimeDeviceSecurityProvider } from '@/security/capabilities/deviceSecurityProvider'
 import { SecurityEventPipeline } from '@/security/pipeline/securityEventPipeline'
 import { GhostEyeDetector } from '@/security/vision/ghostEyeDetector'
-import { httpExamLifecycle } from '@/services/http/httpServices'
+import { httpExamLifecycle, httpServices } from '@/services/http/httpServices'
+import { DEMO_USERS } from '@/mocks/fixtures/seedData'
 import {
   getPlatformCaptureProfile,
   isAllowedIpcChannel,
@@ -106,63 +107,96 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     expect(pipeline.getQueueSnapshot()[0]?.status).toBe('acked')
   })
 
-  it('requires temporal confirmation and enforces cooldown in GhostEyeDetector', () => {
-    const eye = new GhostEyeDetector({
-      requiredConsecutiveFrames: 3,
-      cooldownMs: 10_000,
-      confidenceThreshold: 0.6,
-    })
+  it('requires temporal confirmation and enforces cooldown on COCO-SSD observations in GhostEyeDetector', async () => {
+    const fakeCoco = {
+      detect: vi.fn().mockResolvedValue([
+        { bbox: [10, 10, 80, 120] as [number, number, number, number], class: 'person', score: 0.91 },
+        { bbox: [40, 40, 20, 35] as [number, number, number, number], class: 'cell phone', score: 0.85 },
+      ]),
+    }
+    const eye = new GhostEyeDetector(
+      {
+        requiredConsecutiveFrames: 3,
+        cooldownMs: 10_000,
+        confidenceThreshold: 0.6,
+      },
+      fakeCoco
+    )
+    expect(eye.getModelInfo().status).toBe('ready')
 
-    const base = {
-      kind: 'bright_rectangular_object_in_fov' as const,
-      detected: true,
-      confidence: 0.85,
+    const ctx = {
+      cameraTrackLive: true,
       centreId: 'C001',
       hallId: 'H01',
       terminalId: 'TERM-01',
     }
+    const stubCanvas = {} as HTMLCanvasElement
 
-    expect(eye.evaluateObservation(base, 1000)).toBeNull()
-    expect(eye.evaluateObservation(base, 2000)).toBeNull()
-    const obs = eye.evaluateObservation(base, 3000)
-    expect(obs?.classification).toBe('observation_requires_review')
-    expect(obs?.noCovertDeviceScanning).toBe(true)
-    expect(obs?.noImeiOrGpsAccess).toBe(true)
+    const r1 = await eye.inspectFrame(stubCanvas, ctx, 1000)
+    expect(r1.detections).toHaveLength(2)
+    expect(r1.observations).toHaveLength(0)
+
+    const r2 = await eye.inspectFrame(stubCanvas, ctx, 2000)
+    expect(r2.observations).toHaveLength(0)
+
+    const r3 = await eye.inspectFrame(stubCanvas, ctx, 3000)
+    expect(r3.observations).toHaveLength(1)
+    const obs = r3.observations[0]!
+    expect(obs.kind).toBe('cell_phone_in_fov')
+    expect(obs.classification).toBe('observation_requires_review')
+    expect(obs.noCovertDeviceScanning).toBe(true)
+    expect(obs.noImeiOrGpsAccess).toBe(true)
 
     // Cooldown suppresses immediate repeat
-    expect(eye.evaluateObservation(base, 4000)).toBeNull()
+    const r4 = await eye.inspectFrame(stubCanvas, ctx, 4000)
+    expect(r4.observations).toHaveLength(0)
+
     // After cooldown expires, emits next corroborated observation
-    expect(eye.evaluateObservation(base, 15_000)).not.toBeNull()
+    const r5 = await eye.inspectFrame(stubCanvas, ctx, 15_000)
+    expect(r5.observations).toHaveLength(1)
+
+    eye.dispose()
+    expect(eye.getModelInfo().status).toBe('uninitialized')
   })
 
-  it('detects camera interruption vs local skin-region presence and keeps identity matching simulated', () => {
-    const detector = new LocalFacePresenceDetector({ requiredConsecutiveFrames: 2 })
-    const interrupted = detector.analyzePixels(new Uint8ClampedArray(0), 0, 0, false)
+  it('detects camera interruption, bounding-box presence & multi-face cleanly without skin heuristics', async () => {
+    const mockBlaze = {
+      estimateFaces: vi
+        .fn()
+        .mockResolvedValueOnce([{ topLeft: [20, 20], bottomRight: [80, 90], probability: 0.94 }])
+        .mockResolvedValueOnce([{ topLeft: [20, 20], bottomRight: [80, 90], probability: 0.96 }])
+        .mockResolvedValueOnce([
+          { topLeft: [10, 10], bottomRight: [50, 50], probability: 0.92 },
+          { topLeft: [60, 10], bottomRight: [100, 50], probability: 0.89 },
+        ]),
+    }
+
+    const detector = new LocalFacePresenceDetector({ requiredConsecutiveFrames: 2 }, mockBlaze)
+    const interrupted = await detector.detectFrame(null, { cameraTrackLive: false })
     expect(interrupted.lastAnalysis?.quality).toBe('no_signal')
     expect(interrupted.confirmedPresent).toBe(false)
 
-    // Build synthetic 20x20 RGBA frame with skin-like YCbCr center pixel values (R=210,G=150,B=125)
-    const width = 20
-    const height = 20
-    const buf = new Uint8ClampedArray(width * height * 4)
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const idx = (y * width + x) * 4
-        const inCenter = x >= 6 && x <= 14 && y >= 4 && y <= 16
-        buf[idx] = inCenter ? 210 : 30
-        buf[idx + 1] = inCenter ? 150 : 30
-        buf[idx + 2] = inCenter ? 125 : 30
-        buf[idx + 3] = 255
-      }
-    }
+    // Bright grayscale pixel frame verifies image quality independent of skin chrominance
+    const width = 10
+    const height = 10
+    const buf = new Uint8ClampedArray(width * height * 4).fill(120)
+    const stubCanvas = {} as HTMLCanvasElement
 
-    const f1 = detector.analyzePixels(buf, width, height, true)
+    const f1 = await detector.detectFrame(stubCanvas, { cameraTrackLive: true, rgba: buf, width, height })
     expect(f1.lastAnalysis?.facePresenceDetected).toBe(true)
+    expect(f1.lastAnalysis?.quality).toBe('optimal')
     expect(f1.confirmedPresent).toBe(false)
-    const f2 = detector.analyzePixels(buf, width, height, true)
+
+    const f2 = await detector.detectFrame(stubCanvas, { cameraTrackLive: true, rgba: buf, width, height })
     expect(f2.confirmedPresent).toBe(true)
     expect(f2.identityMatchingSimulated).toBe(true)
     expect(f2.livenessSimulated).toBe(true)
+
+    const f3 = await detector.detectFrame(stubCanvas, { cameraTrackLive: true, rgba: buf, width, height })
+    expect(f3.lastAnalysis?.multipleFacesDetected).toBe(true)
+
+    detector.dispose()
+    expect(detector.getModelInfo().status).toBe('uninitialized')
   })
 
   it('reports native enforcement unavailable in browser mode and gates exam start strictly', async () => {
@@ -243,6 +277,64 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 501, statusText: 'Not Implemented' }))
     vi.stubGlobal('fetch', fetchMock)
     await expect(httpExamLifecycle.getDashboard('EX-DEMO2026')).rejects.toThrow('HTTP 501')
+
+    // GhostTraceAdapter live response preserves adapterMode, evidenceBundleId & heuristic scoreKind
+    const forensicUser = DEMO_USERS.find((u) => u.role === 'forensic_investigator')!
+    const leakFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          adapter_mode: 'investigate_with_evidence(leak, inputs)',
+          adapter_signature: 'sig-v1',
+          submission_evidence_id: 'EVD-SUB-01',
+          evidence_bundle_id: 'EVD-BUNDLE-99',
+          report: {
+            investigationId: 'INV-LIVE-01',
+            leakId: 'LK-0001',
+            title: 'Live Test',
+            createdAt: '2026-12-10T12:00:00Z',
+            sourceDocumentName: 'leak.txt',
+            isSimulatedExtraction: false,
+            extractedCount: 20,
+            items: [],
+            sourceClassification: 'centre_leak',
+            paperHypotheses: [],
+            setterHypotheses: [],
+            overallConfidence: 0.72,
+            estimatedDecoyFraction: 0.05,
+            evidenceLimitations: ['Heuristic score only'],
+            evidenceHash: 'a'.repeat(64),
+            exposedCentreIds: ['C001'],
+            status: 'completed',
+            graph: { nodes: [], edges: [] },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    vi.stubGlobal('fetch', leakFetch)
+    const ghostRes = await httpServices.forensic.submitLeakInvestigation(
+      {
+        sessionId: 'sess-f1',
+        user: forensicUser,
+        issuedAt: '2026-12-10T12:00:00Z',
+        expiresAt: '2026-12-10T14:00:00Z',
+        verifiedFactors: ['password'],
+        isSimulated: true,
+      },
+      {
+        title: 'Live Test',
+        sourceDocumentName: 'leak.txt',
+        rawText: Array.from({ length: 20 }, (_, i) => `Q${i + 1}`).join('\n'),
+        isSimulatedExtraction: false,
+      }
+    )
+    expect(ghostRes.adapterMode).toBe('investigate_with_evidence(leak, inputs)')
+    expect(ghostRes.adapterSignature).toBe('sig-v1')
+    expect(ghostRes.submissionEvidenceId).toBe('EVD-SUB-01')
+    expect(ghostRes.evidenceBundleId).toBe('EVD-BUNDLE-99')
+    expect(ghostRes.assignmentVerification).toBe('unavailable')
+    expect(ghostRes.scoreKind).toBe('heuristic_score')
+
     vi.unstubAllGlobals()
   })
 

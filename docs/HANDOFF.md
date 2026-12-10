@@ -162,3 +162,17 @@ forensics, dashboard or compliance logic. All requirements pending.
   - Implemented `LocalFacePresenceDetector` (`src/security/biometrics/facePresenceDetector.ts`), `WebAuthnHarness` (`src/security/auth/webAuthnHarness.ts`), `GhostEyeDetector` (`src/security/vision/ghostEyeDetector.ts`), `RuntimeDeviceSecurityProvider` (`src/security/capabilities/deviceSecurityProvider.ts`), Electron native shell prototype (`frontend/electron/main.ts`, `preload.ts`, `ipcSchema.ts`), and P2 GhostOptics/GhostMark empirical harnesses (`opticsExperiment.ts`, `watermarkRobustness.ts`, `MANAGED_DEPLOYMENT_AND_TCS_ION.md`).
   - Added `src/tests/cybersecurityFeatures.test.ts` (9 tests).
 - **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (8 files, 39 tests passed), `npm run build` passed.
+
+---
+- **Entry ID:** M4-PHASE6-RUNTIME
+- **Author:** Member 4 (Frontend, Exam Client & Security)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** Phase 6 Runtime Security Integration, ML Detectors & Live macOS Electron Execution
+- **Summary of Changes:**
+  - Replaced skin-chrominance heuristics in `facePresenceDetector.ts` with TensorFlow.js BlazeFace (`@tensorflow-models/blazeface` + `@tensorflow/tfjs`), non-skin luminance quality checks, model initialization states, and `dispose()` cleanup, wired into `GhostIdWorkspace.tsx` alongside `WebAuthnHarness`.
+  - Upgraded `ghostEyeDetector.ts` to `@tensorflow-models/coco-ssd` (`person`, `cell phone`) with bounding boxes, temporal confirmation, cooldown deduplication, and `dispose()`.
+  - Wired `SecurityEventPipeline`, `AnswerOperationQueue` (replacing legacy local `queuedAnswers` state), and `RuntimeDeviceSecurityProvider` directly into `aegisStore.ts` and `StudentExamPage.tsx`.
+  - Updated GhostTrace `ForensicInvestigationReport` and `httpServices.ts` to decode M1/M3 `adapter_mode`, `adapter_signature`, `submission_evidence_id`, `evidence_bundle_id`, `assignmentVerification`, and `scoreKind`.
+  - Built & executed the live Electron desktop client (`electron:compile`, `electron:launch`, `electron:smoke` with `electron@45.7.0` on macOS 27.2.1), verifying `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, inline allowlisted preload bridge, `setContentProtection(true)`, and IPC capabilities.
+- **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (8 files, 39 tests passed), `npm run build` passed, `npm run electron:smoke` passed (`platform: darwin`, `protectionApplied: true`, `contextIsolationAndNoNode: true`, `preloadBridgeExposed: true`).

@@ -1,8 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { isAllowedIpcChannel, type AllowedIpcChannel } from './ipcSchema'
 
-function safeInvoke<T>(channel: AllowedIpcChannel, payload?: unknown): Promise<T> {
-  if (!isAllowedIpcChannel(channel)) {
+// Inline allowlist because sandboxed preload scripts cannot require relative modules.
+const ALLOWED_CHANNELS = new Set([
+  'ghostshield:get-capabilities',
+  'ghostshield:set-fullscreen',
+  'ghostshield:request-terminate',
+])
+
+function safeInvoke<T>(channel: string, payload?: unknown): Promise<T> {
+  if (!ALLOWED_CHANNELS.has(channel)) {
     return Promise.reject(new Error(`Blocked unauthorized IPC channel: ${channel}`))
   }
   return ipcRenderer.invoke(channel, payload) as Promise<T>
