@@ -444,6 +444,16 @@ class ProductionGhostBrainService:
         evidence_store: M1EvidencePortAdapter | None = None,
         audit_adapter: ForensicContextAuditAdapter | None = None,
     ) -> None:
+        # Fail closed even when constructed directly (not only via make_ghostbrain): only a real M1
+        # ForensicContext and the context-bound production adapters are accepted; synthetic or duck-typed
+        # substitutes are rejected.
+        if not isinstance(context, ForensicContext):
+            raise ProductionGhostBrainIntegrationError("A real M1 ForensicContext is required.")
+        for dep, cls in ((data_provider, ForensicContextExamDataProvider), (evidence_store, M1EvidencePortAdapter),
+                         (audit_adapter, ForensicContextAuditAdapter)):
+            if dep is not None and type(dep) is not cls:
+                raise ProductionGhostBrainIntegrationError(
+                    f"Production requires {cls.__name__}; got {type(dep).__name__}.")
         self._context = context
         if data_provider is not None and not data_provider.matches_context(context):
             raise ProductionGhostBrainIntegrationError("Data provider is bound to another M1 context.")
