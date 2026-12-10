@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Any, Sequence
+from typing import Any, Protocol, Sequence
 
 from backend.core.interfaces import FairnessVerifier
 from backend.schemas.common import MAX_EXPECTED_SCORE_SPREAD
@@ -17,6 +17,7 @@ class AlternativePaperEval:
     ambiguous_overlap_count: int
     composition_valid: bool
     global_fairness_status: str  # "passed" | "failed" | "unavailable"
+    assignment_state_verified: bool
     max_fairness_spread: float | None
     viable: bool
     reason: str
@@ -47,11 +48,25 @@ class RecoveryPlanReport:
         return asdict(self)
 
 
+class AssignmentStateVerifier(Protocol):
+    """Trusted adapter that verifies the complete frozen assignment state."""
+
+    def verify_assignment_state(
+        self, exam_id: str, assignments: Sequence[CentreAssignment]
+    ) -> bool:
+        ...
+
+
 class RecoveryPlanner:
     """Evaluates candidate alternative papers without mutating assignments."""
 
-    def __init__(self, fairness_verifier: FairnessVerifier | None = None) -> None:
+    def __init__(
+        self,
+        fairness_verifier: FairnessVerifier | None = None,
+        assignment_state_verifier: AssignmentStateVerifier | None = None,
+    ) -> None:
         self.fairness_verifier = fairness_verifier
+        self.assignment_state_verifier = assignment_state_verifier
 
     def plan_recovery(
         self,
@@ -86,9 +101,32 @@ class RecoveryPlanner:
 
         # Build current global selected set
         base_selected_map: dict[str, Paper] = {}
+        assignment_set_complete = (
+            bool(assignments)
+            and len(paper_map) == len(papers)
+            and len({assignment.centre_id for assignment in assignments}) == len(assignments)
+            and all(assignment.exam_id == exam_id for assignment in assignments)
+            and all(paper.exam_id == exam_id for paper in papers)
+        )
         for a in assignments:
             if a.selected_paper_id in paper_map:
                 base_selected_map[a.centre_id] = paper_map[a.selected_paper_id]
+            else:
+                assignment_set_complete = False
+            if any(candidate_id not in paper_map for candidate_id in a.candidate_paper_ids):
+                assignment_set_complete = False
+        assignment_set_complete = assignment_set_complete and len(base_selected_map) == len(assignments)
+        assignment_state_verified = (
+            assignment_set_complete
+            and all(assignment.frozen for assignment in assignments)
+            and self.assignment_state_verifier is not None
+            and self.assignment_state_verifier.verify_assignment_state(exam_id, assignments) is True
+        )
+        if not assignment_state_verified:
+            limitations.append(
+                "Trusted verification of the complete frozen assignment state is unavailable or failed; "
+                "no alternative paper can be recommended."
+            )
 
         centre_plans: list[CentreRecoveryPlan] = []
         any_blocked = False
@@ -136,6 +174,11 @@ class RecoveryPlanner:
                     max_spread = None
                     viable = False
                     reason = "FairnessVerifier unavailable; cannot certify global fairness."
+                elif not assignment_set_complete:
+                    fairness_status = "unavailable"
+                    max_spread = None
+                    viable = False
+                    reason = "Complete exam-scoped assignment set is unavailable; global fairness cannot be certified."
                 else:
                     swapped_set = [
                         cand_paper if cid == a.centre_id else p
@@ -145,18 +188,39 @@ class RecoveryPlanner:
                         swapped_set, bank, report_id=f"FR-REC-{a.centre_id}-{cand_pid}"[:64]
                     )
                     max_spread = max((s.spread for s in f_report.spreads), default=0.0)
-                    if f_report.passed and max_spread <= MAX_EXPECTED_SCORE_SPREAD:
+                    report_covers_set = (
+                        f_report.exam_id == exam_id
+                        and len(f_report.paper_ids) == len(swapped_set)
+                        and set(f_report.paper_ids) == {paper.paper_id for paper in swapped_set}
+                    )
+                    if (
+                        f_report.passed
+                        and f_report.all_constraints_satisfied
+                        and report_covers_set
+                        and max_spread <= MAX_EXPECTED_SCORE_SPREAD
+                    ):
                         fairness_status = "passed"
-                        viable = comp_valid and (overlap < cur_overlap) and a.frozen and can_redistribute and not exam_started
-                        reason = (
-                            "Viable alternative pending external approval and M1 recommitment."
-                            if viable
-                            else "Fairness passed, but blocked by exposure/redistribution/exam-started constraints."
+                        viable = (
+                            assignment_state_verified
+                            and comp_valid
+                            and (overlap < cur_overlap)
+                            and a.frozen
+                            and can_redistribute
+                            and not exam_started
                         )
+                        if viable:
+                            reason = "Viable alternative pending external approval and M1 recommitment."
+                        elif not assignment_state_verified:
+                            reason = "Assignment state is not verified by a trusted adapter; no alternative may be recommended."
+                        else:
+                            reason = "Fairness passed, but blocked by exposure/redistribution/exam-started constraints."
                     else:
                         fairness_status = "failed"
                         viable = False
-                        reason = f"Global fairness verification failed (spread={max_spread:.3f} > {MAX_EXPECTED_SCORE_SPREAD})."
+                        reason = (
+                            "Global fairness verifier did not return a passing report for the complete proposed "
+                            f"exam assignment set (max spread={max_spread:.3f})."
+                        )
 
                 alt_evals.append(
                     AlternativePaperEval(
@@ -165,6 +229,7 @@ class RecoveryPlanner:
                         ambiguous_overlap_count=amb_overlap,
                         composition_valid=comp_valid,
                         global_fairness_status=fairness_status,
+                        assignment_state_verified=assignment_state_verified,
                         max_fairness_spread=max_spread,
                         viable=viable,
                         reason=reason,
@@ -181,6 +246,8 @@ class RecoveryPlanner:
                 c_notes.append("Redistribution channel unavailable for this centre.")
             if not a.frozen:
                 c_notes.append("Assignment is not in verified frozen state.")
+            if not assignment_state_verified:
+                c_notes.append("Trusted complete assignment-state verification is unavailable or failed.")
 
             if viable_alts:
                 status = "APPROVAL_REQUIRED"
@@ -219,7 +286,18 @@ class RecoveryPlanner:
                 report_id="FR-REC-COMBINED"[:64],
             )
             proposed_spread = max((s.spread for s in proposed_report.spreads), default=0.0)
-            if not proposed_report.passed or proposed_spread > MAX_EXPECTED_SCORE_SPREAD:
+            proposed_covers_set = (
+                proposed_report.exam_id == exam_id
+                and len(proposed_report.paper_ids) == len(proposed_selected_map)
+                and set(proposed_report.paper_ids)
+                == {paper.paper_id for paper in proposed_selected_map.values()}
+            )
+            if (
+                not proposed_report.passed
+                or not proposed_report.all_constraints_satisfied
+                or not proposed_covers_set
+                or proposed_spread > MAX_EXPECTED_SCORE_SPREAD
+            ):
                 reason = (
                     "Combined proposed assignment set failed global fairness verification "
                     f"(spread={proposed_spread:.3f} > {MAX_EXPECTED_SCORE_SPREAD})."
@@ -238,6 +316,7 @@ class RecoveryPlanner:
                                 ambiguous_overlap_count=e.ambiguous_overlap_count,
                                 composition_valid=e.composition_valid,
                                 global_fairness_status=e.global_fairness_status,
+                                assignment_state_verified=e.assignment_state_verified,
                                 max_fairness_spread=e.max_fairness_spread,
                                 viable=False,
                                 reason=reason,

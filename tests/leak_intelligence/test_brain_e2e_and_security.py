@@ -13,6 +13,8 @@ from backend.leak_intelligence.brain.evidence import (
 from backend.leak_intelligence.brain.events import CallerContext, EventCategory, ProvenanceStatus
 from backend.leak_intelligence.brain.incidents import IncidentState
 from backend.leak_intelligence.brain.orchestrator import (
+    GhostBrainOrchestrator,
+    OrchestratorConfig,
     ProductionGhostBrainIntegrationPending,
     SyntheticExamDataProvider,
     make_ghostbrain,
@@ -26,6 +28,17 @@ from backend.schemas.models import LeakSubmission
 def test_ghostbrain_factory_refuses_to_substitute_synthetic_context() -> None:
     with pytest.raises(ProductionGhostBrainIntegrationPending, match="real M1 ForensicContext"):
         make_ghostbrain(context=object())
+
+
+def test_non_synthetic_constructors_reject_synthetic_or_missing_providers() -> None:
+    with pytest.raises(ProductionGhostBrainIntegrationPending, match="requires an M1 ForensicContext"):
+        make_ghostbrain(data_provider=SyntheticExamDataProvider(), synthetic_mode=False)
+
+    with pytest.raises(ProductionGhostBrainIntegrationPending, match="synthetic-only"):
+        GhostBrainOrchestrator(
+            data_provider=SyntheticExamDataProvider(),
+            config=OrchestratorConfig(synthetic_mode=False),
+        )
 
 
 def test_production_evidence_store_fails_closed() -> None:

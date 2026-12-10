@@ -17,7 +17,7 @@ from .actions import ResponseActionRecord, ResponseActionState, ResponseStore
 from .authorization import ApprovalToken, ApprovalVerifier, AuthorizationGateway
 from .execution import ActionExecutionAdapter, ActionExecutor, ExecutorConfig
 from .playbooks import PlaybookPlan, build_playbook_actions
-from .recovery import RecoveryPlanReport, RecoveryPlanner
+from .recovery import AssignmentStateVerifier, RecoveryPlanReport, RecoveryPlanner
 
 
 class GhostResponseService:
@@ -30,6 +30,7 @@ class GhostResponseService:
         approval_verifier: ApprovalVerifier | None = None,
         execution_adapter: ActionExecutionAdapter | None = None,
         fairness_verifier: FairnessVerifier | None = None,
+        assignment_state_verifier: AssignmentStateVerifier | None = None,
         executor_config: ExecutorConfig | None = None,
     ) -> None:
         if not isinstance(brain, GhostBrainOrchestrator):
@@ -45,7 +46,10 @@ class GhostResponseService:
             adapter=execution_adapter,
             config=executor_config,
         )
-        self.recovery_planner = RecoveryPlanner(fairness_verifier=fairness_verifier)
+        self.recovery_planner = RecoveryPlanner(
+            fairness_verifier=fairness_verifier,
+            assignment_state_verifier=assignment_state_verifier,
+        )
 
     def plan_for_incident(self, incident_id: str, *, initiator_id: str = "ghostresponse") -> PlaybookPlan:
         inc = self.brain.get_incident(incident_id)
@@ -176,6 +180,7 @@ def make_ghostresponse(
     approval_verifier: ApprovalVerifier | None = None,
     execution_adapter: ActionExecutionAdapter | None = None,
     fairness_verifier: FairnessVerifier | None = None,
+    assignment_state_verifier: AssignmentStateVerifier | None = None,
     executor_config: ExecutorConfig | None = None,
 ) -> GhostResponseService:
     """Factory for GhostResponseService."""
@@ -184,5 +189,6 @@ def make_ghostresponse(
         approval_verifier=approval_verifier,
         execution_adapter=execution_adapter,
         fairness_verifier=fairness_verifier,
+        assignment_state_verifier=assignment_state_verifier,
         executor_config=executor_config,
     )

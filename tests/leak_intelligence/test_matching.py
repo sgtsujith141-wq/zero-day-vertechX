@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 from backend.leak_intelligence import make_investigator
 from backend.leak_intelligence.matching import MatchConfig, QuestionBankIndex
 from backend.leak_intelligence.simulator import generate_synthetic_case, generate_synthetic_world
-from backend.schemas.models import LeakItemMatchType
+from backend.schemas.models import LeakItemMatchType, Question
 
 
 def test_synthetic_question_stems_do_not_embed_question_ids() -> None:
@@ -33,7 +35,7 @@ def test_r19_investigate_20_and_90_question_leaks() -> None:
 def test_r20_altered_leaks_up_to_10_percent_word_edits() -> None:
     world = generate_synthetic_world(num_questions=450, num_centres=10, seed=12)
     case = generate_synthetic_case(world, "word_edits_10pct", leak_id="LK-EDIT", seed=202)
-    assert 0.0 < case.ground_truth.measured_edit_fraction <= 0.12
+    assert 0.0 < case.ground_truth.measured_edit_fraction <= 0.10
 
     inv = make_investigator()
     report = inv.investigate(case.submission, world.bank, world.papers, world.assignments)
@@ -104,3 +106,48 @@ def test_reproducible_analysis_same_inputs_same_hash() -> None:
     r2 = inv.investigate(case.submission, world.bank, world.papers, world.assignments)
     assert r1.evidence_sha256 == r2.evidence_sha256
     assert r1.model_dump() == r2.model_dump()
+
+
+def test_index_cache_tracks_exam_scope_and_question_content() -> None:
+    world = generate_synthetic_world(num_questions=100, num_centres=3, seed=16)
+    investigator = make_investigator()
+    original = world.bank[0]
+    original_index = investigator._get_or_build_index("EX-CACHE-A", [original])
+
+    updated_content = original.content.model_copy(
+        update={"stem": original.content.stem + " Revised wording."}
+    )
+    updated = original.model_copy(update={"content": updated_content})
+    updated_index = investigator._get_or_build_index("EX-CACHE-A", [updated])
+    assert updated_index is not original_index
+    assert original_index.match_items([original.content.stem])[0].match_type == LeakItemMatchType.EXACT
+    assert updated_index.match_items([updated.content.stem])[0].match_type == LeakItemMatchType.EXACT
+
+    other_exam_index = investigator._get_or_build_index("EX-CACHE-B", [updated])
+    assert other_exam_index is not updated_index
+
+
+def test_concurrent_index_cache_requests_keep_exam_content_isolated() -> None:
+    world = generate_synthetic_world(num_questions=100, num_centres=3, seed=17)
+    investigator = make_investigator()
+    original = world.bank[0]
+    revised = original.model_copy(
+        update={
+            "content": original.content.model_copy(
+                update={"stem": original.content.stem + " Concurrent revision."}
+            )
+        }
+    )
+    requests = [
+        ("EX-CACHE-A", original),
+        ("EX-CACHE-B", revised),
+    ] * 12
+
+    def match_exact(request: tuple[str, Question]) -> bool:
+        exam_id, question = request
+        index = investigator._get_or_build_index(exam_id, [question])
+        result = index.match_items([question.content.stem])[0]
+        return result.match_type == LeakItemMatchType.EXACT
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        assert all(executor.map(match_exact, requests))

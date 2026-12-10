@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -10,7 +11,7 @@ from backend.forensics.integration import (
     build_forensic_context,
     load_investigator,
 )
-from backend.forensics.vault import Actor
+from backend.forensics.vault import Actor, EvidenceForbidden, EvidenceNotFound
 from backend.leak_intelligence.ingestion import EvidenceIngestionError
 from backend.schemas.models import LeakSubmission
 from tests.forensics.helpers import central_api
@@ -46,7 +47,7 @@ def test_real_ghosttrace_adapter_uses_evidence_aware_contract(tmp_path):
         EXAM, leak, Actor("investigator", "test-investigator")
     )
 
-    assert result["adapter_mode"] == "investigate_with_evidence"
+    assert result["adapter_mode"] == "investigate_forensic_details"
     assert result["report"]["exam_id"] == EXAM
     assert result["report"]["leak_id"] == leak.leak_id
     assert result["evidence_context"]["access_basis"] == "post_release"
@@ -57,6 +58,39 @@ def test_real_ghosttrace_adapter_uses_evidence_aware_contract(tmp_path):
     assert any(item.startswith("Audit snapshot ") for item in result["report"]["limitations"]), (
         result["report"]["limitations"]
     )
+    assignment_limitation = next(
+        item for item in result["report"]["limitations"]
+        if item.startswith("M1 signed assignment commitment")
+    )
+    assert "not distribution, release, decryption, or disclosure" in assignment_limitation
+
+    bundle_id = result["evidence_bundle_id"]
+    assert bundle_id
+    metadata = ctx.vault.metadata(EXAM, bundle_id, Actor("investigator", "test-investigator"))
+    assert metadata.exam_id == EXAM
+    assert ctx.vault.verify(EXAM, bundle_id, Actor("investigator", "test-investigator"))[
+        "integrity_status"
+    ] == "intact"
+    bundle = json.loads(
+        ctx.vault.retrieve(
+            EXAM,
+            bundle_id,
+            Actor("investigator", "test-investigator"),
+            purpose="verify GhostTrace evidence bundle",
+        )
+    )
+    assert bundle["exam_id"] == EXAM
+    assert bundle["leak_id"] == leak.leak_id
+    assert assignment_limitation in bundle["limitations"]
+    with pytest.raises(EvidenceForbidden):
+        ctx.vault.retrieve(
+            EXAM,
+            bundle_id,
+            Actor("ghostbrain", "ghostbrain"),
+            purpose="attempt unauthorized bundle access",
+        )
+    with pytest.raises(EvidenceNotFound):
+        ctx.vault.metadata("EX-OTHER", bundle_id, Actor("investigator", "test-investigator"))
     env.system.conn.close()
 
 
@@ -108,6 +142,40 @@ def test_evidence_aware_investigation_rejects_cross_exam_leak(tmp_path):
     env.system.conn.close()
 
 
+@pytest.mark.parametrize(
+    ("assignment_verification", "expected_prefix"),
+    [
+        (None, "M1 signed assignment verification is unavailable or incomplete"),
+        (
+            {
+                "signed_root_sha256": "a" * 64,
+                "signature_valid": False,
+                "recomputed_root_matches": True,
+                "proofs_valid": {"C001": True},
+                "all_valid": False,
+            },
+            "M1 signed assignment verification reported an invalid",
+        ),
+    ],
+)
+def test_assignment_verification_status_is_reported_without_inferring_guilt(
+    tmp_path, assignment_verification, expected_prefix
+):
+    env = _released_environment(tmp_path)
+    ctx = build_forensic_context(env.system)
+    actor = Actor("investigator", "test-investigator")
+    inputs = ctx.forensic_inputs(EXAM, actor)
+    inputs = replace(inputs, assignment_verification=assignment_verification)
+    leak = _submission(inputs, "LK-ASSIGNMENT-STATUS")
+
+    report, bundle = load_investigator().investigate_forensic_details(leak, inputs)
+
+    limitation = next(item for item in report.limitations if item.startswith(expected_prefix))
+    assert "not proof of" in limitation or "not evidence of disclosure" in limitation
+    assert limitation in bundle.limitations
+    env.system.conn.close()
+
+
 def test_authenticated_http_leak_path_uses_real_investigator(tmp_path):
     env = _released_environment(tmp_path)
     app = central_api(env)
@@ -117,6 +185,7 @@ def test_authenticated_http_leak_path_uses_real_investigator(tmp_path):
         ctx = app.state.forensics
         inputs = ctx.forensic_inputs(EXAM, Actor("investigator", "investigator"))
         leak = _submission(inputs, "LK-HTTP")
+        submitted_stem = leak.items[0]
         response = client.post(
             f"/api/v1/exams/{EXAM}/leaks",
             headers=headers,
@@ -125,7 +194,9 @@ def test_authenticated_http_leak_path_uses_real_investigator(tmp_path):
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["adapter_mode"] == "investigate_with_evidence"
+    assert body["adapter_mode"] == "investigate_forensic_details"
     assert body["report"]["exam_id"] == EXAM
     assert body["submission_evidence_id"].startswith("EVD-")
+    assert body["evidence_bundle_id"].startswith("EVD-")
+    assert submitted_stem not in json.dumps(body)
     env.system.conn.close()

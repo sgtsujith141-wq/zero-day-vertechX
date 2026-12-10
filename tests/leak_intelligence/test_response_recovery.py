@@ -28,6 +28,25 @@ class _PassingFairnessVerifier:
         )
 
 
+class _PassingAssignmentStateVerifier:
+    def verify_assignment_state(self, exam_id, assignments) -> bool:
+        return all(
+            assignment.exam_id == exam_id and assignment.frozen
+            for assignment in assignments
+        )
+
+
+class _ExpectedAssignmentStateVerifier:
+    def __init__(self, expected_assignments) -> None:
+        self.expected_assignments = tuple(expected_assignments)
+
+    def verify_assignment_state(self, exam_id, assignments) -> bool:
+        return (
+            tuple(assignments) == self.expected_assignments
+            and all(assignment.exam_id == exam_id and assignment.frozen for assignment in assignments)
+        )
+
+
 class _FailingFairnessVerifier:
     def verify(self, papers, bank, report_id: str) -> FairnessReport:
         return FairnessReport(
@@ -101,7 +120,10 @@ def test_recovery_planner_unavailable_and_failed_fairness_and_offline_blocked() 
     assert p_unavail.centre_plans[0].recommended_paper_id is None
 
     # 2. Failing FairnessVerifier (spread > 0.5) -> BLOCKED
-    p_fail = RecoveryPlanner(fairness_verifier=_FailingFairnessVerifier()).plan_recovery(
+    p_fail = RecoveryPlanner(
+        fairness_verifier=_FailingFairnessVerifier(),
+        assignment_state_verifier=_PassingAssignmentStateVerifier(),
+    ).plan_recovery(
         exam_id=world.exam_id,
         matched_question_ids=leaked_qids,
         ambiguous_question_ids=set(),
@@ -113,7 +135,10 @@ def test_recovery_planner_unavailable_and_failed_fairness_and_offline_blocked() 
     assert p_fail.centre_plans[0].status == "BLOCKED"
 
     # 3. Offline redistribution unavailable -> BLOCKED
-    p_offline = RecoveryPlanner(fairness_verifier=_PassingFairnessVerifier()).plan_recovery(
+    p_offline = RecoveryPlanner(
+        fairness_verifier=_PassingFairnessVerifier(),
+        assignment_state_verifier=_PassingAssignmentStateVerifier(),
+    ).plan_recovery(
         exam_id=world.exam_id,
         matched_question_ids=leaked_qids,
         ambiguous_question_ids=set(),
@@ -128,7 +153,10 @@ def test_recovery_planner_unavailable_and_failed_fairness_and_offline_blocked() 
 
     # 4. Passing fairness + online redistribution -> APPROVAL_REQUIRED, assignments untouched
     before = a0.model_dump()
-    p_ok = RecoveryPlanner(fairness_verifier=_PassingFairnessVerifier()).plan_recovery(
+    p_ok = RecoveryPlanner(
+        fairness_verifier=_PassingFairnessVerifier(),
+        assignment_state_verifier=_PassingAssignmentStateVerifier(),
+    ).plan_recovery(
         exam_id=world.exam_id,
         matched_question_ids=leaked_qids,
         ambiguous_question_ids=set(),
@@ -153,7 +181,10 @@ def test_combined_recovery_recommendations_require_global_fairness() -> None:
     base_paper_ids = {a.selected_paper_id for a in world.assignments}
     verifier = _RejectCombinedFairnessVerifier(base_paper_ids)
 
-    report = RecoveryPlanner(fairness_verifier=verifier).plan_recovery(
+    report = RecoveryPlanner(
+        fairness_verifier=verifier,
+        assignment_state_verifier=_PassingAssignmentStateVerifier(),
+    ).plan_recovery(
         exam_id=world.exam_id,
         matched_question_ids=matched_qids,
         ambiguous_question_ids=set(),
@@ -174,7 +205,10 @@ def test_recovery_requires_frozen_assignment_state() -> None:
     assignment = world.assignments[0].model_copy(update={"frozen": False})
     selected_paper = next(p for p in world.papers if p.paper_id == assignment.selected_paper_id)
 
-    report = RecoveryPlanner(fairness_verifier=_PassingFairnessVerifier()).plan_recovery(
+    report = RecoveryPlanner(
+        fairness_verifier=_PassingFairnessVerifier(),
+        assignment_state_verifier=_PassingAssignmentStateVerifier(),
+    ).plan_recovery(
         exam_id=world.exam_id,
         matched_question_ids=set(selected_paper.question_ids),
         ambiguous_question_ids=set(),
@@ -185,3 +219,47 @@ def test_recovery_requires_frozen_assignment_state() -> None:
 
     assert report.centre_plans[0].recommended_paper_id is None
     assert report.centre_plans[0].status == "BLOCKED"
+
+
+def test_recovery_requires_trusted_assignment_verification_and_complete_set() -> None:
+    world = generate_synthetic_world(num_questions=450, num_centres=5, seed=94)
+    assignment = world.assignments[0]
+    selected_paper = next(p for p in world.papers if p.paper_id == assignment.selected_paper_id)
+
+    report = RecoveryPlanner(fairness_verifier=_PassingFairnessVerifier()).plan_recovery(
+        exam_id=world.exam_id,
+        matched_question_ids=set(selected_paper.question_ids),
+        ambiguous_question_ids=set(),
+        bank=world.bank,
+        papers=world.papers,
+        assignments=[assignment],
+    )
+
+    assert report.centre_plans[0].recommended_paper_id is None
+    assert report.centre_plans[0].alternatives
+    assert all(not alternative.assignment_state_verified for alternative in report.centre_plans[0].alternatives)
+    assert any("no alternative paper can be recommended" in item for item in report.limitations)
+
+
+def test_recovery_rejects_partial_global_assignment_set() -> None:
+    world = generate_synthetic_world(num_questions=450, num_centres=5, seed=95)
+    assignment = world.assignments[0]
+    selected_paper = next(p for p in world.papers if p.paper_id == assignment.selected_paper_id)
+
+    report = RecoveryPlanner(
+        fairness_verifier=_PassingFairnessVerifier(),
+        assignment_state_verifier=_ExpectedAssignmentStateVerifier(world.assignments),
+    ).plan_recovery(
+        exam_id=world.exam_id,
+        matched_question_ids=set(selected_paper.question_ids),
+        ambiguous_question_ids=set(),
+        bank=world.bank,
+        papers=world.papers,
+        assignments=[assignment],
+    )
+
+    assert report.centre_plans[0].recommended_paper_id is None
+    assert all(
+        not alternative.assignment_state_verified
+        for alternative in report.centre_plans[0].alternatives
+    )

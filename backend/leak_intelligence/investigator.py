@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from threading import RLock
 from typing import TYPE_CHECKING, Sequence
 
+from backend.schemas.canonical import canonical_sha256
 from backend.integrity.synthetic import paper_sha256
 from backend.schemas.models import (
     CentreAssignment,
@@ -25,6 +28,9 @@ if TYPE_CHECKING:
     from backend.forensics.integration import ForensicInputs
 
 
+_INDEX_VERSION = "question-bank-index-v2"
+
+
 class GhostTraceInvestigator:
     """Implements backend.core.interfaces.ForensicInvestigator."""
 
@@ -40,8 +46,9 @@ class GhostTraceInvestigator:
         self.stats_config = stats_config or StatisticalModelConfig()
         self._ingestor = EvidenceIngestor(config=self.ingest_config)
         self._attribution = SourceAttributionEngine(config=self.stats_config)
-        self._cached_bank_key: tuple[str, ...] | None = None
+        self._cached_bank_key: str | None = None
         self._cached_index: QuestionBankIndex | None = None
+        self._index_lock = RLock()
 
     def investigate(
         self,
@@ -111,14 +118,21 @@ class GhostTraceInvestigator:
             inputs.papers,
             inputs.assignments,
         )
+        context_limitations = self._forensic_context_limitations(inputs)
         contextual_report = report.model_copy(
             update={
                 "limitations": list(dict.fromkeys(
-                    [*report.limitations, *self._forensic_context_limitations(inputs)]
+                    [*report.limitations, *context_limitations]
                 ))
             }
         )
-        return contextual_report, bundle
+        contextual_bundle = replace(
+            bundle,
+            limitations=tuple(dict.fromkeys(
+                [*bundle.limitations, *context_limitations]
+            )),
+        )
+        return contextual_report, contextual_bundle
 
     def investigate_detailed(
         self,
@@ -130,7 +144,7 @@ class GhostTraceInvestigator:
         self._validate_inputs(bank, papers, assignments)
         record = self._ingestor.ingest_submission(leak)
 
-        index = self._get_or_build_index(bank)
+        index = self._get_or_build_index(leak.exam_id, bank)
         detailed_matches = index.match_items(record.items, config=self.match_config)
 
         matched_qids = {
@@ -163,7 +177,7 @@ class GhostTraceInvestigator:
             "Heuristic ranking scores and posterior-shaped fields are not calibrated real-world probabilities; do not interpret them as guilt probabilities.",
             "A centre-signed decryption event is an authenticated attestation, not hardware-backed proof of disclosure.",
             "Actor-reported timestamps are untrusted; missing offline synchronization leaves release status uncertain.",
-            "Signed assignment proof verification is not included in ForensicInputs; assignment-based exposure remains advisory.",
+            GhostTraceInvestigator._assignment_verification_limitation(inputs),
             "Audit signature, chain, checkpoint, anchor, and synchronization statuses must be interpreted separately; unavailable or pending states do not prove tampering.",
             (
                 f"Release evidence snapshot {inputs.release_evidence.snapshot_sha256} "
@@ -189,14 +203,72 @@ class GhostTraceInvestigator:
             )
         return tuple(limitations)
 
-    def _get_or_build_index(self, bank: Sequence[Question]) -> QuestionBankIndex:
-        key = tuple(q.content.question_id for q in bank)
-        if self._cached_index is not None and self._cached_bank_key == key:
-            return self._cached_index
-        idx = QuestionBankIndex(bank)
-        self._cached_bank_key = key
-        self._cached_index = idx
-        return idx
+    @staticmethod
+    def _assignment_verification_limitation(inputs: ForensicInputs) -> str:
+        verification = inputs.assignment_verification
+        if not isinstance(verification, dict) or not inputs.assignments:
+            return (
+                "M1 signed assignment verification is unavailable or incomplete; assignment-based exposure "
+                "remains advisory and is not evidence of disclosure."
+            )
+
+        signature_valid = verification.get("signature_valid")
+        root_matches = verification.get("recomputed_root_matches")
+        all_valid = verification.get("all_valid")
+        proofs_valid = verification.get("proofs_valid")
+        expected_centres = {assignment.centre_id for assignment in inputs.assignments}
+
+        if (
+            signature_valid is False
+            or root_matches is False
+            or all_valid is False
+            or isinstance(proofs_valid, dict)
+            and any(value is False for value in proofs_valid.values())
+        ):
+            return (
+                "M1 signed assignment verification reported an invalid signature, root, or inclusion proof; "
+                "treat assignment integrity as unverified. A verification failure alone is not proof of "
+                "tampering, disclosure, or misconduct."
+            )
+
+        if (
+            not isinstance(verification.get("signed_root_sha256"), str)
+            or not verification["signed_root_sha256"]
+            or signature_valid is not True
+            or root_matches is not True
+            or all_valid is not True
+            or not isinstance(proofs_valid, dict)
+            or set(proofs_valid) != expected_centres
+            or any(type(value) is not bool for value in proofs_valid.values())
+            or not all(proofs_valid.values())
+        ):
+            return (
+                "M1 signed assignment verification is unavailable or incomplete; assignment-based exposure "
+                "remains advisory and is not evidence of disclosure."
+            )
+
+        return (
+            "M1 signed assignment commitment and centre inclusion proofs verified for the authorized inputs; "
+            "this supports frozen-assignment integrity only, not distribution, release, decryption, or disclosure."
+        )
+
+    def _get_or_build_index(
+        self, exam_id: str, bank: Sequence[Question]
+    ) -> QuestionBankIndex:
+        key = canonical_sha256(
+            {
+                "exam_id": exam_id,
+                "index_version": _INDEX_VERSION,
+                "bank": [question.model_dump(mode="json") for question in bank],
+            }
+        )
+        with self._index_lock:
+            if self._cached_index is not None and self._cached_bank_key == key:
+                return self._cached_index
+            index = QuestionBankIndex(bank)
+            self._cached_bank_key = key
+            self._cached_index = index
+            return index
 
     @staticmethod
     def _validate_inputs(

@@ -26,30 +26,96 @@
 
 ## M3 (leak intelligence) → M1
 The full contract is in **`docs/FORENSIC_INTEGRATION.md`**: exact imports, signatures, examples and limitations.
-- `make_investigator()` → `GhostTraceAdapter` is implemented; the `/leaks` HTTP route is still 501 pending M1 wiring.
+- `make_investigator()` → `GhostTraceAdapter` is implemented. The authenticated `/api/v1/exams/{exam}/leaks` route now invokes `investigate_forensic_details(leak, inputs)` when available, validates report scope, encrypts the central-only evidence bundle in M1's vault, and returns only its evidence ID.
 - `load_ghostbrain(context)` / `make_ghostbrain(context=context)` returns M3's context-bound `ProductionGhostBrainService`. It consumes M1 investigator-authorized `ForensicInputs`, verified audit/release snapshots, the restricted `EvidencePort`, and append-only `IncidentStore`. Synthetic providers and local GhostBrain storage are rejected for production contexts.
-- Production analysis requires a trusted investigator `Actor` and original, exam-scoped evidence ID. M1's future route must ensure the parsed `LeakSubmission` came from the exact request body stored as that evidence; the `EvidencePort` deliberately does not expose original bytes to GhostBrain.
-- M1 HTTP routes for incidents, analysis, recommendations, and reviews remain pending. Route handlers must derive the actor from authenticated M1 authorization, apply exam-scope checks, and keep confidential hypotheses/evidence central-only.
-- Token issuance alone is not release confirmation. Timing is post-release only when M1 reports a verified `PACKAGE_DECRYPTED` record; offline events remain uncertain until synchronized. Assignment exposure is advisory pending signed-assignment verification.
-- Recommendations are human-authorized and unexecuted. Heuristic attribution scores are uncalibrated and never establish individual guilt. An additive shared `score_kind`/calibration note is proposed for M1/M3 review; no shared schema has been changed.
+- Production analysis requires a trusted investigator `Actor` and original, exam-scoped evidence ID. The future GhostBrain routes must bind the parsed `LeakSubmission` to the exact request body represented by that evidence; the `EvidencePort` deliberately does not expose original bytes to GhostBrain.
+- M1 HTTP routes for GhostBrain incidents, analysis, recommendations, and reviews remain pending. Route handlers must derive the actor from authenticated M1 authorization, apply exam-scope checks, and keep confidential hypotheses/evidence central-only.
+- Token issuance alone is not release confirmation. Timing is post-release only when M1 reports a verified `PACKAGE_DECRYPTED` record; offline events remain uncertain until synchronized. M1 `ForensicInputs` now carries signed assignment verification. A valid signature/root/proof supports frozen-assignment integrity only; it does not prove distribution, release, decryption, or disclosure. Missing or invalid verification is not by itself proof of tampering.
+- GhostResponse remains unavailable for production and its defaults fail closed. Recovery recommendations require both a trusted complete assignment-state verifier and a global `FairnessVerifier` report covering the entire proposed exam assignment set. Frozen assignments are never mutated; online/offline redistribution feasibility and exam-start state are checked. Execution still requires a separately supplied approved executor.
+- Recommendations require human authorization and remain unexecuted without an external executor. M3 accepts the proposed v1.2.0 uncertainty direction: an explicit `score_kind`, separate heuristic-score and calibrated-posterior representations, and credible intervals only for calibrated outputs. The shared v1.1.0 schema has not yet been changed, so its required posterior-shaped fields remain a contract blocker; do not present them as calibrated probabilities or evidence of individual guilt.
 
-Illustrative frontend view model for **synthetic demo data only** (not an API response contract):
+The following are frontend-consumable projections. Only the GhostTrace example corresponds to a current HTTP route; GhostBrain is a headless service result, and GhostResponse has no production HTTP route.
+
+GhostTrace `POST /api/v1/exams/{exam}/leaks` response projection:
 ```json
 {
-  "data_source": "SYNTHETIC",
+  "adapter_mode": "investigate_forensic_details",
+  "submission_evidence_id": "EVD-<opaque-id>",
+  "evidence_bundle_id": "EVD-<opaque-id>",
+  "evidence_context": {
+    "release_evidence_sha256": "<sha256>",
+    "audit_snapshot_sha256": "<sha256>",
+    "access_basis": "post_release"
+  },
+  "report": {
+    "exam_id": "EX-2026",
+    "leak_id": "LK-001",
+    "source_class": "inconclusive",
+    "limitations": [
+      "M1 signed assignment commitment and centre inclusion proofs verified for the authorized inputs; this supports frozen-assignment integrity only, not distribution, release, decryption, or disclosure."
+    ]
+  },
+  "interpretation": "Evidence-based hypotheses with stated uncertainty, not findings of guilt. No operational action is taken automatically."
+}
+```
+
+GhostBrain `ProductionAnalysisResult.to_dict()` projection (service only; no HTTP route):
+```json
+{
+  "incident_id": "INC-001",
+  "exam_id": "EX-2026",
+  "status": "analysis_completed",
+  "source_evidence_id": "EVD-<opaque-id>",
+  "bundle_evidence_id": "EVD-<opaque-id>",
   "ranked_hypotheses": [
     {
+      "paper_id": "P-001",
+      "ranking_score": 0.71,
       "score_kind": "heuristic",
       "calibration_status": "uncalibrated",
       "individual_guilt_established": false
     }
   ],
-  "release_status": "unknown_pending_verification",
-  "recommendation_status": "proposed",
-  "execution_status": "not_executed"
+  "recommendations": [
+    {
+      "execution_status": "not_executed",
+      "individual_guilt_established": false
+    }
+  ]
 }
 ```
-The UI must label generated data as synthetic, avoid probability language for heuristic scores, and render unavailable/pending evidence as uncertainty rather than tampering or confirmation.
+
+GhostResponse `RecoveryPlanReport.to_dict()` projection (synthetic/test service only; no production route):
+```json
+{
+  "exam_id": "EX-2026",
+  "overall_status": "REVIEW_REQUIRED",
+  "exam_started": false,
+  "redistribution_available": true,
+  "centre_plans": [
+    {
+      "centre_id": "C001",
+      "current_selected_paper_id": "P-001",
+      "current_exposure_count": 4,
+      "recommended_paper_id": null,
+      "status": "REVIEW_REQUIRED",
+      "alternatives": [
+        {
+          "paper_id": "P-002",
+          "global_fairness_status": "unavailable",
+          "assignment_state_verified": false,
+          "viable": false,
+          "reason": "Trusted complete assignment-state verification is unavailable or failed."
+        }
+      ],
+      "requires_m1_recommitment": true,
+      "notes": ["Trusted complete assignment-state verification is unavailable or failed."]
+    }
+  ],
+  "limitations": ["No alternative paper can be recommended without trusted assignment-state verification."]
+}
+```
+The UI must label generated data as synthetic, avoid probability language for heuristic scores, and render unavailable/pending evidence as uncertainty rather than tampering or confirmation. Opaque evidence IDs are references only; confidential evidence bytes and setter metadata must never be embedded in ordinary HTTP responses.
 
 ## Frontend (M4)
 - Generate TypeScript types from `backend/schemas/json/*.v1.json` (schema 1.1.0).

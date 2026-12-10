@@ -13,13 +13,14 @@ from .execution import (
     FailClosedExecutionAdapter,
     SimulatedExecutionAdapter,
 )
-from .recovery import RecoveryPlanReport, RecoveryPlanner
+from .recovery import AssignmentStateVerifier, RecoveryPlanReport, RecoveryPlanner
 from .service import GhostResponseService, make_ghostresponse
 
 __all__ = [
     "ActionExecutionAdapter",
     "ActionTier",
     "ApprovalToken",
+    "AssignmentStateVerifier",
     "ApprovalVerifier",
     "ExecutionResult",
     "FailClosedApprovalVerifier",

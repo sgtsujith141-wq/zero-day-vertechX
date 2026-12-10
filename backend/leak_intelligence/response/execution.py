@@ -3,20 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import threading
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-from backend.leak_intelligence.brain.events import CallerContext
+from backend.leak_intelligence.brain.events import CallerContext, ProvenanceStatus
 from backend.schemas.canonical import canonical_sha256
 
 from .actions import (
     ActionTier,
+    InvalidActionTransitionError,
     ResponseActionRecord,
     ResponseActionState,
     ResponseStore,
     utc_now_iso,
 )
-from .authorization import ApprovalToken, AuthorizationGateway
+from .authorization import ApprovalToken, AuthorizationError, AuthorizationGateway
 
 
 @dataclass(frozen=True)
@@ -125,7 +125,7 @@ class ActionExecutor:
         self.auth = auth_gateway
         self.adapter = adapter or FailClosedExecutionAdapter()
         self.config = config or ExecutorConfig()
-        self._exec_lock = threading.RLock()
+        self._exec_lock = store.execution_lock
 
     def execute_action(
         self,
@@ -157,21 +157,16 @@ class ActionExecutor:
         rec = self.store.get_action(action_id)
         if rec is None:
             raise KeyError(f"Unknown action_id: {action_id}")
+        self._require_authenticated_caller(caller)
 
+        if rec.state == ResponseActionState.EXECUTING:
+            if self.store.is_execution_active(action_id):
+                return rec
+            return self._reconcile_uncertain_execution(rec)
         if rec.state == ResponseActionState.SUCCEEDED:
             return rec  # Idempotent
         if rec.execution_uncertain:
-            res = self.adapter.reconcile(rec)
-            if res.status == "succeeded":
-                return self.store.transition(
-                    action_id,
-                    ResponseActionState.SUCCEEDED,
-                    reason=f"reconciled:{res.detail}",
-                    execution_mode=res.execution_mode,
-                    execution_uncertain=False,
-                    receipt={"receipt_id": res.receipt_id, "detail": res.detail, "mode": res.execution_mode},
-                )
-            return rec
+            return self._reconcile_uncertain_execution(rec)
 
         if rec.attempts >= rec.max_retries:
             if rec.state != ResponseActionState.BLOCKED:
@@ -211,7 +206,24 @@ class ActionExecutor:
                 )
 
         if rec.state == ResponseActionState.PROPOSED:
-            rec = self.store.transition(action_id, ResponseActionState.VALIDATING, reason="validating_authorization")
+            try:
+                rec = self.store.transition(
+                    action_id,
+                    ResponseActionState.VALIDATING,
+                    reason="validating_authorization",
+                )
+            except InvalidActionTransitionError:
+                current = self.store.get_action(action_id)
+                if current is None or current.state not in (
+                    ResponseActionState.VALIDATING,
+                    ResponseActionState.APPROVAL_REQUIRED,
+                    ResponseActionState.APPROVED,
+                    ResponseActionState.EXECUTING,
+                    ResponseActionState.SUCCEEDED,
+                ):
+                    raise
+                self._require_authenticated_caller(caller)
+                return current
 
         # High-impact actions must never be directly executed by GhostResponse
         if rec.action_tier == ActionTier.HIGH_IMPACT:
@@ -245,59 +257,109 @@ class ActionExecutor:
             return self.store.transition(action_id, target_state, reason=reason)
 
         if rec.state in (ResponseActionState.VALIDATING, ResponseActionState.APPROVAL_REQUIRED):
-            rec = self.store.transition(action_id, ResponseActionState.APPROVED, reason=reason)
+            try:
+                rec = self.store.transition(action_id, ResponseActionState.APPROVED, reason=reason)
+            except InvalidActionTransitionError:
+                current = self.store.get_action(action_id)
+                if current is None or current.state not in (
+                    ResponseActionState.APPROVED,
+                    ResponseActionState.EXECUTING,
+                    ResponseActionState.SUCCEEDED,
+                ):
+                    raise
+                self._require_authenticated_caller(caller)
+                return current
 
-        rec = self.store.transition(
-            action_id,
-            ResponseActionState.EXECUTING,
-            reason="dispatching_to_adapter",
-            increment_attempt=True,
-        )
+        self.store.mark_execution_active(action_id)
+        try:
+            rec = self.store.transition(
+                action_id,
+                ResponseActionState.EXECUTING,
+                reason="dispatching_to_adapter",
+                increment_attempt=True,
+            )
+        except InvalidActionTransitionError:
+            self.store.clear_execution_active(action_id)
+            current = self.store.get_action(action_id)
+            if current is None or current.state not in (
+                ResponseActionState.EXECUTING,
+                ResponseActionState.SUCCEEDED,
+            ):
+                raise
+            self._require_authenticated_caller(caller)
+            return current
+        except Exception:
+            self.store.clear_execution_active(action_id)
+            raise
 
         try:
-            res = self.adapter.execute(rec)
-        except TimeoutError as exc:
-            return self.store.transition(
-                action_id,
-                ResponseActionState.FAILED,
-                reason=f"timeout:{exc}",
-                execution_uncertain=True,
-            )
-        except Exception as exc:
-            return self.store.transition(
-                action_id,
-                ResponseActionState.FAILED,
-                reason=f"adapter_error:{type(exc).__name__}",
-                execution_uncertain=True,
-            )
+            try:
+                res = self.adapter.execute(rec)
+            except TimeoutError as exc:
+                return self.store.transition(
+                    action_id,
+                    ResponseActionState.FAILED,
+                    reason=f"timeout:{exc}",
+                    execution_uncertain=True,
+                )
+            except Exception as exc:
+                return self.store.transition(
+                    action_id,
+                    ResponseActionState.FAILED,
+                    reason=f"adapter_error:{type(exc).__name__}",
+                    execution_uncertain=True,
+                )
 
+            if res.status == "succeeded":
+                return self.store.transition(
+                    action_id,
+                    ResponseActionState.SUCCEEDED,
+                    reason=res.detail,
+                    execution_mode=res.execution_mode,
+                    execution_uncertain=False,
+                    receipt={"receipt_id": res.receipt_id, "detail": res.detail, "mode": res.execution_mode},
+                )
+            if res.status == "uncertain":
+                return self.store.transition(
+                    action_id,
+                    ResponseActionState.FAILED,
+                    reason=res.detail,
+                    execution_mode=res.execution_mode,
+                    execution_uncertain=True,
+                )
+            if res.status in ("blocked", "not_configured"):
+                return self.store.transition(
+                    action_id,
+                    ResponseActionState.BLOCKED,
+                    reason=res.detail,
+                    execution_mode=res.execution_mode,
+                )
+            return self.store.transition(
+                action_id,
+                ResponseActionState.FAILED,
+                reason=res.detail,
+                execution_mode=res.execution_mode,
+                execution_uncertain=True,
+            )
+        finally:
+            self.store.clear_execution_active(action_id)
+
+    @staticmethod
+    def _require_authenticated_caller(caller: CallerContext) -> None:
+        if not caller.authenticated or caller.provenance == ProvenanceStatus.UNVERIFIED_EXTERNAL:
+            raise AuthorizationError("Unauthenticated or external caller cannot inspect or reconcile an action.")
+
+    def _reconcile_uncertain_execution(
+        self, action: ResponseActionRecord
+    ) -> ResponseActionRecord:
+        res = self.adapter.reconcile(action)
         if res.status == "succeeded":
             return self.store.transition(
-                action_id,
+                action.action_id,
                 ResponseActionState.SUCCEEDED,
-                reason=res.detail,
+                reason=f"reconciled:{res.detail}",
                 execution_mode=res.execution_mode,
                 execution_uncertain=False,
                 receipt={"receipt_id": res.receipt_id, "detail": res.detail, "mode": res.execution_mode},
             )
-        if res.status == "uncertain":
-            return self.store.transition(
-                action_id,
-                ResponseActionState.FAILED,
-                reason=res.detail,
-                execution_mode=res.execution_mode,
-                execution_uncertain=True,
-            )
-        if res.status in ("blocked", "not_configured"):
-            return self.store.transition(
-                action_id,
-                ResponseActionState.BLOCKED,
-                reason=res.detail,
-                execution_mode=res.execution_mode,
-            )
-        return self.store.transition(
-            action_id,
-            ResponseActionState.FAILED,
-            reason=res.detail,
-            execution_mode=res.execution_mode,
-        )
+        return action

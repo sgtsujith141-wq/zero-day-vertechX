@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import threading
+import time
 
 import pytest
 
+from backend.forensics.response_auth import (
+    Ed25519ApprovalVerifier,
+    RegisteredApprover,
+    sign_approval,
+)
 from backend.leak_intelligence.brain.events import CallerContext, EventCategory, ProvenanceStatus
 from backend.leak_intelligence.brain.orchestrator import make_ghostbrain
 from backend.leak_intelligence.response import (
@@ -29,6 +37,7 @@ from backend.leak_intelligence.response.actions import (
 )
 from backend.leak_intelligence.response.execution import ExecutionResult, ExecutorConfig
 from backend.leak_intelligence.response.playbooks import classify_action_tier
+from backend.security.primitives import ed25519_generate
 
 
 def _internal_caller() -> CallerContext:
@@ -163,9 +172,39 @@ def test_authorization_rejects_forged_expired_wrong_action_cross_exam_and_stale(
     wrong_policy = tok.model_copy(update={"action_id": "RSP-A10", "approval_id": "APP-A10", "policy_version": "response-policy-v0"})
     assert resp.executor.execute_action("RSP-A10", caller=_internal_caller(), approval=wrong_policy).state == ResponseActionState.REJECTED
 
+    _make_action(resp.store, action_id="RSP-A11")
+    wrong_type = tok.model_copy(
+        update={"action_id": "RSP-A11", "approval_id": "APP-A11", "action_type": "REQUEST_SECURE_VIEWER_MASK"}
+    )
+    assert resp.executor.execute_action("RSP-A11", caller=_internal_caller(), approval=wrong_type).state == ResponseActionState.REJECTED
+
+    _make_action(resp.store, action_id="RSP-A12")
+    wrong_incident = tok.model_copy(
+        update={"action_id": "RSP-A12", "approval_id": "APP-A12", "incident_id": "INC-OTHER"}
+    )
+    assert resp.executor.execute_action("RSP-A12", caller=_internal_caller(), approval=wrong_incident).state == ResponseActionState.REJECTED
+
+    _make_action(resp.store, action_id="RSP-A13")
+    wrong_version = tok.model_copy(
+        update={"action_id": "RSP-A13", "approval_id": "APP-A13", "assessment_version": 2}
+    )
+    assert resp.executor.execute_action("RSP-A13", caller=_internal_caller(), approval=wrong_version).state == ResponseActionState.REJECTED
+
+    _make_action(resp.store, action_id="RSP-A14")
+    wrong_commitment = tok.model_copy(
+        update={
+            "action_id": "RSP-A14",
+            "approval_id": "APP-A14",
+            "assignment_commitment": "comm-OTHER",
+        }
+    )
+    assert resp.executor.execute_action("RSP-A14", caller=_internal_caller(), approval=wrong_commitment).state == ResponseActionState.REJECTED
+
     # External caller rejected
     _make_action(resp.store, action_id="RSP-A7", tier=ActionTier.LOW_RISK_AUTONOMOUS, action_type="PRESERVE_EVIDENCE")
-    assert resp.executor.execute_action("RSP-A7", caller=_external_caller()).state == ResponseActionState.REJECTED
+    with pytest.raises(PermissionError, match="cannot inspect or reconcile"):
+        resp.executor.execute_action("RSP-A7", caller=_external_caller())
+    assert resp.store.get_action("RSP-A7").state == ResponseActionState.PROPOSED
     gb.storage.close()
 
 
@@ -190,6 +229,8 @@ def test_missing_executor_fails_closed_and_timeout_reconciles(tmp_path: Path) ->
     assert r_reconciled.state == ResponseActionState.SUCCEEDED
     assert r_reconciled.execution_uncertain is False
     assert r_reconciled.execution_mode == "simulated"
+    with pytest.raises(PermissionError, match="cannot inspect or reconcile"):
+        resp_to.executor.execute_action("RSP-TO", caller=_external_caller())
 
     class _UnknownOutcomeAdapter:
         def __init__(self) -> None:
@@ -223,11 +264,112 @@ def test_missing_executor_fails_closed_and_timeout_reconciles(tmp_path: Path) ->
     )
     first = resp_unknown.executor.execute_action("RSP-UNKNOWN", caller=_internal_caller())
     second = resp_unknown.executor.execute_action("RSP-UNKNOWN", caller=_internal_caller())
+    with pytest.raises(PermissionError, match="cannot inspect or reconcile"):
+        resp_unknown.executor.execute_action("RSP-UNKNOWN", caller=_external_caller())
     assert first.state == ResponseActionState.FAILED
     assert first.execution_uncertain is True
     assert second.execution_uncertain is True
     assert uncertain_adapter.execute_calls == 1
     assert uncertain_adapter.reconcile_calls == 1
+    gb.storage.close()
+
+
+def test_persisted_executing_action_is_reconciled_after_restart(tmp_path: Path) -> None:
+    db_path = tmp_path / "restart-reconcile.db"
+    first_brain = make_ghostbrain(db_path=db_path, synthetic_mode=True)
+    first_response = make_ghostresponse(first_brain)
+    action = _make_action(
+        first_response.store,
+        action_id="RSP-RESTART-UNCERTAIN",
+        action_type="PRESERVE_EVIDENCE",
+        tier=ActionTier.LOW_RISK_AUTONOMOUS,
+    )
+    first_response.store.transition(
+        action.action_id, ResponseActionState.VALIDATING, reason="test"
+    )
+    first_response.store.transition(
+        action.action_id, ResponseActionState.APPROVED, reason="test"
+    )
+    first_response.store.transition(
+        action.action_id,
+        ResponseActionState.EXECUTING,
+        reason="test_crash_after_dispatch",
+        increment_attempt=True,
+    )
+    first_brain.storage.close()
+
+    class _ReconcileAfterRestart:
+        def execute(self, action):
+            raise AssertionError("an uncertain dispatch must not be executed again")
+
+        def reconcile(self, action):
+            return ExecutionResult(
+                status="succeeded",
+                execution_mode="production",
+                receipt_id="RCPT-RECONCILED",
+                detail="External side effect confirmed.",
+            )
+
+    restarted_brain = make_ghostbrain(db_path=db_path, synthetic_mode=True)
+    restarted_response = make_ghostresponse(
+        restarted_brain, execution_adapter=_ReconcileAfterRestart()
+    )
+    result = restarted_response.executor.execute_action(
+        action.action_id, caller=_internal_caller()
+    )
+
+    assert result.state == ResponseActionState.SUCCEEDED
+    assert result.receipt["receipt_id"] == "RCPT-RECONCILED"
+    assert result.execution_uncertain is False
+    restarted_brain.storage.close()
+
+
+def test_unknown_executor_status_is_reconciled_before_any_retry(tmp_path: Path) -> None:
+    gb = make_ghostbrain(db_path=tmp_path / "unknown-status.db", synthetic_mode=True)
+
+    class _InvalidStatusAdapter:
+        def __init__(self) -> None:
+            self.execute_calls = 0
+            self.reconcile_calls = 0
+
+        def execute(self, action):
+            self.execute_calls += 1
+            return ExecutionResult(
+                status="unexpected",
+                execution_mode="production",
+                receipt_id=None,
+                detail="Adapter returned an unsupported status.",
+            )
+
+        def reconcile(self, action):
+            self.reconcile_calls += 1
+            return ExecutionResult(
+                status="uncertain",
+                execution_mode="production",
+                receipt_id=None,
+                detail="Outcome remains unknown.",
+            )
+
+    adapter = _InvalidStatusAdapter()
+    response = make_ghostresponse(
+        gb,
+        approval_verifier=SimulatedApprovalVerifier(),
+        execution_adapter=adapter,
+    )
+    action = _make_action(
+        response.store,
+        action_id="RSP-UNKNOWN-STATUS",
+        action_type="PRESERVE_EVIDENCE",
+        tier=ActionTier.LOW_RISK_AUTONOMOUS,
+    )
+
+    first = response.executor.execute_action(action.action_id, caller=_internal_caller())
+    second = response.executor.execute_action(action.action_id, caller=_internal_caller())
+
+    assert first.execution_uncertain is True
+    assert second.execution_uncertain is True
+    assert adapter.execute_calls == 1
+    assert adapter.reconcile_calls == 1
     gb.storage.close()
 
 
@@ -260,6 +402,68 @@ def test_notification_flood_protection_and_concurrent_idempotency(tmp_path: Path
     # Second notification blocked by flood limit
     r2 = resp.executor.execute_action("RSP-N2", caller=_internal_caller(), approval=t2)
     assert r2.state == ResponseActionState.BLOCKED
+    gb.storage.close()
+
+
+def test_concurrent_executors_dispatch_duplicate_action_once(tmp_path: Path) -> None:
+    gb = make_ghostbrain(db_path=tmp_path / "multi-executor.db", synthetic_mode=True)
+
+    class _CountingAdapter:
+        def __init__(self) -> None:
+            self.execute_calls = 0
+            self._lock = threading.Lock()
+
+        def execute(self, action):
+            with self._lock:
+                self.execute_calls += 1
+            time.sleep(0.05)
+            return ExecutionResult(
+                status="succeeded",
+                execution_mode="simulated",
+                receipt_id="SIM-RCPT-ONCE",
+                detail="Executed once.",
+            )
+
+        def reconcile(self, action):
+            return ExecutionResult(
+                status="uncertain",
+                execution_mode="simulated",
+                receipt_id=None,
+                detail="No uncertain execution expected.",
+            )
+
+    adapter = _CountingAdapter()
+    first = make_ghostresponse(gb, execution_adapter=adapter)
+    second = make_ghostresponse(gb, execution_adapter=adapter)
+    action = _make_action(
+        first.store,
+        action_id="RSP-MULTI-EXEC",
+        action_type="PRESERVE_EVIDENCE",
+        tier=ActionTier.LOW_RISK_AUTONOMOUS,
+    )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(
+            pool.map(
+                lambda service: service.executor.execute_action(
+                    action.action_id, caller=_internal_caller()
+                ),
+                (first, second),
+            )
+        )
+
+    assert adapter.execute_calls == 1
+    assert all(
+        result.state
+        in (
+            ResponseActionState.VALIDATING,
+            ResponseActionState.APPROVED,
+            ResponseActionState.EXECUTING,
+            ResponseActionState.SUCCEEDED,
+        )
+        for result in results
+    )
+    assert first.store.get_action(action.action_id).state == ResponseActionState.SUCCEEDED
     gb.storage.close()
 
 
@@ -304,6 +508,59 @@ def test_approval_replay_rejected_for_another_action(tmp_path: Path) -> None:
     assert succeeded.state == ResponseActionState.SUCCEEDED
     assert replayed.state == ResponseActionState.REJECTED
     assert sim.executed_actions == ["RSP-REPLAY-1"]
+    gb.storage.close()
+
+
+def test_m1_ed25519_verifier_works_with_ghostresponse_and_does_not_execute(tmp_path: Path) -> None:
+    gb = make_ghostbrain(db_path=tmp_path / "m1-ed25519.db", synthetic_mode=True)
+    private_key, public_key = ed25519_generate()
+    verifier = Ed25519ApprovalVerifier(
+        [RegisteredApprover("officer-B", "security_authority", public_key)]
+    )
+    resp = make_ghostresponse(gb, approval_verifier=verifier)
+
+    def signed_approval(action_id: str, approval_id: str) -> ApprovalToken:
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        unsigned = ApprovalToken(
+            approval_id=approval_id,
+            incident_id="INC-1",
+            exam_id="EX-DEMO2026",
+            action_id=action_id,
+            action_type="NOTIFY_SECURITY_AUTHORITY",
+            target_refs=("C001",),
+            assessment_version=1,
+            policy_version=RESPONSE_POLICY_VERSION,
+            assignment_commitment="comm-1",
+            approver_id="officer-B",
+            approver_role="security_authority",
+            issued_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            expires_at=(now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            proof_token="unsigned",
+        )
+        proof = sign_approval(unsigned.model_dump(mode="json"), private_key)
+        return unsigned.model_copy(update={"proof_token": proof})
+
+    action = _make_action(resp.store, action_id="RSP-M1-VERIFY")
+    approval = signed_approval(action.action_id, "APP-M1-VERIFY")
+    assert resp.auth_gateway.verify_action_authorization(
+        action, caller=_internal_caller(), approval=approval
+    ) == (True, "bound_approval_verified")
+    assert not resp.auth_gateway.verify_action_authorization(
+        action, caller=_internal_caller(), approval=approval
+    )[0]
+    assert not verifier.verify(
+        approval.model_copy(update={"target_refs": ("C002",)})
+    )[0]
+
+    unexecuted_action = _make_action(resp.store, action_id="RSP-M1-NOEXEC")
+    result = resp.executor.execute_action(
+        unexecuted_action.action_id,
+        caller=_internal_caller(),
+        approval=signed_approval(unexecuted_action.action_id, "APP-M1-NOEXEC"),
+    )
+    assert result.state == ResponseActionState.BLOCKED
+    assert result.execution_mode == "unexecuted"
+    assert result.receipt is None
     gb.storage.close()
 
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from backend.leak_intelligence.brain.events import CallerContext, EventCategory, ProvenanceStatus
 from backend.leak_intelligence.brain.orchestrator import SyntheticExamDataProvider, make_ghostbrain
 from backend.leak_intelligence.response import (
@@ -36,6 +38,14 @@ class _SimFairness:
             mean_pairwise_overlap=10.0,
             all_constraints_satisfied=True,
             passed=True,
+        )
+
+
+class _SimAssignmentStateVerifier:
+    def verify_assignment_state(self, exam_id, assignments) -> bool:
+        return all(
+            assignment.exam_id == exam_id and assignment.frozen
+            for assignment in assignments
         )
 
 
@@ -122,7 +132,11 @@ def test_scenario_b_recovery_planner_evaluates_alternatives_without_mutating(tmp
         evidence_dir=tmp_path / "ev",
         synthetic_mode=True,
     )
-    resp = make_ghostresponse(gb, fairness_verifier=_SimFairness())
+    resp = make_ghostresponse(
+        gb,
+        fairness_verifier=_SimFairness(),
+        assignment_state_verifier=_SimAssignmentStateVerifier(),
+    )
 
     caller = CallerContext(
         caller_id="sim-sec",
@@ -174,10 +188,9 @@ def test_scenario_c_fabricated_leak_and_forged_auth_no_harmful_execution(tmp_pat
     plan = resp.plan_for_incident(inc_id)
     assert plan.playbook_name == "fabricated_or_insufficient_evidence_leak"
     for act in plan.actions:
-        # Attempt execution with unauthenticated external caller -> rejected
-        out = resp.execute_action(act.action_id, caller=anon)
-        assert out["state"] == ResponseActionState.REJECTED.value
-        assert out["execution_mode"] == "unexecuted"
+        with pytest.raises(PermissionError, match="cannot inspect or reconcile"):
+            resp.execute_action(act.action_id, caller=anon)
+        assert resp.get_action(act.action_id)["state"] == ResponseActionState.PROPOSED.value
 
     assert sim_exec.executed_actions == []
     gb.storage.close()

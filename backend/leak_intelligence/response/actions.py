@@ -168,7 +168,27 @@ class ResponseStore:
     def __init__(self, storage: GhostBrainStorage) -> None:
         self._lock: threading.RLock = storage._lock
         self._conn: sqlite3.Connection = storage._conn
+        with self._lock:
+            if not hasattr(storage, "_response_active_actions"):
+                storage._response_active_actions = set()
+                storage._response_active_actions_lock = threading.RLock()
+                storage._response_execution_lock = threading.RLock()
+            self._active_actions: set[str] = storage._response_active_actions
+            self._active_actions_lock: threading.RLock = storage._response_active_actions_lock
+            self.execution_lock: threading.RLock = storage._response_execution_lock
         self._init_tables()
+
+    def mark_execution_active(self, action_id: str) -> None:
+        with self._active_actions_lock:
+            self._active_actions.add(action_id)
+
+    def clear_execution_active(self, action_id: str) -> None:
+        with self._active_actions_lock:
+            self._active_actions.discard(action_id)
+
+    def is_execution_active(self, action_id: str) -> bool:
+        with self._active_actions_lock:
+            return action_id in self._active_actions
 
     def _init_tables(self) -> None:
         with self._lock, self._conn:
