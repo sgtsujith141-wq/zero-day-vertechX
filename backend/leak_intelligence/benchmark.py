@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Sequence
 
-from backend.schemas.models import LeakItemMatchType, LeakSourceClass
+from backend.schemas.models import CentreAssignment, LeakItemMatchType, LeakSourceClass, Paper, PaperStatus, Question
 
 from .investigator import GhostTraceInvestigator
 from .simulator import SyntheticExamWorld, generate_synthetic_case, generate_synthetic_world
@@ -163,3 +164,45 @@ def run_benchmark(
 if __name__ == "__main__":
     rep = run_benchmark()
     print(rep)
+
+
+# --- from M3 54f71a9
+def world_from_ghostforge_export(export_dir: str | Path) -> SyntheticExamWorld:
+    """Independent evaluation world from a GhostForge export (data/ghostforge/<exam>/, gitignored).
+
+    GhostForge (M2) questions are template families with near-identical stems, unlike the simulator's
+    topic-disjoint vocabulary, so this is a harder, independently generated benchmark. Assignments are a
+    clearly SYNTHETIC one-paper-per-group selection, not M1-frozen production assignments.
+    Older exports carry an earlier schema_version; only that tag is rewritten to the current version.
+    """
+    import hashlib
+    import json
+
+    from backend.schemas.common import SCHEMA_VERSION
+
+    root = Path(export_dir)
+
+    def load(path: Path):
+        def fix(o):
+            if isinstance(o, dict):
+                return {k: (SCHEMA_VERSION if k == "schema_version" else fix(v)) for k, v in o.items()}
+            if isinstance(o, list):
+                return [fix(v) for v in o]
+            return o
+        return fix(json.loads(path.read_text(encoding="utf-8")))
+
+    bank = tuple(Question.model_validate(q) for q in load(root / "restricted" / "bank.json"))
+    papers = tuple(Paper.model_validate(p) for p in load(root / "restricted" / "papers.json"))
+    groups = [g["paper_ids"] for g in load(root / "reports" / "candidate_groups.json")["groups"]]
+    exam_id = papers[0].exam_id
+    assignments = tuple(
+        CentreAssignment(
+            assignment_id=f"A-SYN-{i + 1:03d}", exam_id=exam_id, centre_id=f"C{i + 1:03d}",
+            candidate_paper_ids=list(g), selected_paper_id=g[i % 3], frozen=False,
+            selection_commitment=hashlib.sha256(f"synthetic-selection|{exam_id}|{i}".encode()).hexdigest(),
+        )
+        for i, g in enumerate(groups)
+    )
+    chosen = {a.selected_paper_id for a in assignments}
+    papers = tuple(p.model_copy(update={"status": PaperStatus.SELECTED}) if p.paper_id in chosen else p for p in papers)
+    return SyntheticExamWorld(exam_id=exam_id, bank=bank, papers=papers, assignments=assignments)

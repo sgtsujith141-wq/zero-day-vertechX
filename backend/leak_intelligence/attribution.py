@@ -202,8 +202,8 @@ class SourceAttributionEngine:
         supporting: list[str] = []
         conflicting: list[str] = list(fingerprints.conflicting_claims)
         if altered_items:
-            conflicting.append(f"{len(altered_items)} item(s) resemble bank questions with meaningful changes "
-                               f"and were excluded from attribution: " + "; ".join(altered_items[:5]))
+            conflicting.append(f"{len(altered_items)} item(s) resemble bank questions but change numbers, negation or "
+                               f"operators; they were excluded from attribution: " + "; ".join(altered_items[:5]))
         competing: list[str] = []
         limitations: list[str] = [
             "Release records (actually decrypted/disseminated vs merely selected/assigned) are not in the Phase 1 contract; selected papers are treated as candidate exposure only.",

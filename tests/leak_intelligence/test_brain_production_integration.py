@@ -275,3 +275,49 @@ def test_audit_verification_projection_is_bounded_at_exam_scale():
     assert d["signature_statuses"]["by_status"]["invalid_or_unavailable"] == 1
     assert d["release_statuses"]["by_status"] == {"confirmed:bound:verified": 500}
     assert d["snapshot_sha256"] == "a" * 64 and d["chain_statuses"] == ["verified"]  # states kept separate
+
+
+# --- from M3 425fbc0
+def test_direct_production_constructor_rejects_synthetic_and_forged_dependencies(tmp_path):
+    """9.1: constructing ProductionGhostBrainService directly must not bypass make_ghostbrain's safeguards."""
+    from types import SimpleNamespace
+
+    from backend.leak_intelligence.brain.orchestrator import (
+        LocalSyntheticEvidenceStore,
+        SyntheticExamDataProvider,
+    )
+    from backend.leak_intelligence.brain.production import (
+        ForensicContextExamDataProvider,
+        ProductionGhostBrainIntegrationError,
+        ProductionGhostBrainService,
+    )
+
+    env = build(tmp_path, n_centres=3, n_offline=1)
+    context = build_forensic_context(env.system)
+
+    forged_context = SimpleNamespace(incidents=context.incidents, vault=context.vault)
+    with pytest.raises(ProductionGhostBrainIntegrationError, match="ForensicContext"):
+        ProductionGhostBrainService(forged_context)  # duck-typed context
+
+    class LookalikeProvider(SyntheticExamDataProvider):
+        def matches_context(self, _ctx):  # claims to be bound to the context
+            return True
+
+    for kwargs in (
+        {"data_provider": SyntheticExamDataProvider()},
+        {"data_provider": LookalikeProvider()},
+        {"evidence_store": LocalSyntheticEvidenceStore(tmp_path / "ev")},
+        {"audit_adapter": SimpleNamespace(matches_context=lambda _c: True)},
+    ):
+        with pytest.raises(ProductionGhostBrainIntegrationError, match="Production requires"):
+            ProductionGhostBrainService(context, **kwargs)
+
+    with pytest.raises(ProductionGhostBrainIntegrationPending):
+        make_ghostbrain()  # no context and synthetic not explicitly enabled -> fail closed
+    with pytest.raises(ProductionGhostBrainIntegrationPending):
+        make_ghostbrain(context=context, synthetic_mode=True)
+    with pytest.raises(ProductionGhostBrainIntegrationPending):
+        make_ghostbrain(context=context, data_provider=SyntheticExamDataProvider())
+
+    service = ProductionGhostBrainService(context, data_provider=ForensicContextExamDataProvider(context))
+    assert type(service.data_provider) is ForensicContextExamDataProvider  # genuine bound adapter accepted

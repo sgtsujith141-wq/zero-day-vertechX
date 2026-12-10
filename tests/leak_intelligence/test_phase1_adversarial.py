@@ -114,3 +114,37 @@ def test_m1_question_id_fingerprint_is_recognized_without_signature_claim() -> N
 
     assert paper.paper_id in fp.verified_paper_ids
     assert any("no Ed25519 signature" in note for note in fp.notes)
+
+
+def test_fabricated_numeric_near_variants_are_not_attribution_evidence() -> None:
+    """Bank stems with one number changed are different questions: they must not drive paper attribution."""
+    import re
+
+    from backend.schemas.models import LeakSourceClass, LeakSubmission
+
+    world = generate_synthetic_world(num_questions=450, num_centres=10, seed=5)
+    stems = {q.content.stem for q in world.bank}
+    num = re.compile(r"\b\d{2,}\b")
+    paper = world.papers[0]
+    by_id = {q.content.question_id: q for q in world.bank}
+    items = []
+    for qid in paper.question_ids:
+        s = by_id[qid].content.stem
+        m = num.search(s)
+        new = s[:m.start()] + str(int(m.group()) + 1) + s[m.end():]
+        if new not in stems:
+            items.append(new)
+        if len(items) == 30:
+            break
+    assert len(items) == 30
+    leak = LeakSubmission(leak_id="LK-NEAR", exam_id=world.exam_id, received_at="2026-12-10T12:00:00Z", items=items)
+    report, bundle = make_investigator().investigate_detailed(leak, world.bank, world.papers, world.assignments)
+    assert report.paper_attributions == []
+    assert report.source_class in (LeakSourceClass.INCONCLUSIVE, LeakSourceClass.FABRICATED)
+    assert any("change numbers, negation or operators" in c for c in bundle.conflicting_evidence)
+
+    # The same items, unaltered, are still attributed to the true paper (no loss of genuine evidence).
+    genuine = LeakSubmission(leak_id="LK-REAL", exam_id=world.exam_id, received_at="2026-12-10T12:00:00Z",
+                             items=[by_id[q].content.stem for q in paper.question_ids[:30]])
+    real = make_investigator().investigate(genuine, world.bank, world.papers, world.assignments)
+    assert real.paper_attributions and real.paper_attributions[0].paper_id == paper.paper_id
