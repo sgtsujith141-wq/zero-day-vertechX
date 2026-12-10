@@ -4,6 +4,55 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-G1 — Candidate-group allocation, simulation timing · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+
+**Branch:** `m1/allocation-groups` (from `m1/forensic-integration`, `8a6fe41`). M2's branch `m2/paper-engine` and
+`proposed_shared_changes.md` are **not on the remote**, so neither could be read or merged.
+
+**Done**
+- D036: optional `candidate_groups` at ingest (service + HTTP), validated, stored immutably (migration 4). The allocator
+  keeps groups intact while randomising centre assignment and labels, and reports measured intra-centre overlap.
+- D037: `test_simulation` failure "provisioning overran T" is a fixed-lead race (T set before ~28 s of provisioning;
+  55 s lead). Lead is now 150 s (env `GHOST_SIM_LEAD_S`); `provisioning_s` is recorded and shown on failure.
+- Full-size live HTTP ingestion test (500 centres / 3,000 questions / 1,500 papers / 500 groups, synthetic): passes in 7.8 s.
+
+**Not done (needs M2's branch):** R03–R09 status changes (M2-owned; must ship with M2's tests or traceability fails).
+Reconcile the field name/shape with `proposed_shared_changes.md`. Live HTTP ingestion of M2's real GhostForge output.
+
+**Tests:** `.venv/bin/pytest -q` → 261 passed, 14 skipped, 0 failed (248 s).
+
+---
+
+## M1-F1 — Forensic integration support for M3 · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+
+**Branch:** `m1/forensic-integration` (from `68bd00c`). M3's GhostTrace/GhostBrain code is on a teammate's
+machine and is **not** in the repository. Nothing of M3's was implemented or modified.
+
+**Implemented (M1-owned)**
+- `pypdf==7.3.1` approved (D032); `backend/forensics/pdf_intake.py` + `_pdf_worker.py` sandboxed extraction.
+- `backend/forensics/reader.py`: read-only (`mode=ro`) release evidence (issuance vs. confirmed decryption, D031) and
+  verified, exam-scoped audit snapshots with checkpoint and blockchain statuses.
+- `offline_client/server.py`: `PACKAGE_DECRYPTED` events now carry decrypt-evidence/v1 context (non-secret).
+  Operator token required for release/export/connectivity/audit/sync (D035).
+- `backend/forensics/vault.py` (GhostEvidence, D033), `incidents.py`, `integration.py` (ForensicContext,
+  ForensicInputs, EvidencePort, GhostTraceAdapter, load_investigator/load_ghostbrain).
+- API: forensic reads, early-access grants, evidence routes, `/leaks` (501 until M3), GhostBrain routes (501).
+  Pre-release gating on `/forensics/{bank,papers,assignments}`. Dashboard adds `release_evidence`.
+- Migration 3 (evidence, custody, incidents, early-access tables; append-only triggers).
+- Docs: new `docs/FORENSIC_INTEGRATION.md`; DECISIONS D031–D035; INTEGRATION, API_CONTRACTS, THREAT_MODEL, TASKS, TESTING.
+
+**Compatibility:** shared contracts unchanged (v1.1.0; schema export check passes). The token stays 99 B raw / 132 B Base64.
+Existing API fields are preserved. Breaking for callers: local-server operator routes now need
+`X-Operator-Token`, and pre-release investigator reads of question content now need a grant.
+
+**Tests:** `.venv/bin/pytest -q` → 249 passed, 14 skipped, 0 failed (60 new in `tests/forensics/`, plus one
+local-server auth test). Requirement statuses are unchanged: R19–R24 stay pending (M3).
+
+**Deferred / blocked:** M3 factory wiring and the R19–R24 acceptance review need M3's branch. GhostBrain method
+signatures need M3's interface. `LeakReport.score_kind` proposal is pending M3 agreement.
+
+---
+
 ## M1-P4 — GhostChain, audit acceptance, docs · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 
 **Branch:** `m1/security-release-integrity`. Commit: "Phase 4: GhostLedger contract, chain adapter, audit checkpoints".

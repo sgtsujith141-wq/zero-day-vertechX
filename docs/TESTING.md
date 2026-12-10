@@ -58,4 +58,17 @@ synthetic fixtures never counts toward them.
 | tests/security/test_package.py | D008 encrypt/decrypt, 10 combos, 0–2 shares, duplicates, corrupted/relabelled shares, wrong centre key, missing/wrong time factor, 11 manifest-field mutations, ciphertext tamper, untrusted signer, wrong exam/paper/package tokens, protected-metadata exclusion |
 | tests/security/test_time_lock.py | early reveal refused, exact-T release, full collusion before T, centre clock +10 y, restart persistence, immutable release time, unauthorised registration, immutable storage, key substitution, outage fails closed, no clock override surface |
 | tests/security/test_trustees.py | independent identities, quorum of distinct valid signatures, forged/reused approvals, conflicting statements, 10 combos through trustee release, approval-gated + coordinator-authenticated share release, wrong package/proof, deposit validation, no plaintext shares at rest |
+| tests/release/test_online.py, test_offline.py | online gates, idempotency, replay, every single-byte token mutation, channel flags, socket-blocked offline decryption |
+| tests/release/test_local_server.py | operator-token gating, sessions, safe shuffling, no-store, restart recovery, audit sync after reconnection |
+| tests/integrity/test_selection.py, test_merkle.py | blind A/B/C + fallback, allocation uniqueness, signed immutable root, proofs, tamper detection |
+| tests/integrity/test_chain.py | real Hardhat node: anchoring, NotAnchor/NotOwner/AlreadyAnchored reverts, outage tolerance (skips without node_modules) |
+| tests/integrity/test_audit.py | modification/reorder/removal/forgery, truncation + rewrite vs checkpoints, idempotent sync, gaps, forks, append-only |
+| tests/integration/test_api_flow.py, test_compliance.py | lifecycle over HTTP with roles; compliance statuses from live data |
+| tests/integration/test_simulation.py (`slow`) | 500 centres, 400 online / 100 offline, real time-service process |
+| tests/forensics/test_release_evidence.py | issuance ≠ decryption; real local-server events confirm; forged (ingest + raw DB), wrong paper/package/token/centre rejected; offline pending until sync; duplicates; legacy events |
+| tests/forensics/test_audit_snapshot.py | full-chain verification before exam filtering; invalid/unverified/gap/truncation; conflicts; pending sync; blockchain unavailable ≠ tampering; read-only handle; stable snapshot reference |
+| tests/forensics/test_vault.py | AES-GCM roundtrip, ciphertext tamper, swapped ciphertext (wrong context), cross-exam = not found, roles, path traversal, immutability, no plaintext/key on disk or in DB |
+| tests/forensics/test_pdf_intake.py | text PDF, scanned → ocr_required, encrypted, malformed, non-PDF, oversized, page/text limits, timeout, JS/actions not executed, sandbox blocks network/subprocess/writes |
+| tests/forensics/test_incidents.py, test_integration.py, test_forensic_api.py | idempotent append-only incidents, advice-only recommendations, human-only reviews; factory discovery (absent → 501); adapter modes with a test double (not GhostTrace); pre-release restriction + grants; evidence upload limits |
+| tests/integrity/test_candidate_groups.py | D036 groups preserved as units, centre/label randomisation, invalid groups rejected before persistence, immutability, overlap metrics, full-size live HTTP ingestion (`slow`) |
 | tests/test_requirements_traceability.py | per-requirement status + doc sync |

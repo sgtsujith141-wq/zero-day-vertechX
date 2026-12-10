@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     # Allow POST .../papers:synthetic (clearly labelled synthetic fixtures) — demo only.
     allow_synthetic: bool = True
     key_dir: Path = Path("data/keys")
+    # --- forensic evidence intake (M1, D032) ---
+    evidence_max_upload_bytes: int = 10 * 1024 * 1024
+    pdf_max_pages: int = 100
+    pdf_max_text_chars: int = 2_000_000
+    pdf_parse_timeout_s: float = 20.0
+    pdf_parse_memory_mb: int = 768
+    early_access_max_minutes: int = 240
 
 
 @lru_cache

@@ -31,6 +31,6 @@ def test_init_db_idempotent(tmp_path):
     from backend.core.database import connect, init_db
 
     conn = connect(tmp_path / "x.sqlite3")
-    assert init_db(conn) == init_db(conn) == 2
+    assert init_db(conn) == init_db(conn) == 4
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"schema_meta", "audit_events", "_migrations", "assignment_roots", "selections"} <= tables

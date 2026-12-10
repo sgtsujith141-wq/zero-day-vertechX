@@ -125,7 +125,9 @@ def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500,
 
         release_at = (datetime.now(timezone.utc) + timedelta(seconds=lead_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
         system.create_exam(EXAM, release_at, synthetic=True)
+        t_provision = time.perf_counter()
         m["release_at"] = release_at
+        m["lead_s"] = lead_s
         t = time.perf_counter()
         report = synthetic_fairness_report(papers, bank, EXAM, utc_now()[:19] + "Z")
         gate = system.ingest(EXAM, bank, papers, report, expected_papers=3 * n_centres)
@@ -196,7 +198,9 @@ def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500,
             except CryptoError:
                 adv["all_trustees_plus_centre_before_T"] = "blocked (no time factor)"
         else:
-            adv["early_release_blocked"] = "not tested: provisioning finished after T; increase --lead"
+            adv["early_release_blocked"] = ("not tested: provisioning finished after T; increase --lead "
+                                            "(or GHOST_SIM_LEAD_S for the test)")
+        m["provisioning_s"] = round(time.perf_counter() - t_provision, 2)  # exam created -> release-ready
         m["seconds_before_T_when_ready"] = round(
             (datetime.strptime(release_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
              - datetime.now(timezone.utc)).total_seconds(), 1)

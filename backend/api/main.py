@@ -14,6 +14,7 @@ Run:  uvicorn backend.api.main:app --port 8000
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import secrets
@@ -23,13 +24,21 @@ from typing import Callable
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from backend.core.compliance import evaluate
 from backend.core.config import Settings, get_settings
 from backend.core.database import connect, init_db
 from backend.core.system import GhostPaperSystem, ServiceError
+from backend.forensics.integration import (
+    ForensicContext,
+    GhostTraceAdapter,
+    build_forensic_context,
+    load_investigator,
+)
+from backend.forensics.pdf_intake import PdfLimits, extract_pdf_text
+from backend.forensics.vault import Actor, EvidenceError, EvidenceTooLarge
 from backend.schemas.common import SCHEMA_VERSION
 from backend.schemas.models import (
     CONTRACT_MODELS,
@@ -37,6 +46,7 @@ from backend.schemas.models import (
     AuditEvent,
     Centre,
     FairnessReport,
+    LeakSubmission,
     Paper,
     Question,
     TrusteeApproval,
@@ -116,6 +126,8 @@ class IngestIn(BaseModel):
     bank: list[Question]
     papers: list[Paper]
     fairness_report: FairnessReport
+    candidate_groups: list[list[str]] | None = Field(
+        default=None, description="Optional (D036): triples of paper ids, each delivered to one centre")
 
 
 class SelectionIn(BaseModel):
@@ -129,6 +141,12 @@ class SyncIn(BaseModel):
 
 class CheckpointIn(BaseModel):
     chain_id: str = Field(max_length=64)
+
+
+class EarlyAccessIn(BaseModel):
+    incident_id: str = Field(pattern=r"^INC-[0-9A-Za-z_-]{4,60}$")
+    reason: str = Field(min_length=10, max_length=500)
+    minutes: int = Field(ge=1, le=240)
 
 
 # ------------------------------------------------------------------ app factory
@@ -145,6 +163,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         tc = time_client or PinnedTimeClient(s)
         app.state.system = GhostPaperSystem(conn, s.data_dir, tc, chain if chain is not None else _build_chain(s))
         app.state.settings = s
+        app.state.forensics = build_forensic_context(app.state.system, max_upload_bytes=s.evidence_max_upload_bytes)
+        app.state.investigator = load_investigator()
         try:
             yield
         finally:
@@ -157,6 +177,11 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
     @app.exception_handler(ServiceError)
     async def service_error(_: Request, exc: ServiceError):
         return JSONResponse(status_code=exc.status, content={"detail": str(exc), "code": exc.code})
+
+    @app.exception_handler(EvidenceError)
+    async def evidence_error(_: Request, exc: EvidenceError):
+        return JSONResponse(status_code=exc.status, content={"detail": str(exc), "code": exc.code},
+                            headers={"Cache-Control": "no-store"})
 
     def sysd(request: Request) -> GhostPaperSystem:
         return request.app.state.system
@@ -270,7 +295,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
     @app.post("/api/v1/exams/{exam_id}/papers:ingest")
     def ingest(exam_id: str, body: IngestIn, _: str = Depends(role("admin")),
                s: GhostPaperSystem = Depends(sysd)) -> dict:
-        return s.ingest(exam_id, body.bank, body.papers, body.fairness_report)
+        return s.ingest(exam_id, body.bank, body.papers, body.fairness_report,
+                        candidate_groups=body.candidate_groups)
 
     @app.post("/api/v1/exams/{exam_id}/papers:synthetic")
     def synthetic(exam_id: str, request: Request, _: str = Depends(role("admin")),
@@ -380,18 +406,160 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                  s: GhostPaperSystem = Depends(sysd)) -> list[dict]:
         return s.releases(exam_id)
 
+    # -------------------------------------------------------------- forensic access (M1 for M3)
+    def fctx(request: Request) -> ForensicContext:
+        return request.app.state.forensics
+
+    def gated(request: Request, exam_id: str, role_name: str, grant: str | None) -> str:
+        """Question content / paper membership: post-release, or an admin-granted early-access grant."""
+        return fctx(request).check_access(exam_id, Actor(role_name, role_name), grant)
+
     @app.get("/api/v1/exams/{exam_id}/forensics/papers")
-    def forensic_papers(exam_id: str, _: str = Depends(role("investigator")), s: GhostPaperSystem = Depends(sysd)) -> dict:
-        return s.forensic_view(exam_id)
+    def forensic_papers(exam_id: str, request: Request, r: str = Depends(role("investigator")),
+                        x_forensic_grant: str | None = Header(default=None),
+                        s: GhostPaperSystem = Depends(sysd)) -> dict:
+        basis = gated(request, exam_id, r, x_forensic_grant)
+        view = s.forensic_view(exam_id)
+        ev = {e.paper_id: e for e in fctx(request).reader.release_evidence(exam_id).records}
+        for p in view["papers"]:
+            e = ev.get(p["paper_id"]) if p["status"] != "unselected" else None
+            p["token_issued"] = bool(e and e.token_issued)
+            p["decryption_confirmation"] = e.confirmation_status.value if e else None
+        view["status_note"] = ("'released' means a release token was issued (legacy field); see "
+                               "decryption_confirmation for centre-signed decryption evidence")
+        view["access_basis"] = basis
+        return view
 
     @app.get("/api/v1/exams/{exam_id}/forensics/bank")
-    def forensic_bank(exam_id: str, _: str = Depends(role("investigator")), s: GhostPaperSystem = Depends(sysd)) -> dict:
-        return {"exam_id": exam_id, "questions": [q.model_dump(mode="json") for q in s._bank(exam_id).values()]}
+    def forensic_bank(exam_id: str, request: Request, r: str = Depends(role("investigator")),
+                      x_forensic_grant: str | None = Header(default=None), s: GhostPaperSystem = Depends(sysd)) -> dict:
+        basis = gated(request, exam_id, r, x_forensic_grant)
+        return {"exam_id": exam_id, "access_basis": basis,
+                "questions": [q.model_dump(mode="json") for q in s._bank(exam_id).values()]}
 
     @app.get("/api/v1/exams/{exam_id}/forensics/assignments")
-    def forensic_assignments(exam_id: str, _: str = Depends(role("investigator")),
+    def forensic_assignments(exam_id: str, request: Request, r: str = Depends(role("investigator")),
+                             x_forensic_grant: str | None = Header(default=None),
                              s: GhostPaperSystem = Depends(sysd)) -> list[dict]:
+        gated(request, exam_id, r, x_forensic_grant)
         return [a.model_dump(mode="json") for a in s._assignments(exam_id).values()]
+
+    @app.post("/api/v1/exams/{exam_id}/forensics/early-access")
+    def early_access(exam_id: str, body: EarlyAccessIn, request: Request, r: str = Depends(role("admin"))) -> dict:
+        return fctx(request).grant_early_access(exam_id, incident_id=body.incident_id, reason=body.reason,
+                                                minutes=body.minutes, actor=Actor(r, r),
+                                                max_minutes=request.app.state.settings.early_access_max_minutes)
+
+    @app.get("/api/v1/exams/{exam_id}/forensics/release-evidence")
+    def release_evidence(exam_id: str, request: Request, _: str = Depends(role("admin", "investigator")),
+                         s: GhostPaperSystem = Depends(sysd)) -> dict:
+        s.state(exam_id)
+        return fctx(request).release_evidence(exam_id).model_dump(mode="json")
+
+    @app.get("/api/v1/exams/{exam_id}/forensics/audit-snapshot")
+    def audit_snapshot(exam_id: str, request: Request, actions: str | None = None,
+                       _: str = Depends(role("admin", "investigator")), s: GhostPaperSystem = Depends(sysd)) -> dict:
+        s.state(exam_id)
+        acts = {a for a in actions.split(",") if a} if actions else None
+        return fctx(request).audit_snapshot(exam_id, actions=acts).model_dump(mode="json")
+
+    @app.get("/api/v1/exams/{exam_id}/forensics/checkpoints")
+    def forensic_checkpoints(exam_id: str, request: Request, _: str = Depends(role("admin", "investigator")),
+                             s: GhostPaperSystem = Depends(sysd)) -> dict:
+        s.state(exam_id)
+        return {"exam_id": exam_id,
+                "chains": [c.model_dump(mode="json") for c in fctx(request).checkpoint_verification(exam_id)]}
+
+    # -------------------------------------------------------------- GhostEvidence vault
+    async def _read_capped(request: Request, limit: int) -> bytes:
+        cl = request.headers.get("content-length")
+        if cl is not None and (not cl.isdigit() or int(cl) > limit):
+            raise EvidenceTooLarge(f"evidence exceeds {limit} bytes")
+        buf = bytearray()
+        async for chunk in request.stream():
+            buf.extend(chunk)
+            if len(buf) > limit:
+                raise EvidenceTooLarge(f"evidence exceeds {limit} bytes")
+        return bytes(buf)
+
+    @app.post("/api/v1/exams/{exam_id}/evidence")
+    async def evidence_upload(exam_id: str, request: Request, incident_id: str | None = None,
+                              r: str = Depends(role("investigator")),
+                              x_original_name: str | None = Header(default=None),
+                              x_declared_media_type: str | None = Header(default=None, max_length=100)) -> dict:
+        settings_ = request.app.state.settings
+        sysd(request).state(exam_id)
+        data = await _read_capped(request, settings_.evidence_max_upload_bytes)
+        actor = Actor(r, r)
+        ctx = fctx(request)
+        rec = await asyncio.to_thread(ctx.vault.store, exam_id, data, actor, declared_media_type=x_declared_media_type,
+                                      original_name=x_original_name, incident_id=incident_id)
+        out = {"evidence": rec.as_dict(), "extraction": None}
+        if rec.media_type == "application/pdf":
+            res = await asyncio.to_thread(extract_pdf_text, data, PdfLimits.from_settings(settings_))
+            out["extraction"] = res.summary()
+            if res.status == "ok":
+                derived = await asyncio.to_thread(ctx.vault.store, exam_id, res.text.encode("utf-8"), actor,
+                                                  kind="derived:text", parent_evidence_id=rec.evidence_id,
+                                                  incident_id=incident_id)
+                out["extraction"]["text_evidence_id"] = derived.evidence_id
+        del data
+        return out
+
+    @app.get("/api/v1/exams/{exam_id}/evidence")
+    def evidence_list(exam_id: str, request: Request, r: str = Depends(role("investigator", "admin"))) -> dict:
+        return {"exam_id": exam_id, "items": [x.as_dict() for x in fctx(request).vault.list(exam_id, Actor(r, r))]}
+
+    @app.get("/api/v1/exams/{exam_id}/evidence/{evidence_id}")
+    def evidence_meta(exam_id: str, evidence_id: str, request: Request,
+                      r: str = Depends(role("investigator", "admin"))) -> dict:
+        return fctx(request).vault.metadata(exam_id, evidence_id, Actor(r, r)).as_dict()
+
+    @app.get("/api/v1/exams/{exam_id}/evidence/{evidence_id}/content")
+    def evidence_content(exam_id: str, evidence_id: str, purpose: str, request: Request,
+                         r: str = Depends(role("investigator"))) -> Response:
+        v = fctx(request).vault
+        meta = v.metadata(exam_id, evidence_id, Actor(r, r), _log=False)
+        data = v.retrieve(exam_id, evidence_id, Actor(r, r), purpose=purpose)
+        return Response(content=data, media_type="application/octet-stream", headers={
+            "Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="{evidence_id}.bin"',
+            "X-Content-Type-Options": "nosniff", "X-Evidence-SHA256": meta.sha256,
+            "X-Evidence-Media-Type": meta.media_type})
+
+    @app.post("/api/v1/exams/{exam_id}/evidence/{evidence_id}:verify")
+    def evidence_verify(exam_id: str, evidence_id: str, request: Request,
+                        r: str = Depends(role("investigator", "admin"))) -> dict:
+        return fctx(request).vault.verify(exam_id, evidence_id, Actor(r, r))
+
+    @app.get("/api/v1/exams/{exam_id}/evidence/{evidence_id}/custody")
+    def evidence_custody(exam_id: str, evidence_id: str, request: Request,
+                         r: str = Depends(role("investigator", "admin"))) -> dict:
+        return {"evidence_id": evidence_id, "custody": fctx(request).vault.custody(exam_id, evidence_id, Actor(r, r))}
+
+    # -------------------------------------------------------------- GhostTrace (M3) — wired when present
+    @app.post("/api/v1/exams/{exam_id}/leaks")
+    def leaks(exam_id: str, leak: LeakSubmission, request: Request, r: str = Depends(role("investigator")),
+              x_forensic_grant: str | None = Header(default=None), s: GhostPaperSystem = Depends(sysd)) -> dict:
+        s.state(exam_id)
+        inv = request.app.state.investigator
+        if inv is None:
+            return JSONResponse(status_code=501, content={
+                "detail": "GhostTrace is not integrated in this build (backend.leak_intelligence.make_investigator "
+                          "not found)", "code": "ghosttrace_not_integrated"})
+        return GhostTraceAdapter(inv, fctx(request)).investigate(exam_id, leak, Actor(r, r), grant_id=x_forensic_grant)
+
+    # -------------------------------------------------------------- GhostBrain (M3) — PROPOSED, pending
+    def _pending(_: str = Depends(role("investigator", "admin"))):
+        return JSONResponse(status_code=501, content={
+            "detail": "GhostBrain is not integrated yet; see docs/FORENSIC_INTEGRATION.md (proposed contract)",
+            "code": "ghostbrain_not_integrated"})
+
+    for method, path in (("POST", "/incidents"), ("GET", "/incidents"), ("GET", "/incidents/{incident_id}"),
+                         ("POST", "/incidents/{incident_id}/correlate"), ("GET", "/incidents/{incident_id}/timeline"),
+                         ("GET", "/incidents/{incident_id}/recommendations"),
+                         ("POST", "/incidents/{incident_id}/reviews")):
+        app.add_api_route("/api/v1/exams/{exam_id}" + path, _pending, methods=[method],
+                          name=f"pending {method} {path}", include_in_schema=True)
 
     return app
 

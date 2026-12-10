@@ -76,7 +76,7 @@ Errors: `{detail, code}`. Status codes: 401 unauthenticated, 403 forbidden/inval
 | POST | `/api/v1/centres` | admin |
 | POST | `/api/v1/exams` | admin |
 | GET | `/api/v1/exams/{exam}` | public |
-| POST | `/api/v1/exams/{exam}/papers:ingest` | admin (M2 output; passes M1 gate) |
+| POST | `/api/v1/exams/{exam}/papers:ingest` | admin. Body `{bank, papers, fairness_report, candidate_groups?}` (M2 output; passes M1 gate; groups per D036) |
 | POST | `/api/v1/exams/{exam}/papers:synthetic` | admin (labelled SYNTHETIC-FIXTURE) |
 | POST | `/api/v1/exams/{exam}/allocation` | admin |
 | GET / POST | `/api/v1/exams/{exam}/selection/{centre}` | centre-signed view / signed label |
@@ -105,8 +105,17 @@ Local exam server (`offline_client/server.py`, per centre): `/local/v1/status`, 
 `/release/online`, `/sessions`, `/sessions/{sid}/paper`, `/sessions/{sid}/responses` (PUT),
 `/sessions/{sid}/submit`, `/responses`, `/connectivity`, `/audit`, `/sync`.
 
+### Forensic endpoints (M1 for M3; see docs/FORENSIC_INTEGRATION.md §7)
+`forensics/release-evidence`, `forensics/audit-snapshot`, `forensics/checkpoints` (admin, investigator);
+`forensics/early-access` (admin); `evidence` upload/list/metadata/content/verify/custody (investigator, admin;
+content investigator-only). `forensics/{bank,papers,assignments}` now return **403 `pre_release_restricted`**
+before RELEASED unless an `X-Forensic-Grant` is supplied. `forensics/papers` adds `token_issued` and
+`decryption_confirmation`. The dashboard adds `release_evidence` counts; `releases` is unchanged and counts token issuance.
+Forensic response models are versioned `forensic-1.0.0` (M1-owned); shared contracts remain **v1.1.0**.
+
 ### Not implemented (owned by teammates)
 | Path | Owner |
 |---|---|
 | `/api/v1/exams/{exam}/papers:generate`, `/fairness` (GhostForge) | M2. M1 wires it once `make_paper_generator()` exists |
-| `/api/v1/exams/{exam}/leaks` (leak attribution) | M3. M1 wires it once `make_investigator()` exists |
+| `/api/v1/exams/{exam}/leaks` (leak attribution) | M3. Route and adapter exist; **501 `ghosttrace_not_integrated`** until `make_investigator()` is merged |
+| `/api/v1/exams/{exam}/incidents…` (GhostBrain, 7 routes) | M3. **501 `ghostbrain_not_integrated`** (proposed contract) |
