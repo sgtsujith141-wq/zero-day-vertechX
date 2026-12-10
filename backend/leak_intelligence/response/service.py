@@ -6,7 +6,10 @@ from typing import Any
 
 from backend.core.interfaces import FairnessVerifier
 from backend.leak_intelligence.brain.events import CallerContext, SecurityEvent
-from backend.leak_intelligence.brain.orchestrator import GhostBrainOrchestrator
+from backend.leak_intelligence.brain.orchestrator import (
+    GhostBrainOrchestrator,
+    ProductionGhostBrainIntegrationPending,
+)
 from backend.leak_intelligence.brain.policy import ActionRecommendation
 from backend.leak_intelligence.brain.risk import RiskAssessment
 
@@ -29,6 +32,10 @@ class GhostResponseService:
         fairness_verifier: FairnessVerifier | None = None,
         executor_config: ExecutorConfig | None = None,
     ) -> None:
+        if not isinstance(brain, GhostBrainOrchestrator):
+            raise ProductionGhostBrainIntegrationPending(
+                "GhostResponse is not integrated with M1 production authorization, execution, or assignment verification."
+            )
         self.brain = brain
         self.store = ResponseStore(brain.storage)
         self.auth_gateway = AuthorizationGateway(self.store, verifier=approval_verifier)

@@ -50,3 +50,17 @@ def test_invalid_audit_chain_marked_untrusted() -> None:
     assert status.chain_status == "chain_invalid"
     assert status.events_trusted is False
     assert any("untrusted" in n for n in status.notes)
+
+
+def test_simulated_release_confirmation_is_not_reported_as_m1_verified() -> None:
+    event = _make_event(
+        "EV-SIM-RELEASE",
+        "EX-ALPHA01",
+        EventCategory.RELEASE_CONFIRMED,
+        prov=ProvenanceStatus.SIMULATED,
+    )
+    result = CorrelationEngine().correlate("EX-ALPHA01", [event])
+    signal = next(item for item in result.signals if item.signal_id == "SIG-EV-SIM-RELEASE")
+    assert signal.strength_class == EvidenceStrengthClass.UNVERIFIED_CLAIM
+    assert "M1 verification is required" in signal.reason
+    assert any("No verified RELEASE_CONFIRMED" in item for item in result.missing_evidence)

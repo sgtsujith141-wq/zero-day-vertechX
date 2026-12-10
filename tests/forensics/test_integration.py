@@ -101,16 +101,18 @@ def test_ghostbrain_loader_refuses_synthetic_defaults(tmp_path, monkeypatch):
         load_ghostbrain(ctx)
 
 
-def test_real_ghostbrain_refuses_production_context_until_configured(tmp_path):
-    """M3 d107e5a: make_ghostbrain(context=...) fails closed until production dependencies exist.
-    The loader surfaces that as IntegrationPending; no brain (synthetic or otherwise) is constructed."""
+def test_real_ghostbrain_binds_to_m1_context_and_routes_stay_unavailable(tmp_path):
+    """M3 a9dd666: make_ghostbrain(context=...) returns the context-bound production service (no synthetic
+    data, no local store). HTTP routes stay 501 until M1 wires authenticated GhostBrain routes."""
     import importlib
-    if not hasattr(importlib.import_module("backend.leak_intelligence.brain.orchestrator"), "make_ghostbrain"):
+    mod = importlib.import_module("backend.leak_intelligence.brain.orchestrator")
+    if not hasattr(mod, "make_ghostbrain"):
         pytest.skip("M3 GhostBrain not merged")
-    from backend.forensics.integration import IntegrationPending
     ctx = build_forensic_context(to_state(build(tmp_path, 2, 0), "DISTRIBUTED").system)
-    with pytest.raises(IntegrationPending, match="refused production context"):
-        load_ghostbrain(ctx)
+    brain = load_ghostbrain(ctx)
+    assert type(brain).__name__ == "ProductionGhostBrainService"
+    with pytest.raises(Exception):  # synthetic or local storage is refused alongside a production context
+        mod.make_ghostbrain(context=ctx, synthetic_mode=True)
 
 
 def test_gated_provider_denies_ghostbrain_content(tmp_path):

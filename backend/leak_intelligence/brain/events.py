@@ -27,6 +27,9 @@ class EventCategory(str, Enum):
     WATERMARK_EVIDENCE_RECEIVED = "watermark_evidence_received"
     AUDIT_INTEGRITY_FAILURE = "audit_integrity_failure"
     RELEASE_CONFIRMED = "release_confirmed"
+    RELEASE_TOKEN_ISSUED = "release_token_issued"
+    DECRYPTION_UNCONFIRMED = "decryption_unconfirmed"
+    CANDIDATE_SESSION_STARTED = "candidate_session_started"
     FORENSIC_ANALYSIS_COMPLETED = "forensic_analysis_completed"
 
 
@@ -71,10 +74,14 @@ class SecurityEvent(BaseModel):
 
 
 _AUDIT_ACTION_MAP: dict[AuditAction, EventCategory] = {
-    AuditAction.RELEASE_ONLINE: EventCategory.RELEASE_CONFIRMED,
-    AuditAction.RELEASE_OFFLINE_TOKEN_ISSUED: EventCategory.RELEASE_CONFIRMED,
-    AuditAction.PACKAGE_DECRYPTED: EventCategory.RELEASE_CONFIRMED,
+    AuditAction.RELEASE_ONLINE: EventCategory.RELEASE_TOKEN_ISSUED,
+    AuditAction.RELEASE_OFFLINE_TOKEN_ISSUED: EventCategory.RELEASE_TOKEN_ISSUED,
+    AuditAction.PACKAGE_DECRYPTED: EventCategory.DECRYPTION_UNCONFIRMED,
     AuditAction.DECRYPT_REJECTED: EventCategory.AUTHORIZATION_FAILURE,
+    AuditAction.AUTH_REJECTED: EventCategory.AUTHORIZATION_FAILURE,
+    AuditAction.INVALID_TOKEN: EventCategory.AUTHORIZATION_FAILURE,
+    AuditAction.INTEGRITY_FAILURE: EventCategory.AUDIT_INTEGRITY_FAILURE,
+    AuditAction.CANDIDATE_SESSION: EventCategory.CANDIDATE_SESSION_STARTED,
     AuditAction.LEAK_INVESTIGATED: EventCategory.FORENSIC_ANALYSIS_COMPLETED,
 }
 

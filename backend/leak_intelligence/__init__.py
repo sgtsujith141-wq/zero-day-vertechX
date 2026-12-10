@@ -1,11 +1,7 @@
 """GhostTrace — Leak Intelligence & Forensic Attribution (Member 3)."""
 
-from .investigator import GhostTraceInvestigator
+from .investigator import GhostTraceInvestigator, make_investigator
+from .brain import make_ghostbrain
 
 
-def make_investigator() -> GhostTraceInvestigator:
-    """Zero-argument factory required by docs/INTEGRATION.md."""
-    return GhostTraceInvestigator()
-
-
-__all__ = ["GhostTraceInvestigator", "make_investigator"]
+__all__ = ["GhostTraceInvestigator", "make_investigator", "make_ghostbrain"]

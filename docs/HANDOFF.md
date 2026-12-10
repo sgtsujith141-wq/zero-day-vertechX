@@ -37,6 +37,41 @@ Branch `m1/phase5-integration` (from `m1/allocation-groups` d622dd9, merges M2 `
   - GhostResponse keeps M3's fail-closed defaults.
   M1 approval verifier and execution adapters are not built yet. R19–R24 stay pending (M3 to request; R24 blocked on the uncertainty contract). See FORENSIC_INTEGRATION §10. R28 is pending (M4).
 - **Not done:** a `papers:generate` HTTP endpoint wired to M2 factories (the CLI export path is used instead); Docker is not verified.
+## M3-P5 continuation — Production GhostBrain providers · 2026-12-10 · Member 3 (Pranav)
+
+**Branch / commit:** `m3/ghostbrain` @ `1f98189` (production integration; pushed to `origin/m3/ghostbrain`).
+
+**What changed**
+- Added `ProductionGhostBrainService`, bound to M1's `ForensicContext`, investigator-authorized inputs, restricted `EvidencePort`, verified audit/release snapshots, and append-only `IncidentStore`. Production factory calls reject synthetic providers and local GhostBrain storage.
+- Added exam-scoped analysis, event/incident history, human review, persistence/replay protection, derived evidence storage, and explicit separation of human recommendations from execution.
+- Release token issuance and unconfirmed decrypt events no longer establish disclosure timing. Only M1-verified decryption establishes post-release timing; simulated release claims are not labeled M1-verified.
+- Tightened risk corroboration, documented heuristic attribution as uncalibrated, and made GhostResponse reject the production GhostBrain until M1 authorization, execution, and assignment verification providers are available.
+- Added M1-backed tests for verified versus unconfirmed release, investigator authorization, exam isolation, evidence/persistence behavior, and service restart. Added focused regressions for R19–R24 edge cases and synthetic provenance.
+- Updated the Member 3 README and integration guide with the production contract, limitations, and a synthetic-only frontend example. No M1-owned source, shared schemas, API, or dependencies were changed.
+
+**Files modified / added**
+- `backend/leak_intelligence/brain/production.py`, `brain/orchestrator.py`, `brain/events.py`, `brain/correlation.py`, `brain/risk.py`, package exports, `investigator.py`, `response/service.py`, and `README.md`.
+- Focused tests under `tests/leak_intelligence/`, including `test_brain_production_integration.py`.
+- `docs/INTEGRATION.md`, `docs/HANDOFF.md`.
+
+**Tests / verification**
+- Focused production/provenance tests: `8 passed`.
+- Full regression: `.venv\Scripts\python.exe -m pytest -q` → **329 passed, 21 skipped, 5 failed, 1 warning**. All five failures are outside M3 ownership: three M1 tests still expect the pre-merge absent factory/501 behavior; two M1 filesystem-mode tests inspect POSIX permission bits on Windows. The M3 tests passed.
+- Shared schema check: `.venv\Scripts\python.exe -m backend.schemas.export --check` → schemas and fixtures up to date.
+- Synthetic benchmark: 14 cases, 3,000 questions, 1,500 papers; match F1/top-1/mixed-set precision and recall/setter accuracy/fabricated rejection all measured 1.0; false-positive attribution 0.0; mean latency 288.98 ms. Generated-case results only; ECE/Brier are not calibration evidence.
+- `git diff --check` passed. The changed-file list contained only scoped source, tests, and documentation; no credential, runtime database, evidence, or cache artifact appeared among the changed or untracked files.
+
+**Outstanding integration dependencies / blockers**
+- M1 still owns authenticated GhostBrain HTTP routes; the headless service is not endpoint wiring. The route must derive the investigator actor from M1 authentication and bind the parsed submission to the exact evidence body it stores. GhostBrain cannot read originals through `EvidencePort`.
+- M1 signed-assignment verification is still absent, so exposure is advisory. Offline release remains uncertain until signed events synchronize.
+- `LeakReport` posterior-shaped values remain heuristic and uncalibrated; the additive `score_kind` / calibration-note schema proposal needs M1/M3 agreement. R19–R24 remain pending in the requirements matrix until its owner updates it.
+- GhostResponse remains unavailable for production until M1 supplies authorization, execution, and verified assignment providers.
+- The full-suite failures above need M1-owned test updates and Windows-compatible permission assertions; they were not changed here.
+
+**Exact next action:** M1 to wire and secure the GhostBrain routes, enforce request-to-evidence binding, and update stale integration tests; M1/M3 then run the production route acceptance test and agree the uncertainty field proposal. Keep signed-assignment verification and evidence-body binding as release blockers; do not begin Phase 4.
+
+---
+
 ## M3-P5 — GhostTrace forensic and PDF integration · 2026-12-10 · Member 3 (Pranav)
 
 **Branch / base commit:** `m3/ghostbrain` @ `feb2664` (uncommitted Phase 5 work; no commit or push).

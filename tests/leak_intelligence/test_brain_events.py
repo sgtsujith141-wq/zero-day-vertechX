@@ -134,5 +134,16 @@ def test_audit_event_adapter() -> None:
         event_sha256="b" * 64,
     )
     se = from_audit_event(ae)
-    assert se.category == EventCategory.RELEASE_CONFIRMED
+    assert se.category == EventCategory.RELEASE_TOKEN_ISSUED
     assert se.provenance == ProvenanceStatus.VERIFIED_INTERNAL
+
+    decryption = from_audit_event(
+        ae.model_copy(
+            update={
+                "event_id": "AE-2",
+                "action": AuditAction.PACKAGE_DECRYPTED,
+            }
+        )
+    )
+    assert decryption.category == EventCategory.DECRYPTION_UNCONFIRMED
+    assert decryption.category != EventCategory.RELEASE_CONFIRMED

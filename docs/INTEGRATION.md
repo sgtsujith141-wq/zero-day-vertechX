@@ -26,11 +26,30 @@
 
 ## M3 (leak intelligence) → M1
 The full contract is in **`docs/FORENSIC_INTEGRATION.md`**: exact imports, signatures, examples and limitations.
-- `make_investigator()` → `GhostTraceAdapter` → `POST /api/v1/exams/{exam}/leaks`. Returns 501 until M3 merges.
-- `make_ghostbrain()` → `load_ghostbrain(ForensicContext)`. Method signatures are not assumed.
-- Read-only evidence: `ForensicReader.release_evidence()` / `audit_snapshot()` / `checkpoint_verification()`.
-- Evidence storage: `EvidenceVault` (investigator) / `EvidencePort` (GhostBrain: derived artefacts only).
-- Question content is restricted before release; early access needs an admin-granted, incident-scoped grant.
+- `make_investigator()` → `GhostTraceAdapter` is implemented; the `/leaks` HTTP route is still 501 pending M1 wiring.
+- `load_ghostbrain(context)` / `make_ghostbrain(context=context)` returns M3's context-bound `ProductionGhostBrainService`. It consumes M1 investigator-authorized `ForensicInputs`, verified audit/release snapshots, the restricted `EvidencePort`, and append-only `IncidentStore`. Synthetic providers and local GhostBrain storage are rejected for production contexts.
+- Production analysis requires a trusted investigator `Actor` and original, exam-scoped evidence ID. M1's future route must ensure the parsed `LeakSubmission` came from the exact request body stored as that evidence; the `EvidencePort` deliberately does not expose original bytes to GhostBrain.
+- M1 HTTP routes for incidents, analysis, recommendations, and reviews remain pending. Route handlers must derive the actor from authenticated M1 authorization, apply exam-scope checks, and keep confidential hypotheses/evidence central-only.
+- Token issuance alone is not release confirmation. Timing is post-release only when M1 reports a verified `PACKAGE_DECRYPTED` record; offline events remain uncertain until synchronized. Assignment exposure is advisory pending signed-assignment verification.
+- Recommendations are human-authorized and unexecuted. Heuristic attribution scores are uncalibrated and never establish individual guilt. An additive shared `score_kind`/calibration note is proposed for M1/M3 review; no shared schema has been changed.
+
+Illustrative frontend view model for **synthetic demo data only** (not an API response contract):
+```json
+{
+  "data_source": "SYNTHETIC",
+  "ranked_hypotheses": [
+    {
+      "score_kind": "heuristic",
+      "calibration_status": "uncalibrated",
+      "individual_guilt_established": false
+    }
+  ],
+  "release_status": "unknown_pending_verification",
+  "recommendation_status": "proposed",
+  "execution_status": "not_executed"
+}
+```
+The UI must label generated data as synthetic, avoid probability language for heuristic scores, and render unavailable/pending evidence as uncertainty rather than tampering or confirmation.
 
 ## Frontend (M4)
 - Generate TypeScript types from `backend/schemas/json/*.v1.json` (schema 1.1.0).

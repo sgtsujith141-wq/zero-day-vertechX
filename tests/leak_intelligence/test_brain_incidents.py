@@ -34,7 +34,7 @@ def test_persistence_and_restart_recovery(tmp_path: Path) -> None:
         allowed_categories=frozenset(EventCategory),
     )
 
-    gb1 = make_ghostbrain(db_path=db_file, evidence_dir=tmp_path / "ev")
+    gb1 = make_ghostbrain(db_path=db_file, evidence_dir=tmp_path / "ev", synthetic_mode=True)
     res = gb1.ingest_event(
         {
             "event_id": "EV-REC-1",
@@ -50,7 +50,7 @@ def test_persistence_and_restart_recovery(tmp_path: Path) -> None:
     gb1.storage.close()
 
     # Simulate service restart with a fresh orchestrator instance on same SQLite DB
-    gb2 = make_ghostbrain(db_path=db_file, evidence_dir=tmp_path / "ev")
+    gb2 = make_ghostbrain(db_path=db_file, evidence_dir=tmp_path / "ev", synthetic_mode=True)
     proc = gb2.process_pending()
     assert proc["processed"] == 1
     inc = gb2.get_incident(inc_id)
@@ -62,7 +62,7 @@ def test_persistence_and_restart_recovery(tmp_path: Path) -> None:
 
 def test_concurrent_duplicate_processing_safe(tmp_path: Path) -> None:
     db_file = tmp_path / "conc.db"
-    gb = make_ghostbrain(db_path=db_file, evidence_dir=tmp_path / "ev")
+    gb = make_ghostbrain(db_path=db_file, evidence_dir=tmp_path / "ev", synthetic_mode=True)
     caller = CallerContext(
         caller_id="sim-monitor",
         provenance=ProvenanceStatus.VERIFIED_INTERNAL,
@@ -101,6 +101,7 @@ def test_investigation_failure_isolated_without_crashing_other_incidents(tmp_pat
         db_path=tmp_path / "iso.db",
         data_provider=_FlakyProvider(),
         evidence_dir=tmp_path / "ev",
+        synthetic_mode=True,
     )
     caller = CallerContext(
         caller_id="sim",

@@ -82,7 +82,7 @@ def _make_action(
 
 
 def test_invalid_action_transition_rejected(tmp_path: Path) -> None:
-    gb = make_ghostbrain(db_path=tmp_path / "t1.db")
+    gb = make_ghostbrain(db_path=tmp_path / "t1.db", synthetic_mode=True)
     resp = make_ghostresponse(gb)
     _make_action(resp.store, action_id="RSP-TRANS")
     with pytest.raises(InvalidActionTransitionError):
@@ -91,7 +91,7 @@ def test_invalid_action_transition_rejected(tmp_path: Path) -> None:
 
 
 def test_authorization_rejects_forged_expired_wrong_action_cross_exam_and_stale(tmp_path: Path) -> None:
-    gb = make_ghostbrain(db_path=tmp_path / "t2.db")
+    gb = make_ghostbrain(db_path=tmp_path / "t2.db", synthetic_mode=True)
     # Default FailClosedApprovalVerifier rejects even well-formed tokens
     resp_closed = make_ghostresponse(gb)
     _make_action(resp_closed.store, action_id="RSP-CLOSED")
@@ -170,7 +170,7 @@ def test_authorization_rejects_forged_expired_wrong_action_cross_exam_and_stale(
 
 
 def test_missing_executor_fails_closed_and_timeout_reconciles(tmp_path: Path) -> None:
-    gb = make_ghostbrain(db_path=tmp_path / "t3.db")
+    gb = make_ghostbrain(db_path=tmp_path / "t3.db", synthetic_mode=True)
     # Default FailClosedExecutionAdapter
     resp_fail = make_ghostresponse(gb, approval_verifier=SimulatedApprovalVerifier())
     _make_action(resp_fail.store, action_id="RSP-NOEXEC", tier=ActionTier.LOW_RISK_AUTONOMOUS, action_type="PRESERVE_EVIDENCE")
@@ -232,7 +232,7 @@ def test_missing_executor_fails_closed_and_timeout_reconciles(tmp_path: Path) ->
 
 
 def test_notification_flood_protection_and_concurrent_idempotency(tmp_path: Path) -> None:
-    gb = make_ghostbrain(db_path=tmp_path / "t4.db")
+    gb = make_ghostbrain(db_path=tmp_path / "t4.db", synthetic_mode=True)
     sim = SimulatedExecutionAdapter()
     resp = make_ghostresponse(
         gb,
@@ -264,7 +264,7 @@ def test_notification_flood_protection_and_concurrent_idempotency(tmp_path: Path
 
 
 def test_approval_replay_rejected_for_another_action(tmp_path: Path) -> None:
-    gb = make_ghostbrain(db_path=tmp_path / "replay.db")
+    gb = make_ghostbrain(db_path=tmp_path / "replay.db", synthetic_mode=True)
     sim = SimulatedExecutionAdapter()
     resp = make_ghostresponse(
         gb,
@@ -312,7 +312,7 @@ def test_approval_replay_rejected_for_another_action(tmp_path: Path) -> None:
     ("RELEASE_PAPER", "PERMANENT_ACCOUNT_REVOCATION", "DELAY_OR_CANCEL_EXAM"),
 )
 def test_prohibited_high_impact_actions_are_never_executed(tmp_path: Path, action_type: str) -> None:
-    gb = make_ghostbrain(db_path=tmp_path / f"{action_type}.db")
+    gb = make_ghostbrain(db_path=tmp_path / f"{action_type}.db", synthetic_mode=True)
     sim = SimulatedExecutionAdapter()
     resp = make_ghostresponse(
         gb,

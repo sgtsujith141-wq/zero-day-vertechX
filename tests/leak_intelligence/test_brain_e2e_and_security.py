@@ -24,7 +24,7 @@ from backend.schemas.models import LeakSubmission
 
 
 def test_ghostbrain_factory_refuses_to_substitute_synthetic_context() -> None:
-    with pytest.raises(ProductionGhostBrainIntegrationPending, match="refusing synthetic"):
+    with pytest.raises(ProductionGhostBrainIntegrationPending, match="real M1 ForensicContext"):
         make_ghostbrain(context=object())
 
 
@@ -49,7 +49,9 @@ def test_end_to_end_simulated_camera_plus_leak_survives_restart(tmp_path: Path) 
 
     db_path = tmp_path / "e2e_ghostbrain.db"
     ev_dir = tmp_path / "e2e_evidence"
-    gb1 = make_ghostbrain(db_path=db_path, data_provider=_WorldProvider(), evidence_dir=ev_dir)
+    gb1 = make_ghostbrain(
+        db_path=db_path, data_provider=_WorldProvider(), evidence_dir=ev_dir, synthetic_mode=True
+    )
 
     # 1. Authenticated simulated centre security component reports a camera alert
     sim_centre_caller = CallerContext(
@@ -98,7 +100,9 @@ def test_end_to_end_simulated_camera_plus_leak_survives_restart(tmp_path: Path) 
     gb1.storage.close()
 
     # 9. Simulate service restart and verify full incident recovery
-    gb2 = make_ghostbrain(db_path=db_path, data_provider=_WorldProvider(), evidence_dir=ev_dir)
+    gb2 = make_ghostbrain(
+        db_path=db_path, data_provider=_WorldProvider(), evidence_dir=ev_dir, synthetic_mode=True
+    )
     inc = gb2.get_incident(inc_id)
     assert inc is not None
     assert inc["state"] == IncidentState.ASSESSED.value
