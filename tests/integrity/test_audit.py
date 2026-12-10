@@ -150,3 +150,73 @@ def test_full_flow_audit_has_no_secrets_and_verifies(tmp_path):
               "time_factor_published", "release_online", "release_offline_token_issued"):
         assert a in actions, a
     assert s.audit.verify("central-authority").ok
+
+
+def test_concurrent_appends_keep_one_contiguous_chain(tmp_path):
+    """Regression (Phase 1): API handlers run in a thread pool. Concurrent appends to one actor's chain once took
+    the same sequence number -> UNIQUE(chain_id, sequence) -> HTTP 500 on unrelated GETs (setter review)."""
+    import threading
+    import time as _time
+
+    conn = connect(tmp_path / "c.sqlite3")
+    init_db(conn)
+    key = new_signing("central-authority")
+    store = AuditStore(conn, lambda _a: key.public)
+    slow_persist = store.persist_local
+
+    def persist(ev):  # widen the race window between sequence allocation and the INSERT
+        _time.sleep(0.001)
+        slow_persist(ev)
+
+    w = ChainWriter("central", "central-authority", key.private, key.public, None, persist)
+    errors: list[BaseException] = []
+
+    def worker(n: int):
+        try:
+            for i in range(15):
+                w.append(EXAM, AuditAction.CENTRE_AUTHENTICATED, centre_id="C001", details={"action": f"t{n}-{i}"})
+        except BaseException as e:  # pragma: no cover - the failure being tested
+            errors.append(e)
+
+    ts = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert not errors
+    rows = conn.execute("SELECT body_json FROM audit_events WHERE chain_id='central-authority' ORDER BY sequence").fetchall()
+    evs = [AuditEvent.model_validate_json(r[0]) for r in rows]
+    assert [e.sequence for e in evs] == list(range(120))
+    assert verify_chain(evs, key.public).ok
+
+
+def test_shared_connection_survives_thread_pool_load(tmp_path):
+    """Regression (Phase 1, D056): one sqlite3 connection used by many API threads raised
+    `InterfaceError: bad parameter or other API misuse`. connect() now serialises statements."""
+    import threading
+
+    conn = connect(tmp_path / "c.sqlite3")
+    init_db(conn)
+    conn.execute("CREATE TABLE t (k INTEGER PRIMARY KEY, v TEXT)")
+    conn.commit()
+    errors: list[BaseException] = []
+
+    def worker(n: int):
+        try:
+            for i in range(200):
+                conn.execute("INSERT INTO t(v) VALUES (?)", (f"{n}-{i}",))
+                conn.commit()
+                assert conn.execute("SELECT count(*) FROM t").fetchone()[0] >= 1
+                list(conn.execute("SELECT k, v FROM t ORDER BY k DESC LIMIT 5"))
+                with conn:
+                    conn.execute("UPDATE t SET v=v WHERE k=?", (1,))
+        except BaseException as e:  # pragma: no cover - the failure being tested
+            errors.append(e)
+
+    ts = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert not errors, errors[:3]
+    assert conn.execute("SELECT count(*) FROM t").fetchone()[0] == 1600

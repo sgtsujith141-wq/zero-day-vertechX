@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -60,12 +61,20 @@ class ChainWriter:
         self._priv, self._pub = signing_private, signing_public
         self.next_seq, self.head = (head[0] + 1, head[1]) if head else (0, GENESIS)
         self._persist = persist
+        # API handlers run in a thread pool: sequence allocation + persist must be atomic, or two concurrent
+        # requests take the same sequence number (UNIQUE(chain_id, sequence) -> HTTP 500). Found in Phase 1.
+        self._lock = threading.RLock()
 
     def append(self, exam_id: str, action: AuditAction | str, *, centre_id: str | None = None,
                subject_ids: list[str] | None = None, details: dict | None = None,
                timestamp: str | None = None) -> AuditEvent:
         details = details or {}
         _check_details(details)
+        with self._lock:
+            return self._append_locked(exam_id, action, centre_id, subject_ids, details, timestamp)
+
+    def _append_locked(self, exam_id: str, action: AuditAction | str, centre_id: str | None,
+                       subject_ids: list[str] | None, details: dict, timestamp: str | None) -> AuditEvent:
         body = {
             "schema_version": AuditEvent.model_fields["schema_version"].default,
             "event_id": f"EV-{uuid.uuid4().hex[:20]}",

@@ -23,6 +23,7 @@ from backend.schemas.canonical import canonical_json
 from backend.security.keystore import load_or_create_signing
 from backend.security.package import time_commitment
 from backend.security.secure_files import restrict
+from backend.core.sqlite_locked import locked
 from backend.security.primitives import (CryptoError, b64d, b64e, ed25519_sign, ed25519_verify, key_id,
                                          x25519_clamp, x25519_generate)
 
@@ -57,7 +58,7 @@ class RegisterRequest(BaseModel):
 class _Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path), check_same_thread=False)
+        self.db = locked(sqlite3.connect(str(path), check_same_thread=False))  # D056: thread-pool safe
         self.db.executescript(
             """
             CREATE TABLE IF NOT EXISTS epochs (

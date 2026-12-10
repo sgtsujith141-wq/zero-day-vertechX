@@ -253,14 +253,16 @@ MIGRATIONS: list[tuple[int, str]] = [
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
+    """One connection per process, shared by the API thread pool: every statement is serialised (D056)."""
+    from backend.core.sqlite_locked import locked
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path), check_same_thread=False)
+    conn = locked(sqlite3.connect(str(path), check_same_thread=False))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
-    return conn
+    return conn  # type: ignore[return-value]  # LockedConnection: the sqlite3.Connection API used here
 
 
 def init_db(conn: sqlite3.Connection) -> int:
