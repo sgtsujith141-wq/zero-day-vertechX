@@ -4,6 +4,26 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M3-T1 — M3 takeover: schema v1.2.0 migration, hardening, R19–R24 · 2026-12-10 · Nishchal (Member 2, M3 owner; Claude Code, Opus 5.5)
+**Branch:** `m3/ghostbrain` (from 8acabde; commits c95a520, 425fbc0, 54f71a9 + docs commit). No M1-owned code changed.
+**What changed:**
+- M3 migrated to schema v1.2.0 (`score_kind=heuristic_score`, no posterior/interval).
+- The `ProductionGhostBrainService` constructor fails closed on forged or synthetic dependencies.
+- Fabricated numeric near-variants no longer drive attribution (D048).
+- Added a GhostForge-world benchmark loader.
+- R19–R24 marked implemented.
+**Tests (Windows):**
+- `tests/leak_intelligence`: 92 passed, 2 skipped.
+- With `tests/forensics`: 213 passed, 3 skipped, 11 failed (all M1 POSIX-PDF tests, D043).
+- Traceability: 28 passed, 1 skipped.
+- Full regression: not run.
+**Blockers:**
+- M1 decision on Windows PDF and permission tests.
+- `m2/paper-engine` not merged here, so recovery fairness reports "unavailable".
+**Next:** Sujith consolidates `m2/paper-engine` + `m3/ghostbrain` (+ M4), then runs the full regression. Details: `docs/M3_STATUS.md`.
+
+---
+
 ## M1-G2 — GhostBrain HTTP integration · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 Branch `m1/phase5-m3-integration` (v1.1.0 baseline; schema v1.2.0 was kept separate at that integration point pending M3 migration).
 - `backend/forensics/ghostbrain_api.py` wires M3's real `ProductionGhostBrainService` to 10 routes: the 7 documented ones plus `assessments`, `hypotheses` and `security-events`. Security model in D047; contract in API_CONTRACTS "GhostBrain". `ForensicContext.verify_grant_incident` added.
