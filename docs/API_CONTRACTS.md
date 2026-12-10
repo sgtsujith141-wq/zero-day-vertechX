@@ -76,7 +76,9 @@ Errors: `{detail, code}`. Status codes: 401 unauthenticated, 403 forbidden/inval
 | POST | `/api/v1/centres` | admin |
 | POST | `/api/v1/exams` | admin |
 | GET | `/api/v1/exams/{exam}` | public |
-| POST | `/api/v1/exams/{exam}/papers:ingest` | admin. Body `{bank, papers, fairness_report, candidate_groups?}` (M2 output; passes M1 gate; groups per D036) |
+| POST | `/api/v1/exams/{exam}/papers:ingest` | admin. Body `{bank, papers, fairness_report, candidate_groups?}` (M2 output; passes M1 gate; groups per D036/D040: `[[p,p,p],…]` or GhostForge `[{group_id, paper_ids}]`) |
+| POST | `/api/v1/exams/{exam}/papers:generate` | admin. Body `{seed?: int=2026}`. Runs M2 GhostForge (`build_bank`, `make_paper_generator().generate(bank, 1500, seed)`, `make_fairness_verifier().verify`, `last_groups`) server-side and ingests through the same gate. ~100 s, synchronous. 501 `ghostforge_not_integrated` if `backend.paper_engine` is missing; never falls back to fixtures. Returns the ingest stats + `source`, `candidate_groups_supplied`, `performance` |
+| GET | `/api/v1/exams/{exam}/analytics/papers` | public like `/dashboard`; **aggregates only** (no question text, answers, paper membership or setter→question mapping). Fields: `data_source`, `generator_versions`, `papers_ingested`, `questions{total, topics{T01..}}`, `setters{total, per_setter{S01..: count}}`, `candidate_papers`, `selected_papers`, `rasch_spreads{candidates, selected}{"-1.0","0.0","1.0": {min,max,spread}}`, `exposure{candidates, selected}{question{min,max,mean,unused}, setter{min,max,mean,max_in_any_paper}}`, `centre_overlap{mode, pairs, max_overlap, mean_overlap, zero_overlap_pairs}` (actual allocations; null before allocation), `generation_performance` (from the generation audit event; null for file ingest), `fairness_report{report_id, passed, all_constraints_satisfied, max_pairwise_overlap, mean_pairwise_overlap, max_question_reuse}`, `compliance_R03_R09{R0x: {status, measured}}`. Every value is computed from stored data (D041/D045) |
 | POST | `/api/v1/exams/{exam}/papers:synthetic` | admin (labelled SYNTHETIC-FIXTURE) |
 | POST | `/api/v1/exams/{exam}/allocation` | admin |
 | GET / POST | `/api/v1/exams/{exam}/selection/{centre}` | centre-signed view / signed label |
@@ -118,4 +120,39 @@ Forensic response models are versioned `forensic-1.0.0` (M1-owned); shared contr
 |---|---|
 | `/api/v1/exams/{exam}/papers:generate`, `/fairness` (GhostForge) | M2. M1 wires it once `make_paper_generator()` exists |
 | `/api/v1/exams/{exam}/leaks` (leak attribution) | M3. Route and adapter exist; **501 `ghosttrace_not_integrated`** until `make_investigator()` is merged |
-| `/api/v1/exams/{exam}/incidents…` (GhostBrain, 7 routes) | M3. **501 `ghostbrain_not_integrated`** (proposed contract) |
+
+### GhostBrain (M3 `ProductionGhostBrainService`, M1 routes; D047) — for M4
+All routes need `Authorization: Bearer <role token>`. Identity, role and provenance come ONLY from the token; bodies are strict (unknown fields → 422). No route executes any operational action (`executed: false`); recommendations are advisory.
+
+| Method | Path (`/api/v1/exams/{exam}` +) | Roles | Request | Response |
+|---|---|---|---|---|
+| POST | `/incidents` | investigator | `{dedup_key: "leak:<leak_id>" \| short id, summary}` | `{incident_id, exam_id, created}`; idempotent per dedup_key |
+| GET | `/incidents` | investigator, admin | — | `{exam_id, incidents: [{incident_id, kind, summary, created_by, created_at}]}` |
+| GET | `/incidents/{id}` | investigator (full), admin (**redacted**) | — | investigator: incident + all `entries`. admin: metadata, `redacted: true`, `entry_counts`, entries of type `recommendation`/`human_review` only |
+| POST | `/incidents/{id}/correlate` | investigator | `{evidence_id}`; header `X-Forensic-Grant` before release | `{incident_id, status, source_evidence_id, report (LeakReport), bundle_evidence_id, risk_assessment, correlation, ranked_hypotheses, recommendations, audit_verification, executed:false, interpretation}` |
+| POST | `/security-events` | investigator | `{event_id, category, source_event_id, observed_at, incident_id?, actor_ref?, centre_id?, paper_id?, session_id?, device_ref?, payload?}` | `{status, incident_id, event_id, provenance, persisted, executed:false}` |
+| GET | `/incidents/{id}/timeline` | investigator | — | `{incident_id, timeline: [entry]}` |
+| GET | `/incidents/{id}/assessments` | investigator | — | `{incident_id, assessments: [...]}` |
+| GET | `/incidents/{id}/hypotheses` | investigator | — | `{incident_id, score_note, ranked_hypotheses: [...]}` (heuristic scores, not probabilities) |
+| GET | `/incidents/{id}/recommendations` | investigator, admin | — | `{incident_id, executed:false, recommendations: [...]}` |
+| POST | `/incidents/{id}/reviews` | investigator, admin | `{decision: accepted\|rejected\|needs_more_evidence, idempotency_key, comment?}` | `{incident_id, sequence, created, executed:false}`; same key → `created:false` |
+
+Analysis workflow:
+1. `POST /evidence` (investigator) with the LeakSubmission JSON bytes → `evidence_id`.
+2. `POST /incidents {dedup_key:"leak:<leak_id>"}`.
+3. Before release only: admin `POST /forensics/early-access {incident_id, reason, minutes}`. The grant works only for that incident.
+4. `POST /incidents/{id}/correlate {evidence_id}`.
+
+The submission analysed is parsed from the **stored bytes** (hash re-checked), so the request cannot substitute content.
+Errors (`{detail, code}`):
+- 401 / 403 role
+- 403 `pre_release_restricted`
+- 404 unknown or other-exam incident/evidence
+- 409 `incident_leak_mismatch`
+- 422 `evidence_invalid` / `invalid_request` / `event_rejected`
+- 403 `event_source_not_authorized`
+- 501 `ghostbrain_not_integrated` (M3 absent)
+- 503 `ghostbrain_unavailable` (production dependency failed; never a synthetic fallback)
+
+The new routes `assessments`, `hypotheses` and `security-events` need M4's agreement before frontend use.
+

@@ -4,9 +4,50 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-G2 — GhostBrain HTTP integration · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/phase5-m3-integration` (v1.1.0 baseline; `m1/schema-v1.2.0` kept separate until M3 migrates).
+- `backend/forensics/ghostbrain_api.py` wires M3's real `ProductionGhostBrainService` to 10 routes: the 7 documented ones plus `assessments`, `hypotheses` and `security-events`. Security model in D047; contract in API_CONTRACTS "GhostBrain". `ForensicContext.verify_grant_incident` added.
+- Tests: `tests/forensics/test_ghostbrain_api.py` (7, real service). Full suite **412 passed, 7 skipped, 2 failed**. Both failures are M3-owned `adapter_mode` assertions (unchanged). `export --check`: up to date.
+- Not done: GhostResponse on HTTP (advisory only, by design); M4 agreement on the three new routes.
+
+## M1-P5c — M2 takeover: GhostForge wired end to end · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Working tree on `m1/phase5-m3-integration` (UNCOMMITTED, awaiting Sujith's authorization). M2's remote `cacf5ca` contains no GhostForge changes beyond `d462751` (it only merges M1 `d622dd9`). Nishu's reported "five follow-up files" are NOT on the remote.
+- `POST /papers:generate` (real M2 factories → same gate, no fixture fallback, 501 if absent) and `GET /analytics/papers` (aggregates for M4). D045.
+- `tests/paper_engine/test_backend_integration.py`: 4 tests on the full-scale GhostForge run over the authenticated API (in-process).
+- Real TCP localhost: `scripts/http_ingest_ghostforge.py --generate` → 1,500 papers in 89.7 s, groups kept (overlap 0), R03–R09 pass live (`docs/evidence_ghostforge_http_generate.json`). File-ingest path: `docs/evidence_ghostforge_http_ingest.json`. Release workflow on GhostForge papers: `docs/evidence_ghostforge_simulation_report.json`.
+- **M2 checklist (20):** 1–20 VERIFIED, except **2 is PARTIAL**: difficulties are synthetic estimates, not calibrated from real responses. 6 = 500 selected via M1's real blind selection; 12 = actual within-centre overlap 0/0; 19 = authenticated HTTP ingestion, both in-process and over TCP.
+
+## M3-P6 — GhostTrace and GhostResponse security review · 2026-12-10 · Member 3 (Pranav)
+
+**Branch / commit:** `m3/ghostbrain` @ `3825eb2` (based on merge baseline `4018f67`).
+
+**What changed**
+- Bound the GhostTrace question-index cache to exam ID, complete question-bank contents and an index version; synchronized cache access. Forensic limitations now distinguish signed assignment verification as valid, invalid, or unavailable/incomplete, and are included in both the report and encrypted evidence bundle.
+- Hardened GhostResponse execution against concurrent executors sharing a store, external callers probing/reconciling action state, interrupted `EXECUTING` actions, and unknown adapter outcomes. A persisted in-flight action is reconciled before any retry; simulated execution remains explicitly simulated.
+- Recovery now requires a trusted verifier for the complete frozen assignment state and complete exam-scoped assignments, plus a global fairness report that covers the exact proposed exam/paper set and passes all constraints. Recovery remains advisory, checks redistribution feasibility, and never mutates frozen assignments.
+- Added focused regressions for cache isolation/mutation/concurrency, evidence-vault scope and confidentiality, signed assignment statuses, M1 Ed25519 approval-verifier compatibility, approval binding/replay, fail-closed constructors/executors, concurrent/restarted/uncertain execution, recovery verification, and the 10% edit boundary.
+- Updated the Member 3 integration documentation. No shared schemas, M1 application code, dependencies, or non-M3 tests were changed in this commit.
+
+**Tests / verification**
+- Focused M3 security/integration tests: **23 passed**.
+- Member 3 suite excluding the two Windows PDF-sandbox cases: **88 passed, 2 deselected**. The deselected M1-isolated PDF adapter cases cannot run because the M1 worker reports `sandbox_unavailable` on this Windows environment.
+- Shared schema check: `.venv\Scripts\python.exe -m backend.schemas.export --check` → schemas and fixtures up to date.
+- Synthetic benchmark: 14 generated scenarios, 3,000 questions, 1,500 papers; match F1/top-1, mixed-set precision/recall, setter accuracy and fabricated rejection measured 1.0; false-positive attribution 0.0; mean latency 222.34 ms. Synthetic-set diagnostics only; ECE/Brier are not real-world calibration evidence.
+- Latest completed full regression (before the final unknown-adapter-status regression was added): **377 passed, 16 skipped, 18 failed, 9 errors, 1 warning**. Failures/errors include Windows PDF sandbox/ACL limitations and M1 integration tests expecting a different factory/API state. The final adapter-status regression passed in the focused 23-test run; the full suite was not rerun after it.
+- Staged/committed scope was limited to M3 source/tests and the directly related integration guide; `git diff --cached --check` passed. No secrets, runtime databases, evidence, or cache artifacts were included.
+
+**Outstanding integration dependencies / blockers**
+- M1's incoming GhostBrain HTTP integration now provides the production routes; M4 agreement on the three additional routes remains open. M1 must continue to bind submitted leak content to the exact original evidence body and derive actors from authenticated requests.
+- GhostResponse remains advisory and is not exposed over production HTTP. No production execution adapter or trusted production `AssignmentStateVerifier` is wired; absent adapters fail closed and recovery issues no replacement recommendation.
+- Shared schema v1.1.0 still requires posterior-shaped fields despite their heuristic, uncalibrated meaning. The proposed v1.2.0 score-kind/calibration contract still needs M1/M4 coordination; R19–R24 remain pending in the requirements matrix.
+- Windows PDF sandbox behavior and secret-file ACL enforcement were not validated successfully by the full suite in this environment.
+
+**Exact next action:** M1/M4 to agree the GhostBrain route contract and request-to-evidence binding; M1 to provide an approved production execution path and trusted assignment-state verifier before any production GhostResponse recovery can be enabled. Keep the uncertainty-schema change coordinated with M1/M4; do not begin Phase 4.
+
 ## M3-P5 continuation — Production GhostBrain providers · 2026-12-10 · Member 3 (Pranav)
 
 **Branch / commit:** `m3/ghostbrain` @ `1f98189` (production integration; pushed to `origin/m3/ghostbrain`).
+This entry records the earlier pre-M1-integration status; the later M1-G2 and M3-P6 entries above supersede the route and assignment-verification dependencies described below.
 
 **What changed**
 - Added `ProductionGhostBrainService`, bound to M1's `ForensicContext`, investigator-authorized inputs, restricted `EvidencePort`, verified audit/release snapshots, and append-only `IncidentStore`. Production factory calls reject synthetic providers and local GhostBrain storage.

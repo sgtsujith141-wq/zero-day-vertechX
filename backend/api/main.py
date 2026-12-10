@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Callable
@@ -30,6 +31,8 @@ from backend.core.compliance import evaluate
 from backend.core.config import Settings, get_settings
 from backend.core.database import connect, init_db
 from backend.core.system import GhostPaperSystem, ServiceError
+from backend.core.lifecycle import ExamState
+from backend.schemas.common import NUM_CANDIDATE_PAPERS
 from backend.forensics.integration import (
     ForensicContext,
     GhostTraceAdapter,
@@ -53,6 +56,7 @@ from backend.schemas.models import (
 from backend.schemas.token_codec import encode_token
 from backend.security.primitives import b64d
 from backend.security.secure_files import write_secret
+from backend.forensics import ghostbrain_api
 from time_service.client import TimeServiceClient, TimeServiceUnavailable
 
 API_VERSION = "0.4.0"
@@ -125,6 +129,10 @@ class CandidateGroupIn(BaseModel):
     paper_ids: list[str]
 
 
+class GenerateIn(BaseModel):
+    seed: int = Field(default=2026, ge=0, le=2**31 - 1)
+
+
 class IngestIn(BaseModel):
     bank: list[Question]
     papers: list[Paper]
@@ -174,6 +182,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         app.state.settings = s
         app.state.forensics = build_forensic_context(app.state.system, max_upload_bytes=s.evidence_max_upload_bytes)
         app.state.investigator = load_investigator()
+        app.state.ghostbrain, app.state.ghostbrain_status = ghostbrain_api.load_production_ghostbrain(
+            app.state.forensics)
         try:
             yield
         finally:
@@ -282,6 +292,36 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         if approval.exam_id != exam_id:
             raise HTTPException(422, "approval exam_id does not match path")
         return s.submit_approval(approval)
+
+    @app.post("/api/v1/exams/{exam_id}/papers:generate")
+    def generate(exam_id: str, body: GenerateIn = GenerateIn(), _: str = Depends(role("admin")),
+                 s: GhostPaperSystem = Depends(sysd)) -> dict:
+        """Run M2 GhostForge (real factories) and ingest through the SAME gate as papers:ingest.
+        No fixture fallback: if GhostForge is unavailable -> 501; if generation or the gate fails -> error."""
+        try:
+            import backend.paper_engine as gf
+        except ImportError:
+            return JSONResponse(status_code=501, content={"detail": "GhostForge (backend.paper_engine) not installed",
+                                                          "code": "ghostforge_not_integrated"})
+        s._require(exam_id, ExamState.DRAFT)
+        t0 = time.perf_counter()
+        bank = gf.build_bank(body.seed)
+        gen = gf.make_paper_generator()
+        if hasattr(gen, "exam_id"):  # M2 factory takes no exam_id; the gate re-checks every paper's exam_id
+            gen.exam_id = exam_id
+        papers = gen.generate(bank, NUM_CANDIDATE_PAPERS, body.seed)
+        report = gf.make_fairness_verifier().verify(papers, bank, f"FR-{exam_id}-{body.seed}")
+        groups = list(getattr(gen, "last_groups", None) or []) or None
+        perf = {k: v for k, v in getattr(gen, "last_run", {}).items() if isinstance(v, (int, float))}
+        perf.update(seed=body.seed, total_seconds=round(time.perf_counter() - t0, 3))
+        stats = s.ingest(exam_id, bank, papers, report, candidate_groups=groups, generation=perf)
+        return {**stats, "source": "GhostForge (M2) " + ",".join(stats["generator_versions"]),
+                "candidate_groups_supplied": groups is not None, "performance": perf}
+
+    @app.get("/api/v1/exams/{exam_id}/analytics/papers")
+    def paper_analytics(exam_id: str, s: GhostPaperSystem = Depends(sysd)) -> dict:
+        """Aggregates only (no question text, answers, membership or setter-question mapping)."""
+        return s.paper_analytics(exam_id)
 
     @app.get("/api/v1/exams/{exam_id}/dashboard")
     def dashboard(exam_id: str, s: GhostPaperSystem = Depends(sysd)) -> dict:
@@ -557,18 +597,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                           "not found)", "code": "ghosttrace_not_integrated"})
         return GhostTraceAdapter(inv, fctx(request)).investigate(exam_id, leak, Actor(r, r), grant_id=x_forensic_grant)
 
-    # -------------------------------------------------------------- GhostBrain (M3) — PROPOSED, pending
-    def _pending(_: str = Depends(role("investigator", "admin"))):
-        return JSONResponse(status_code=501, content={
-            "detail": "GhostBrain is not integrated yet; see docs/FORENSIC_INTEGRATION.md (proposed contract)",
-            "code": "ghostbrain_not_integrated"})
-
-    for method, path in (("POST", "/incidents"), ("GET", "/incidents"), ("GET", "/incidents/{incident_id}"),
-                         ("POST", "/incidents/{incident_id}/correlate"), ("GET", "/incidents/{incident_id}/timeline"),
-                         ("GET", "/incidents/{incident_id}/recommendations"),
-                         ("POST", "/incidents/{incident_id}/reviews")):
-        app.add_api_route("/api/v1/exams/{exam_id}" + path, _pending, methods=[method],
-                          name=f"pending {method} {path}", include_in_schema=True)
+    # -------------------------------------------------------------- GhostBrain (M3 service, M1 routes; D047)
+    ghostbrain_api.register(app, role, fctx)
 
     return app
 

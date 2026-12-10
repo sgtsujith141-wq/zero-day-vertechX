@@ -31,7 +31,7 @@ def setup(tmp_path):
     sk, pk = ed25519_generate()
     other_sk, _ = ed25519_generate()
     verifier = Ed25519ApprovalVerifier([RegisteredApprover("officer-B", "security_authority", pk)])
-    gb = make_ghostbrain(db_path=tmp_path / "gb.db")
+    gb = make_ghostbrain(db_path=tmp_path / "gb.db", synthetic_mode=True)  # explicit: gateway test store only
     resp = make_ghostresponse(gb, approval_verifier=verifier)
     rec = ResponseActionRecord(
         action_id="RSP-1", incident_id="INC-1", exam_id=EXAM, action_type="NOTIFY_SECURITY_AUTHORITY",

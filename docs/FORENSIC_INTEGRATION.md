@@ -345,3 +345,28 @@ Before M3 merges, M3 needs to:
 - **Uncertainty contract:** still NOT applied. M3's d107e5a limitation text now states that "posterior-shaped fields are not calibrated real-world probabilities", which supports the v1.2.0 proposal (`score_kind`, interval optional and set only for calibrated posteriors). It remains a shared-contract change awaiting M3's explicit sign-off and M4's type regeneration.
 - **M3 action needed:** `tests/leak_intelligence/test_forensic_integration.py` asserts `adapter_mode == "investigate_with_evidence"` in two tests, while the adapter now calls the preferred `investigate_forensic_details` as requested. M1 did not edit M3's tests; please update both assertions to `"investigate_forensic_details"`. Also update the `ForensicInputs` limitation text: signed assignment verification is now included (`inputs.assignment_verification`).
 
+## 12. GhostForge forensic data for M3 (backend is the source of truth)
+`data/ghostforge/<exam>/restricted/forensic_index.json` (CENTRAL-ONLY, scope `candidate_papers`) is an offline export. M3 should read the live backend instead; every field maps to existing gated sources:
+
+| forensic_index.json | Backend source (investigator, release-gated D035) |
+|---|---|
+| `questions{qid: topic_id, setter_id, stem}` | `GET /forensics/bank`; `ForensicInputs.bank` |
+| `setter_portfolios` | `ForensicInputs.setter_portfolios` |
+| `papers{pid: question_ids}` (ordered) | `GET /forensics/papers` (`question_ids`, `paper_sha256`); `ForensicInputs.paper_membership`, `paper_fingerprints` |
+| `question_to_papers` | derived from membership (GhostTrace builds its own index) |
+| `question_exposure` | derived; aggregate also in `/analytics/papers` |
+| (not in export) candidate vs distributed | `GET /forensics/papers` `status`: `unselected` / `selected` / `released` + `centre_id`; `ForensicInputs.assignments` (selected_paper_id per centre), `release_evidence`, `assignment_verification` (signed root + per-centre proofs) |
+
+The backend version distinguishes candidate papers from papers actually selected, distributed and released; the export cannot.
+
+## 13. GhostBrain HTTP integration (D047, 2026-12-10)
+The 7 documented routes now call M3's `ProductionGhostBrainService` (via `load_ghostbrain(context)`); `assessments`, `hypotheses` and `security-events` were added. The contract is in docs/API_CONTRACTS.md ("GhostBrain"). M1-side guarantees:
+- server-side identity;
+- evidence-byte binding;
+- incident-scoped grants;
+- exam scoping;
+- redacted admin views;
+- fail-closed availability.
+
+Persistence is M1's `IncidentStore`. Audit, checkpoint, assignment and decryption verification states are reported separately (`audit_verification` from M3; `assignment_verification` in ForensicInputs). GhostResponse is not on HTTP; nothing executes.
+

@@ -41,7 +41,7 @@ def run(gf: Path, workdir: Path, exam: str, n_centres: int = 500, n_offline: int
     data = workdir / "data"
     env = {**os.environ, "GHOST_DATA_DIR": str(data), "GHOST_DATABASE_PATH": str(data / "central.sqlite3"),
            "PYTHONPATH": str(ROOT)}
-    out: dict = {"ghostforge_dir": str(gf), "exam_id": exam}
+    out: dict = {"ghostforge_dir": str(gf) if gf else None, "exam_id": exam}
     api_port, ts_port = _port(), _port()
     env["GHOST_TIME_SERVICE_URL"] = f"http://127.0.0.1:{ts_port}"
     procs = []
@@ -83,12 +83,17 @@ def run(gf: Path, workdir: Path, exam: str, n_centres: int = 500, n_offline: int
         r = c.post("/api/v1/exams", json={"exam_id": exam, "release_at": release_at}, headers=h)
         r.raise_for_status()
 
-        body = json.loads((gf / "restricted" / "ingest_request.json").read_text(encoding="utf-8"))
-        body["candidate_groups"] = json.loads((gf / "reports" / "candidate_groups.json").read_text(encoding="utf-8"))["groups"]
-        payload = json.dumps(body).encode()
-        out["payload_bytes"] = len(payload)
         t = time.perf_counter()
-        r = c.post(f"/api/v1/exams/{exam}/papers:ingest", content=payload, headers=h | {"Content-Type": "application/json"})
+        if gf is None:  # server-side generation via the real M2 factories (papers:generate)
+            out["mode"] = "papers:generate"
+            r = c.post(f"/api/v1/exams/{exam}/papers:generate", json={"seed": 2026}, headers=h)
+        else:
+            out["mode"] = "papers:ingest (exported files)"
+            body = json.loads((gf / "restricted" / "ingest_request.json").read_text(encoding="utf-8"))
+            body["candidate_groups"] = json.loads((gf / "reports" / "candidate_groups.json").read_text(encoding="utf-8"))["groups"]
+            payload = json.dumps(body).encode()
+            out["payload_bytes"] = len(payload)
+            r = c.post(f"/api/v1/exams/{exam}/papers:ingest", content=payload, headers=h | {"Content-Type": "application/json"})
         out["ingest_http_s"] = round(time.perf_counter() - t, 2)
         out["ingest_status"] = r.status_code
         out["ingest"] = r.json()
@@ -98,7 +103,10 @@ def run(gf: Path, workdir: Path, exam: str, n_centres: int = 500, n_offline: int
         out["allocation_http_s"] = round(time.perf_counter() - t, 2)
         a.raise_for_status()
         out["allocation"] = {k: v for k, v in a.json().items() if k != "allocation_commitment"}
-        out["exam"] = c.get(f"/api/v1/exams/{exam}").json().get("state")
+        out["exam"] = c.get(f"/api/v1/exams/{exam}", headers=h).json().get("state")
+        an = c.get(f"/api/v1/exams/{exam}/analytics/papers").json()
+        out["analytics"] = {k: an.get(k) for k in ("candidate_papers", "selected_papers", "centre_overlap",
+                                                   "generation_performance", "compliance_R03_R09")}
     finally:
         for p in procs:
             p.terminate()
@@ -112,14 +120,17 @@ def run(gf: Path, workdir: Path, exam: str, n_centres: int = 500, n_offline: int
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ghostforge-dir", required=True, type=Path)
+    ap.add_argument("--ghostforge-dir", type=Path, help="exported GhostForge dir; omit with --generate")
+    ap.add_argument("--generate", action="store_true", help="server-side generation via papers:generate")
     ap.add_argument("--workdir", required=True, type=Path)
     ap.add_argument("--exam", default="EX-SIM500")
     a = ap.parse_args()
     if a.workdir.exists() and any(a.workdir.iterdir()):
         print(f"refusing to reuse non-empty workdir {a.workdir}", file=sys.stderr)
         return 2
-    print(json.dumps(run(a.ghostforge_dir, a.workdir, a.exam), indent=2))
+    if not a.generate and not a.ghostforge_dir:
+        ap.error("give --ghostforge-dir or --generate")
+    print(json.dumps(run(None if a.generate else a.ghostforge_dir, a.workdir, a.exam), indent=2))
     return 0
 
 

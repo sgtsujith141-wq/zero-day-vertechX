@@ -1,0 +1,107 @@
+{
+  "ghostforge_dir": null,
+  "exam_id": "EX-SIM500",
+  "centre_registration_http_s": 1.69,
+  "mode": "papers:generate",
+  "ingest_http_s": 90.45,
+  "ingest_status": 200,
+  "ingest": {
+    "papers": 1500,
+    "rasch_spread": {
+      "-1.0": 0.3988790733092493,
+      "0.0": 0.3988306945324709,
+      "1.0": 0.39872479443675246
+    },
+    "generator_versions": [
+      "ghostforge-1.0.0"
+    ],
+    "candidate_groups": {
+      "groups": 500,
+      "pairs": 1500,
+      "max_overlap": 0,
+      "mean_overlap": 0.0,
+      "zero_overlap_pairs": 1500
+    },
+    "source": "GhostForge (M2) ghostforge-1.0.0",
+    "candidate_groups_supplied": true,
+    "performance": {
+      "seed": 2026,
+      "num_papers": 1500,
+      "half_band": 0.2,
+      "cpsat_solve_seconds_total": 66.777,
+      "cpsat_solve_seconds_max": 0.0928,
+      "cpsat_calls": 1500,
+      "generation_seconds": 89.25,
+      "papers_per_second": 16.81,
+      "status_OPTIMAL": 1500,
+      "total_seconds": 89.703
+    }
+  },
+  "allocation_http_s": 0.15,
+  "allocation": {
+    "fallback_commitment": "ae3ada110c37b3e5bcd244d97cbb5305d61ae307ccfe010d078c551a3abb38fc",
+    "centres": 500,
+    "candidates": 1500,
+    "mode": "precomputed_groups",
+    "intra_centre_overlap": {
+      "pairs": 1500,
+      "max_overlap": 0,
+      "mean_overlap": 0.0,
+      "zero_overlap_pairs": 1500
+    }
+  },
+  "exam": "GENERATED",
+  "analytics": {
+    "candidate_papers": 1500,
+    "selected_papers": 0,
+    "centre_overlap": {
+      "mode": "precomputed_groups",
+      "pairs": 1500,
+      "max_overlap": 0,
+      "mean_overlap": 0.0,
+      "zero_overlap_pairs": 1500
+    },
+    "generation_performance": {
+      "seed": 2026,
+      "num_papers": 1500,
+      "half_band": 0.2,
+      "cpsat_solve_seconds_total": 66.777,
+      "cpsat_solve_seconds_max": 0.0928,
+      "cpsat_calls": 1500,
+      "generation_seconds": 89.25,
+      "papers_per_second": 16.81,
+      "status_OPTIMAL": 1500,
+      "total_seconds": 89.703
+    },
+    "compliance_R03_R09": {
+      "R03": {
+        "status": "pass",
+        "measured": "3000 questions, 10 topics"
+      },
+      "R04": {
+        "status": "pass",
+        "measured": "40 setters, per-setter 75-75"
+      },
+      "R05": {
+        "status": "pass",
+        "measured": "1500 papers, 90 unique / 9 per topic: True"
+      },
+      "R06": {
+        "status": "pass",
+        "measured": "max 6 questions from one setter in a paper"
+      },
+      "R07": {
+        "status": "pass",
+        "measured": "1500 distinct of 1500"
+      },
+      "R08": {
+        "status": "pass",
+        "measured": "spreads 0.3989/0.3988/0.3987"
+      },
+      "R09": {
+        "status": "pass",
+        "measured": "question reuse 44-46, 0 unused; within-group overlap max 0"
+      }
+    }
+  }
+}
