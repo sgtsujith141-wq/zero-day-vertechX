@@ -34,6 +34,18 @@ class Settings(BaseSettings):
     pdf_parse_memory_mb: int = 768
     pdf_allow_without_os_limits: bool = False  # Windows has no rlimits: off = fail closed (D043)
     early_access_max_minutes: int = 240
+    # --- final full-stack deployment ---
+    # Static role tokens (data/central/api_tokens.json) for scripts/tests. Live deployments set this to false so
+    # only institutional sessions (/api/v1/auth/login) can call protected routes.
+    static_role_tokens: bool = True
+    # internal: per-trustee stores on this host also hold approval keys (tests/simulation).
+    # external: approvals verify only against keys enrolled from the trustees' own signing devices.
+    trustee_key_mode: str = "internal"
+    setter_min_submissions: int = 1
+    # Serve the built frontend (frontend/dist) on the API's own origin (main host deployment).
+    frontend_dist: Path | None = None
+    # CA bundle used to verify the time service's TLS certificate when it runs on another LAN device.
+    time_service_ca: str | None = None
 
 
 @lru_cache

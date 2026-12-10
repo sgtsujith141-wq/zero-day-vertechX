@@ -32,7 +32,10 @@ from backend.core.config import Settings, get_settings
 from backend.core.database import connect, init_db
 from backend.core.system import GhostPaperSystem, ServiceError
 from backend.core.lifecycle import ExamState
+from backend.schemas.common import CANDIDATES_PER_CENTRE as NUM_CANDIDATES_PER_CENTRE
 from backend.schemas.common import NUM_CANDIDATE_PAPERS
+from backend.core.accounts import AccountService, AuthError, Principal
+from backend.core.workspaces import RosterService, SetterService, WorkspaceError, apply_contributions
 from backend.forensics.integration import (
     ForensicContext,
     GhostTraceAdapter,
@@ -57,6 +60,7 @@ from backend.schemas.token_codec import encode_token
 from backend.security.primitives import b64d
 from backend.security.secure_files import write_secret
 from backend.forensics import ghostbrain_api
+from backend.api import workspace_routes
 from time_service.client import TimeServiceClient, TimeServiceUnavailable
 
 API_VERSION = "0.4.0"
@@ -83,13 +87,16 @@ class PinnedTimeClient:
         if not pub_b64:
             import httpx
             try:
-                pub_b64 = httpx.get(self.settings.time_service_url + "/v1/identity", timeout=3).json()[
-                    "service_public_key_b64"]
+                pub_b64 = httpx.get(self.settings.time_service_url + "/v1/identity", timeout=3,
+                                    verify=self.settings.time_service_ca or True).json()["service_public_key_b64"]
             except Exception as exc:
                 raise TimeServiceUnavailable(f"cannot pin time service: {type(exc).__name__}") from exc
             self._pin_file.parent.mkdir(parents=True, exist_ok=True)
             self._pin_file.write_text(json.dumps({"service_public_key_b64": pub_b64, "pinned": "trust-on-first-use"}))
-        self._client = TimeServiceClient(b64d(pub_b64, expected_len=32), base_url=self.settings.time_service_url)
+        import httpx
+        http = httpx.Client(base_url=self.settings.time_service_url, timeout=5.0,
+                            verify=self.settings.time_service_ca or True)
+        self._client = TimeServiceClient(b64d(pub_b64, expected_len=32), client=http)
         return self._client
 
     def __getattr__(self, name):
@@ -131,6 +138,48 @@ class CandidateGroupIn(BaseModel):
 
 class GenerateIn(BaseModel):
     seed: int = Field(default=2026, ge=0, le=2**31 - 1)
+    # full: the official 1,500-paper / 500-centre scale. registered_centres: 3 papers per centre registered
+    # right now (live small-scale demonstrations); the response states which scale was used.
+    scale: str = Field(default="full", pattern=r"^(full|registered_centres)$")
+
+
+class LoginIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    identifier: str = Field(min_length=2, max_length=128)
+    password: str = Field(min_length=1, max_length=256)
+    selected_role_hint: str | None = Field(default=None, pattern=r"^(exam_authority|trustee|centre_admin|"
+                                                                  r"paper_setter|security_ops|super_admin)$")
+    centre_id_hint: str | None = Field(default=None, pattern=r"^C[0-9]{3,4}$")
+
+
+class ReauthIn(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+    action_scope: str = Field(max_length=40)
+
+
+class SetterQuestionIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    topic_id: str = Field(pattern=r"^T\d{2}$")
+    stem: str = Field(min_length=1, max_length=4000)
+    options: list[str] = Field(min_length=4, max_length=4)
+    correct_option_index: int = Field(ge=0, le=3)
+    difficulty_b: float = Field(default=0.0)
+
+
+class FinalizeIn(BaseModel):
+    confirm: bool
+
+
+class CandidateIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    candidate_id: str = Field(min_length=4, max_length=41)
+    hall_id: str | None = Field(default=None, max_length=32)
+    terminal_id: str | None = Field(default=None, max_length=32)
+
+
+class TrusteeKeyIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    public_key_b64: str = Field(min_length=40, max_length=64)
 
 
 class IngestIn(BaseModel):
@@ -176,9 +225,14 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         conn = connect(s.database_path)
         app.state.db_migration = init_db(conn)
         app.state.db = conn
-        app.state.tokens = _load_tokens(s.data_dir)
+        app.state.tokens = _load_tokens(s.data_dir) if s.static_role_tokens else {}
         tc = time_client or PinnedTimeClient(s)
-        app.state.system = GhostPaperSystem(conn, s.data_dir, tc, chain if chain is not None else _build_chain(s))
+        app.state.system = GhostPaperSystem(conn, s.data_dir, tc, chain if chain is not None else _build_chain(s),
+                                            trustee_key_mode=s.trustee_key_mode)
+        app.state.accounts = AccountService(conn)
+        app.state.setters = SetterService(conn, app.state.system.state, min_submissions=s.setter_min_submissions)
+        app.state.roster = RosterService(conn, app.state.system.state, app.state.system.centre)
+        app.state.system.roster_provider = app.state.roster.bundle_roster
         app.state.settings = s
         app.state.forensics = build_forensic_context(app.state.system, max_upload_bytes=s.evidence_max_upload_bytes)
         app.state.investigator = load_investigator()
@@ -197,6 +251,15 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
     async def service_error(_: Request, exc: ServiceError):
         return JSONResponse(status_code=exc.status, content={"detail": str(exc), "code": exc.code})
 
+    @app.exception_handler(AuthError)
+    async def auth_error(_: Request, exc: AuthError):
+        return JSONResponse(status_code=exc.status, content={"detail": exc.detail, "code": exc.code},
+                            headers={"Cache-Control": "no-store"})
+
+    @app.exception_handler(WorkspaceError)
+    async def workspace_error(_: Request, exc: WorkspaceError):
+        return JSONResponse(status_code=exc.status, content={"detail": exc.detail, "code": exc.code})
+
     @app.exception_handler(EvidenceError)
     async def evidence_error(_: Request, exc: EvidenceError):
         return JSONResponse(status_code=exc.status, content={"detail": str(exc), "code": exc.code},
@@ -206,15 +269,44 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         return request.app.state.system
 
     def role(*allowed: str) -> Callable:
+        """Route guard. Accepts an institutional session (capabilities derived server-side from the account
+        role, see backend/core/accounts.CAPABILITIES) or, unless disabled, a static role token."""
         def dep(request: Request, authorization: str | None = Header(default=None)) -> str:
             if not authorization or not authorization.startswith("Bearer "):
                 raise HTTPException(401, "authentication required")
             tok = authorization[7:]
+            if tok.startswith("gps_"):
+                p = request.app.state.accounts.resolve(tok)
+                if p is None:
+                    raise HTTPException(401, "session missing, expired or revoked")
+                request.state.principal = p
+                for r in allowed:
+                    if r in p.capabilities:
+                        return r
+                raise HTTPException(403, "role not permitted for this operation")
+            static = request.app.state.tokens
             for r in allowed:
-                if secrets.compare_digest(tok, request.app.state.tokens[r]):
+                if r in static and secrets.compare_digest(tok, static[r]):
                     return r
             raise HTTPException(403, "role not permitted for this operation")
         return dep
+
+    def principal(*roles: str) -> Callable:
+        """Institutional session of one of `roles` (trustee, centre_admin, paper_setter, ...)."""
+        def dep(request: Request, authorization: str | None = Header(default=None)) -> Principal:
+            if not authorization or not authorization.startswith("Bearer "):
+                raise AuthError(401, "unauthorized", "authentication required")
+            p = request.app.state.accounts.resolve(authorization[7:])
+            if p is None:
+                raise AuthError(401, "session_expired", "session missing, expired or revoked")
+            if p.role not in roles:
+                raise AuthError(403, "forbidden", "role not permitted for this operation")
+            return p
+        return dep
+
+    def bound_exam(p: Principal, exam_id: str) -> None:
+        if p.exam_id and p.exam_id != exam_id:
+            raise AuthError(403, "wrong_exam", "account is bound to another examination")
 
     def centre_auth(action: str) -> Callable:
         def dep(exam_id: str, request: Request, x_centre_id: str = Header(), x_centre_nonce: str = Header(),
@@ -294,7 +386,7 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         return s.submit_approval(approval)
 
     @app.post("/api/v1/exams/{exam_id}/papers:generate")
-    def generate(exam_id: str, body: GenerateIn = GenerateIn(), _: str = Depends(role("admin")),
+    def generate(exam_id: str, request: Request, body: GenerateIn = GenerateIn(), _: str = Depends(role("admin")),
                  s: GhostPaperSystem = Depends(sysd)) -> dict:
         """Run M2 GhostForge (real factories) and ingest through the SAME gate as papers:ingest.
         No fixture fallback: if GhostForge is unavailable -> 501; if generation or the gate fails -> error."""
@@ -306,17 +398,28 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         s._require(exam_id, ExamState.DRAFT)
         t0 = time.perf_counter()
         bank = gf.build_bank(body.seed)
+        bank, contrib = apply_contributions(bank, request.app.state.setters.contributions(exam_id))
+        n_papers = NUM_CANDIDATE_PAPERS
+        if body.scale == "registered_centres":
+            n_centres = len(s.centres())
+            if n_centres < 1:
+                raise HTTPException(409, "register at least one centre before registered_centres generation")
+            n_papers = NUM_CANDIDATES_PER_CENTRE * n_centres
         gen = gf.make_paper_generator()
         if hasattr(gen, "exam_id"):  # M2 factory takes no exam_id; the gate re-checks every paper's exam_id
             gen.exam_id = exam_id
-        papers = gen.generate(bank, NUM_CANDIDATE_PAPERS, body.seed)
+        papers = gen.generate(bank, n_papers, body.seed)
         report = gf.make_fairness_verifier().verify(papers, bank, f"FR-{exam_id}-{body.seed}")
         groups = list(getattr(gen, "last_groups", None) or []) or None
         perf = {k: v for k, v in getattr(gen, "last_run", {}).items() if isinstance(v, (int, float))}
         perf.update(seed=body.seed, total_seconds=round(time.perf_counter() - t0, 3))
-        stats = s.ingest(exam_id, bank, papers, report, candidate_groups=groups, generation=perf)
+        stats = s.ingest(exam_id, bank, papers, report, candidate_groups=groups, generation=perf,
+                         expected_papers=n_papers)
         return {**stats, "source": "GhostForge (M2) " + ",".join(stats["generator_versions"]),
-                "candidate_groups_supplied": groups is not None, "performance": perf}
+                "candidate_groups_supplied": groups is not None, "performance": perf,
+                "scale": {"mode": body.scale, "papers": n_papers, "centres": n_papers // NUM_CANDIDATES_PER_CENTRE,
+                          "official_scale": n_papers == NUM_CANDIDATE_PAPERS},
+                "question_sources": contrib}
 
     @app.get("/api/v1/exams/{exam_id}/analytics/papers")
     def paper_analytics(exam_id: str, s: GhostPaperSystem = Depends(sysd)) -> dict:
@@ -597,8 +700,19 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                           "not found)", "code": "ghosttrace_not_integrated"})
         return GhostTraceAdapter(inv, fctx(request)).investigate(exam_id, leak, Actor(r, r), grant_id=x_forensic_grant)
 
+    # -------------------------------------------------------------- six-workspace routes (final integration)
+    workspace_routes.register(app, role=role, principal=principal, bound_exam=bound_exam, sysd=sysd,
+                              models={"LoginIn": LoginIn, "ReauthIn": ReauthIn, "SetterQuestionIn": SetterQuestionIn,
+                                      "FinalizeIn": FinalizeIn, "CandidateIn": CandidateIn,
+                                      "TrusteeKeyIn": TrusteeKeyIn})
+
     # -------------------------------------------------------------- GhostBrain (M3 service, M1 routes; D047)
     ghostbrain_api.register(app, role, fctx)
+
+    dist = (settings or get_settings()).frontend_dist
+    if dist:  # registered last: never shadows an API route
+        from backend.api.spa import mount_spa
+        mount_spa(app, dist, api_prefixes=("/api/",))
 
     return app
 

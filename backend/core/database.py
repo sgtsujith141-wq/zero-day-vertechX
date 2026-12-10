@@ -204,6 +204,51 @@ MIGRATIONS: list[tuple[int, str]] = [
             BEGIN SELECT RAISE(ABORT, 'candidate groups are immutable'); END;
         """,
     ),
+    (
+        5,
+        """
+        -- Institutional accounts (final full-stack integration). Passwords: scrypt; sessions: only SHA-256 of
+        -- the bearer token is stored. Candidates are NOT accounts here: they authenticate on the centre server.
+        CREATE TABLE accounts (
+            user_id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN ('exam_authority','trustee','centre_admin','paper_setter','security_ops')),
+            exam_id TEXT, centre_id TEXT, setter_id TEXT, trustee_number INTEGER,
+            salt_hex TEXT NOT NULL, pw_scrypt_hex TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended')),
+            failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until REAL,
+            synthetic INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+        CREATE TABLE auth_sessions (
+            token_sha256 TEXT PRIMARY KEY, session_id TEXT UNIQUE NOT NULL, user_id TEXT NOT NULL,
+            issued_at REAL NOT NULL, expires_at REAL NOT NULL, last_seen REAL NOT NULL,
+            revoked INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE auth_reauth (
+            token_sha256 TEXT PRIMARY KEY, user_id TEXT NOT NULL, scope TEXT NOT NULL, valid_until REAL NOT NULL);
+        -- Question-setter drafts. Final bank ids are assigned only when GhostForge builds the bank.
+        CREATE TABLE setter_questions (
+            exam_id TEXT NOT NULL, draft_id TEXT NOT NULL, setter_id TEXT NOT NULL, topic_id TEXT NOT NULL,
+            stem TEXT NOT NULL, stem_norm TEXT NOT NULL, options_json TEXT NOT NULL, correct_index INTEGER NOT NULL,
+            difficulty_estimate REAL NOT NULL, status TEXT NOT NULL CHECK (status IN ('draft','submitted')),
+            fingerprint TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+            PRIMARY KEY (exam_id, draft_id));
+        CREATE UNIQUE INDEX setter_questions_stem ON setter_questions(exam_id, stem_norm);
+        CREATE TABLE setter_portfolios (
+            exam_id TEXT NOT NULL, setter_id TEXT NOT NULL, finalized_at TEXT NOT NULL,
+            PRIMARY KEY (exam_id, setter_id));
+        -- Central candidate roster. Only scrypt(PIN) is stored; the PIN is shown once at provisioning.
+        CREATE TABLE roster (
+            exam_id TEXT NOT NULL, centre_id TEXT NOT NULL, candidate_id TEXT NOT NULL,
+            hall_id TEXT, terminal_id TEXT, salt_hex TEXT NOT NULL, pin_scrypt_hex TEXT NOT NULL,
+            registration_status TEXT NOT NULL DEFAULT 'registered', created_at TEXT NOT NULL,
+            PRIMARY KEY (exam_id, candidate_id));
+        CREATE INDEX roster_centre ON roster(exam_id, centre_id);
+        -- Trustee approval keys generated and held on the trustee's own device; central stores the public key.
+        CREATE TABLE trustee_keys (
+            trustee_id INTEGER PRIMARY KEY CHECK (trustee_id BETWEEN 1 AND 5), public_b64 TEXT NOT NULL,
+            enrolled_at TEXT NOT NULL, enrolled_by TEXT NOT NULL);
+        CREATE TRIGGER trustee_keys_no_update BEFORE UPDATE ON trustee_keys
+            BEGIN SELECT RAISE(ABORT, 'trustee keys are immutable; reset the deployment to rotate'); END;
+        """,
+    ),
 ]
 
 

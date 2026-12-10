@@ -6,6 +6,9 @@ except `serve --central-url`, which is optional).
     python -m offline_client release  --bundle B --credential C (--token T | --sms-outbox F)
     python -m offline_client batch-release --manifest M     # simulation helper
     python -m offline_client serve    --bundle B --credential C --data-dir D [--central-url U] [--port 8200]
+    python -m offline_client serve    --credential C --data-dir D --exam EX --central-url https://MAIN:8443 \
+        --ca lan-ca.pem --authority-pub KEY --host 0.0.0.0 --port 8443 --tls-cert c.pem --tls-key c.key \
+        --static-dir frontend/dist          # centre laptop on the LAN, before distribution
 """
 
 from __future__ import annotations
@@ -54,12 +57,20 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("batch-release")
     b.add_argument("--manifest", required=True)
     s = sub.add_parser("serve")
-    s.add_argument("--bundle", required=True)
+    s.add_argument("--bundle", help="pre-staged bundle; omit to start before distribution")
     s.add_argument("--credential", required=True)
     s.add_argument("--data-dir", required=True)
+    s.add_argument("--exam", help="exam id (required when starting without a bundle)")
     s.add_argument("--central-url")
+    s.add_argument("--ca", help="PEM CA bundle that signed the central server's LAN certificate")
+    s.add_argument("--authority-pub", help="authority Ed25519 public key (base64) pinned at provisioning")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8200)
+    s.add_argument("--tls-cert")
+    s.add_argument("--tls-key")
+    s.add_argument("--cors-origin", action="append", default=[])
+    s.add_argument("--static-dir", help="serve the built frontend (frontend/dist) on the same origin")
+    s.add_argument("--sync-interval", type=float, default=60.0)
     a = ap.parse_args(argv)
 
     if a.cmd == "keygen":
@@ -105,9 +116,18 @@ def main(argv: list[str] | None = None) -> int:
         import uvicorn
 
         from .server import create_local_app
-        app = create_local_app(Path(a.bundle), Path(a.credential), Path(a.data_dir), central_url=a.central_url)
+        if a.host not in ("127.0.0.1", "localhost", "::1") and not (a.tls_cert and a.tls_key):
+            print("refusing to listen on a network interface without TLS (--tls-cert/--tls-key): operator tokens "
+                  "and candidate PINs would cross the LAN in clear text", file=sys.stderr)
+            return 2
+        app = create_local_app(Path(a.bundle) if a.bundle else None, Path(a.credential), Path(a.data_dir),
+                               central_url=a.central_url, exam_id=a.exam, authority_public_b64=a.authority_pub,
+                               ca_file=a.ca, cors_origins=a.cors_origin or None,
+                               static_dir=Path(a.static_dir) if a.static_dir else None,
+                               sync_interval_s=a.sync_interval)
         print(f"operator token file (0600): {app.state.operator_token_path}", file=sys.stderr)
-        uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+        uvicorn.run(app, host=a.host, port=a.port, log_level="warning",
+                    ssl_certfile=a.tls_cert, ssl_keyfile=a.tls_key)
         return 0
     return 2
 

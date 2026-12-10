@@ -196,6 +196,25 @@ class Trustee:
             signature_b64=b64e(sig),
         )
 
+    def record_external_approval(self, approval: TrusteeApproval, approval_public: bytes, *, merkle_root: str,
+                                 release_at: str, num_assignments: int) -> None:
+        """Approval signed on the trustee's OWN device (external key). The custody store verifies the signature
+        itself against the enrolled public key before it will ever release a share for this exam."""
+        if approval.trustee_id != self.trustee_id:
+            raise CryptoError("approval is for another trustee")
+        verify_approval(approval, approval_public, exam_id=approval.exam_id, merkle_root=merkle_root,
+                        release_at=release_at, num_assignments=num_assignments)
+        decision = approval.decision.value
+        existing = self._db.execute("SELECT merkle_root, release_at, decision FROM approvals WHERE exam_id=?",
+                                    (approval.exam_id,)).fetchone()
+        if existing:
+            if (existing[0], existing[1], existing[2]) != (merkle_root, release_at, decision):
+                raise CryptoError("trustee already recorded a different statement for this exam")
+            return
+        self._db.execute("INSERT INTO approvals VALUES (?,?,?,?,?)",
+                         (approval.exam_id, merkle_root, release_at, num_assignments, decision))
+        self._db.commit()
+
     # -- release ----------------------------------------------------------
     def release_share(self, request: ShareRequest, package: EncryptedPackage, proof: AssignmentProof) -> bytes:
         if request.trustee_id != self.trustee_id:

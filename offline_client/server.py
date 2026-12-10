@@ -14,6 +14,13 @@ Central authority -> THIS server -> candidate terminals on an isolated LAN.
   ORIGINAL option labels even when options are shuffled per candidate.
 
     python -m offline_client serve --bundle B --credential C --data-dir D [--central-url U]
+    python -m offline_client serve --credential C --data-dir D --exam EX --central-url U   # before distribution
+
+Staging (final full-stack integration): the server can start with only the centre credential, so the
+superintendent signs the blind A/B/C selection locally before assignment freeze. The bundle is then fetched
+over the (TLS) LAN with a centre-signed request (`POST /local/v1/bundle:fetch`) or imported from removable
+media (`POST /local/v1/bundle:import`). Either way it is verified offline against the authority key pinned at
+provisioning before it is accepted and persisted.
 """
 
 from __future__ import annotations
@@ -44,7 +51,7 @@ from backend.security.package import package_sha256
 from backend.security.secure_files import write_secret
 from backend.security.primitives import b64e, ed25519_public_from_private, ed25519_sign
 
-from .edge import CentreCredential, EdgeError, release_locally, token_fingerprint, verify_bundle
+from .edge import CentreCredential, EdgeError, VerifiedBundle, release_locally, token_fingerprint, verify_bundle
 
 ORDER_DEPENDENT = re.compile(r"\b(all|none|both|neither) of (the )?(above|these)\b|\bboth\b|\bneither\b", re.I)
 NO_STORE = {"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache"}
@@ -69,6 +76,14 @@ class ConnectivityIn(BaseModel):
     online: bool
 
 
+class SelectionChoiceIn(BaseModel):
+    label: str = Field(pattern=r"^[ABC]$")
+
+
+class BundleImportIn(BaseModel):
+    bundle: dict
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
@@ -82,15 +97,59 @@ def signed_centre_headers(cred: CentreCredential, action: str, exam_id: str) -> 
             "X-Centre-Signature": b64e(sig)}
 
 
-def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *, central_url: str | None = None,
-                     central_client: httpx.Client | None = None, sync_interval_s: float = 600.0) -> FastAPI:
-    bundle = json.loads(Path(bundle_path).read_text())
-    vb = verify_bundle(bundle)  # fail fast if staging is invalid
+def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: Path, *,
+                     central_url: str | None = None, central_client: httpx.Client | None = None,
+                     sync_interval_s: float = 600.0, exam_id: str | None = None,
+                     authority_public_b64: str | None = None, ca_file: str | None = None,
+                     cors_origins: list[str] | None = None, static_dir: Path | None = None) -> FastAPI:
     cred = CentreCredential.load(credential_path)
-    if cred.centre_id != vb.centre_id:
-        raise EdgeError("credential does not belong to this bundle's centre")
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
+    http = central_client or (httpx.Client(base_url=central_url, timeout=10.0, verify=ca_file or True)
+                              if central_url else None)
+    # Authority key pinned independently of any bundle: CLI argument, earlier pin, or first contact with central.
+    pin_path = data_dir / "authority_pin.json"
+    if authority_public_b64 is None and pin_path.exists():
+        authority_public_b64 = json.loads(pin_path.read_text())["authority_public_b64"]
+    if authority_public_b64 is None and http is not None and bundle_path is None:
+        try:
+            authority_public_b64 = http.get("/api/v1/trust-anchors").json()["authority_public_b64"]
+        except (httpx.HTTPError, KeyError, ValueError):
+            authority_public_b64 = None
+    if authority_public_b64 is not None and not pin_path.exists():
+        pin_path.write_text(json.dumps({"authority_public_b64": authority_public_b64,
+                                        "pinned_at": _now(), "source": "provisioning"}))
+    pinned = base64.b64decode(authority_public_b64) if authority_public_b64 else None
+    stored_bundle = data_dir / "bundle.json"
+    ctx: dict = {"vb": None, "roster": {}}
+
+    def activate(bundle: dict) -> "VerifiedBundle":
+        vb_ = verify_bundle(bundle, pinned_authority_public=pinned)
+        if vb_.centre_id != cred.centre_id:
+            raise EdgeError("bundle is for another centre")
+        if exam_id and vb_.exam_id != exam_id:
+            raise EdgeError("bundle is for another examination")
+        if ctx["vb"] is not None and package_sha256(ctx["vb"].package) != package_sha256(vb_.package):
+            raise EdgeError("a different bundle is already staged; refusing to replace it")
+        if not stored_bundle.exists():
+            stored_bundle.write_text(json.dumps(bundle))
+        ctx["vb"], ctx["roster"] = vb_, {r["candidate_id"]: r for r in vb_.roster}
+        return vb_
+
+    if bundle_path is not None:
+        activate(json.loads(Path(bundle_path).read_text()))  # fail fast if staging is invalid
+    elif stored_bundle.exists():
+        activate(json.loads(stored_bundle.read_text()))
+    elif not exam_id:
+        raise EdgeError("without a bundle, --exam is required")
+
+    def exam() -> str:
+        return ctx["vb"].exam_id if ctx["vb"] is not None else exam_id
+
+    def need_bundle():
+        if ctx["vb"] is None:
+            raise HTTPException(409, "centre bundle not staged yet (fetch or import it after distribution)")
+        return ctx["vb"]
     db = sqlite3.connect(str(data_dir / "local.sqlite3"), check_same_thread=False)
     # Operator credential for centre-staff functions (release, export, connectivity, audit, sync).
     # Generated once, 0600, never logged; candidates authenticate with their own PIN/session.
@@ -116,13 +175,12 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         db.commit()
 
     head = db.execute("SELECT sequence, event_sha256 FROM audit_local ORDER BY sequence DESC LIMIT 1").fetchone()
-    log = ChainWriter("centre", vb.centre_id, cred.ed25519_private, ed_pub, (head[0], head[1]) if head else None, persist)
-    http = central_client or (httpx.Client(base_url=central_url, timeout=5.0) if central_url else None)
+    log = ChainWriter("centre", cred.centre_id, cred.ed25519_private, ed_pub, (head[0], head[1]) if head else None,
+                      persist)
     state = {"paper": None, "online": http is not None}
-    roster = {r["candidate_id"]: r for r in vb.roster}
 
     def audit(action, **details):
-        return log.append(vb.exam_id, action, centre_id=vb.centre_id, details=details)
+        return log.append(exam(), action, centre_id=cred.centre_id, details=details)
 
     def do_sync() -> dict:
         if http is None or not state["online"]:
@@ -133,8 +191,8 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         # send from the first unsynced event; central ingest is idempotent for already-known events
         events = [json.loads(r[1]) for r in rows]
         try:
-            r = http.post(f"/api/v1/exams/{vb.exam_id}/audit/sync", json={"events": events},
-                          headers=signed_centre_headers(cred, "audit_sync", vb.exam_id))
+            r = http.post(f"/api/v1/exams/{exam()}/audit/sync", json={"events": events},
+                          headers=signed_centre_headers(cred, "audit_sync", exam()))
         except httpx.HTTPError as exc:
             state["online"] = False
             return {"synced": 0, "status": f"unreachable: {type(exc).__name__}"}
@@ -148,7 +206,7 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        audit(AuditAction.PACKAGE_DISTRIBUTED, stage="local_server_started", bundle_verified=True)
+        audit(AuditAction.PACKAGE_DISTRIBUTED, stage="local_server_started", bundle_verified=ctx["vb"] is not None)
         task = None
         if http is not None and sync_interval_s > 0:
             async def loop():
@@ -161,7 +219,11 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
             task.cancel()
         state["paper"] = None  # drop plaintext
 
-    app = FastAPI(title=f"Ghost Paper local exam server {vb.centre_id}", lifespan=lifespan)
+    app = FastAPI(title=f"Ghost Paper local exam server {cred.centre_id}", lifespan=lifespan)
+    if cors_origins:
+        from fastapi.middleware.cors import CORSMiddleware
+        app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_methods=["GET", "POST", "PUT"],
+                           allow_headers=["Content-Type", "X-Operator-Token"])
     app.state.operator_token_path = op_path
 
     def operator(x_operator_token: str | None = Header(default=None)) -> None:
@@ -191,26 +253,104 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         db.commit()
         # Non-secret correlation fields (decrypt-evidence/v1, D031). token_raw_sha256 is a hash of a
         # >=640-bit-entropy token; it lets central match the issued token without ever seeing it here.
-        ctx = vb.package.context
+        vb = need_bundle()
+        pctx = vb.package.context
         audit(AuditAction.PACKAGE_DECRYPTED, evidence_schema="decrypt-evidence/v1", channel=channel,
-              paper_id=paper.paper_id, questions=len(paper.questions), package_id=ctx.package_id,
+              paper_id=paper.paper_id, questions=len(paper.questions), package_id=pctx.package_id,
               package_sha256=package_sha256(vb.package), merkle_root=vb.commitment.merkle_root_sha256,
-              release_at=ctx.release_at, token_raw_sha256=raw_sha)
+              release_at=pctx.release_at, token_raw_sha256=raw_sha)
         return {"released": True, "paper_id": paper.paper_id, "questions": len(paper.questions), "channel": channel}
 
     @app.get("/local/v1/status")
     def status() -> dict:
+        vb = ctx["vb"]
         rs = db.execute("SELECT released_at, channel, paper_id FROM release_state WHERE id=1").fetchone()
         unsynced = db.execute("SELECT COUNT(*) FROM audit_local WHERE synced=0").fetchone()[0]
-        return {"exam_id": vb.exam_id, "centre_id": vb.centre_id, "bundle_verified": True,
-                "release_at": vb.package.context.release_at, "paper_in_memory": state["paper"] is not None,
+        stage = "awaiting_bundle" if vb is None else ("released" if state["paper"] is not None else "staged")
+        return {"exam_id": exam(), "centre_id": cred.centre_id, "stage": stage, "bundle_verified": vb is not None,
+                "authority_key_pinned": pinned is not None,
+                "release_at": vb.package.context.release_at if vb else None,
+                "paper_in_memory": state["paper"] is not None,
                 "previously_released": {"at": rs[0], "channel": rs[1], "paper_id": rs[2]} if rs else None,
-                "connectivity": "online" if state["online"] else "offline", "unsynced_audit_events": unsynced,
-                "merkle_root": vb.commitment.merkle_root_sha256,
-                "sessions": db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]}
+                "connectivity": "online" if state["online"] else "offline",
+                "central_configured": http is not None, "unsynced_audit_events": unsynced,
+                "merkle_root": vb.commitment.merkle_root_sha256 if vb else None,
+                "candidates_registered": len(ctx["roster"]),
+                "sessions": db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0],
+                "submitted": db.execute("SELECT COUNT(*) FROM sessions WHERE submitted_at IS NOT NULL").fetchone()[0]}
+
+    def central(method: str, path: str, action: str, **kw):
+        if http is None:
+            raise HTTPException(503, "no central URL configured on this centre server")
+        if not state["online"]:
+            raise HTTPException(503, "centre is in offline mode")
+        try:
+            return http.request(method, path, headers=signed_centre_headers(cred, action, exam()), **kw)
+        except httpx.HTTPError as exc:
+            state["online"] = False
+            audit(AuditAction.CONNECTIVITY_CHANGED, online=False, reason=type(exc).__name__)
+            raise HTTPException(503, "central authority unreachable")
+
+    def _passthrough(r: httpx.Response):
+        try:
+            body = r.json()
+        except ValueError:
+            body = {"detail": r.text[:300]}
+        return JSONResponse(status_code=r.status_code, content=body)
+
+    @app.get("/local/v1/selection", dependencies=[Depends(operator)])
+    def selection_view():
+        """Blind A/B/C options for this centre (labels only; paper ids never leave central)."""
+        r = central("GET", f"/api/v1/exams/{exam()}/selection/{cred.centre_id}", "selection_view")
+        return _passthrough(r)
+
+    @app.post("/local/v1/selection", dependencies=[Depends(operator)])
+    def selection_choose(body: SelectionChoiceIn):
+        """Sign the superintendent's choice with the centre key HELD ON THIS SERVER, then submit it."""
+        from backend.integrity import selection as sel
+        v = central("GET", f"/api/v1/exams/{exam()}/selection/{cred.centre_id}", "selection_view")
+        if v.status_code != 200:
+            return _passthrough(v)
+        sig = ed25519_sign(cred.ed25519_private, sel.SELECTION_LABEL,
+                           sel.selection_message(exam(), cred.centre_id, body.label, v.json()["label_commitment"]))
+        r = central("POST", f"/api/v1/exams/{exam()}/selection/{cred.centre_id}", "selection_submit",
+                    json={"label": body.label, "signature_b64": b64e(sig)})
+        if r.status_code == 200:
+            audit(AuditAction.SELECTION_CONFIRMED, label=body.label, signed_locally=True)
+        return _passthrough(r)
+
+    def _staged(vb) -> dict:
+        audit(AuditAction.PACKAGE_DISTRIBUTED, stage="bundle_staged", package_id=vb.package.context.package_id,
+              merkle_root=vb.commitment.merkle_root_sha256, candidates=len(vb.roster))
+        return {"staged": True, "exam_id": vb.exam_id, "centre_id": vb.centre_id,
+                "package_id": vb.package.context.package_id, "release_at": vb.package.context.release_at,
+                "merkle_root": vb.commitment.merkle_root_sha256, "candidates": len(vb.roster),
+                "checks": ["package signature", "signed assignment root", "Merkle inclusion proof",
+                           "leaf binds this package", "roster signature",
+                           "authority key matches provisioning pin" if pinned else "authority key NOT pinned"]}
+
+    @app.post("/local/v1/bundle:fetch", dependencies=[Depends(operator)])
+    def bundle_fetch():
+        r = central("GET", f"/api/v1/exams/{exam()}/packages/{cred.centre_id}", "package")
+        if r.status_code != 200:
+            return _passthrough(r)
+        try:
+            return _staged(activate(r.json()))
+        except (EdgeError, KeyError, ValueError) as exc:
+            audit(AuditAction.INTEGRITY_FAILURE, stage="bundle_fetch", reason=str(exc)[:80])
+            return JSONResponse(status_code=422, content={"detail": str(exc), "code": "bundle_rejected"})
+
+    @app.post("/local/v1/bundle:import", dependencies=[Depends(operator)])
+    def bundle_import(body: BundleImportIn):
+        try:
+            return _staged(activate(body.bundle))
+        except (EdgeError, KeyError, ValueError) as exc:
+            audit(AuditAction.INTEGRITY_FAILURE, stage="bundle_import", reason=str(exc)[:80])
+            return JSONResponse(status_code=422, content={"detail": str(exc), "code": "bundle_rejected"})
 
     @app.post("/local/v1/release", dependencies=[Depends(operator)])
     def release_offline(body: TokenIn):
+        vb = need_bundle()
         fp = token_fingerprint(body.token_b64)
         try:
             paper = release_locally(vb, cred, body.token_b64)
@@ -221,6 +361,7 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
 
     @app.post("/local/v1/release/online", dependencies=[Depends(operator)])
     def release_online():
+        vb = need_bundle()
         if http is None or not state["online"]:
             raise HTTPException(503, "no connectivity to central authority; use the offline token")
         try:
@@ -242,7 +383,8 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
 
     @app.post("/local/v1/sessions")
     def login(body: LoginIn):
-        entry = roster.get(body.candidate_id)
+        need_bundle()
+        entry = ctx["roster"].get(body.candidate_id)
         ok = False
         if entry is not None:
             digest = hashlib.scrypt(body.pin.encode(), salt=bytes.fromhex(entry["salt_hex"]), n=2**12, r=8, p=1).hex()
@@ -327,7 +469,7 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         """Candidate responses only (original labels) — no paper content."""
         rows = db.execute("SELECT s.candidate_id, r.question_id, r.original_label FROM responses r "
                           "JOIN sessions s USING(session_id) ORDER BY s.candidate_id, r.question_id").fetchall()
-        return {"exam_id": vb.exam_id, "centre_id": vb.centre_id,
+        return {"exam_id": exam(), "centre_id": cred.centre_id,
                 "responses": [{"candidate_id": a, "question_id": b, "label": c} for a, b, c in rows]}
 
     @app.post("/local/v1/connectivity", dependencies=[Depends(operator)])
@@ -345,5 +487,9 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         return do_sync()
 
     app.state.sync = do_sync
-    app.state.bundle = vb
+    app.state.bundle = ctx["vb"]
+    app.state.ctx = ctx
+    if static_dir is not None:
+        from backend.api.spa import mount_spa
+        mount_spa(app, Path(static_dir), api_prefixes=("/local/",))
     return app
