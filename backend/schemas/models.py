@@ -1,4 +1,4 @@
-"""Shared, versioned Pydantic contracts (schema v1.0.0).
+"""Shared, versioned Pydantic contracts (schema v1.1.0; see docs/DECISIONS.md D014).
 
 Data classification (see docs/THREAT_MODEL.md):
   CENTRAL-ONLY   never leaves the central authority (answer keys, difficulty,
@@ -270,6 +270,26 @@ class CentreAssignment(ContractModel):
         return self
 
 
+class AssignmentLeaf(ContractModel):
+    """PUBLIC Merkle leaf for one frozen assignment (no candidate ids, no content)."""
+
+    exam_id: ExamId
+    centre_id: CentreId
+    paper_sha256: Sha256Hex = Field(description="Selected paper commitment (Paper.paper_sha256)")
+    package_sha256: Sha256Hex = Field(description="SHA-256 of the canonical signed EncryptedPackage")
+    release_at: UtcTimestamp
+    assignment_version: int = Field(ge=1, default=1)
+
+
+class AssignmentProof(ContractModel):
+    """PUBLIC Merkle inclusion proof. Each step is 'L:<hex>' or 'R:<hex>' (sibling side)."""
+
+    leaf: AssignmentLeaf
+    leaf_sha256: Sha256Hex
+    proof: list[str]
+    merkle_root_sha256: Sha256Hex
+
+
 class AssignmentCommitment(ContractModel):
     """PUBLIC signed Merkle root over all frozen CentreAssignment leaves."""
 
@@ -404,23 +424,55 @@ class AuditAction(str, Enum):
     DECRYPT_REJECTED = "decrypt_rejected"
     LEAK_INVESTIGATED = "leak_investigated"
     COMPLIANCE_RUN = "compliance_run"
+    # --- added in v1.1.0 ---
+    EXAM_CREATED = "exam_created"
+    CENTRE_REGISTERED = "centre_registered"
+    PAPERS_ALLOCATED = "papers_allocated"
+    SELECTION_CONFIRMED = "selection_confirmed"
+    SELECTION_FALLBACK = "selection_fallback"
+    STATE_CHANGED = "state_changed"
+    TIME_EPOCH_REGISTERED = "time_epoch_registered"
+    CENTRE_AUTHENTICATED = "centre_authenticated"
+    AUTH_REJECTED = "auth_rejected"
+    INVALID_TOKEN = "invalid_token"
+    INTEGRITY_FAILURE = "integrity_failure"
+    CANDIDATE_SESSION = "candidate_session"
+    CANDIDATE_RESPONSE = "candidate_response"
+    CONNECTIVITY_CHANGED = "connectivity_changed"
+    AUDIT_SYNCED = "audit_synced"
+    CHAIN_ANCHORED = "chain_anchored"
+    CHECKPOINT_CREATED = "checkpoint_created"
+    FORENSIC_EVIDENCE = "forensic_evidence"
 
 
 class AuditEvent(ContractModel):
-    """PUBLIC hash-chained audit record. event_sha256 = H(prev || canonical body)."""
+    """PUBLIC signed, hash-chained audit record (one chain per actor_id).
+
+    event_sha256 = SHA-256(domain || canonical body), where body is every field
+    except event_sha256, signature_b64 and received_at. signature_b64 is the
+    actor's Ed25519 signature over event_sha256. `timestamp` is the actor's
+    local clock; `received_at` is assigned by the central authority on receipt
+    and is NOT covered by the actor's signature.
+    """
 
     event_id: str = Field(min_length=1, max_length=64)
     sequence: int = Field(ge=0)
     timestamp: UtcTimestamp
     exam_id: ExamId
+    centre_id: CentreId | None = None
     actor_type: Literal["central", "trustee", "centre", "time_service", "investigator", "system"]
     actor_id: str = Field(min_length=1, max_length=64)
     action: AuditAction
     subject_ids: list[str] = Field(default_factory=list)
+    details: dict[str, str | int | float | bool | None] = Field(
+        default_factory=dict, description="Non-sensitive summary; never keys, shares, tokens or paper content"
+    )
     payload_sha256: Sha256Hex
     prev_event_sha256: Sha256Hex
     event_sha256: Sha256Hex
+    signer_key_id: str | None = None
     signature_b64: Base64Str | None = None
+    received_at: UtcTimestamp | None = None
 
 
 # =====================================================================
@@ -559,6 +611,8 @@ CONTRACT_MODELS: dict[str, type[ContractModel]] = {
     "Centre": Centre,
     "CentreAssignment": CentreAssignment,
     "AssignmentCommitment": AssignmentCommitment,
+    "AssignmentLeaf": AssignmentLeaf,
+    "AssignmentProof": AssignmentProof,
     "ReleaseContext": ReleaseContext,
     "EncryptedPackage": EncryptedPackage,
     "TrusteeApproval": TrusteeApproval,

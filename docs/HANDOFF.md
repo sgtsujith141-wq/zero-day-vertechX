@@ -4,6 +4,30 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-P2 — Cryptographic security core · 2026-12-10 · Member 1 (agent: Claude Code, Opus 5.5)
+
+**Branch:** `m1/security-release-integrity` (from `main` @ `9c89fa3`). Commit: "Phase 2: cryptographic security core".
+
+**Implemented**
+- `backend/security/primitives.py` — AES-256-GCM, X25519 (low-order rejection), HKDF-SHA256, Ed25519 with domain
+  separation, length-prefixed SHA-256 commitments, PyCryptodome Shamir 3-of-5, sealing, strict Base64.
+- `backend/security/keystore.py` — per-identity 0600 key files.
+- `backend/security/package.py` — D008 provisioning (`provision_package`), verification, token assembly and
+  authenticated decryption (`decrypt_package`, `decrypt_with_token`). See D015.
+- `backend/release/trustee.py` — five independent trustees, sealed share storage, signed approvals bound to
+  exam/root/T, coordinator-authenticated, approval- and Merkle-gated share release (D017).
+- `backend/integrity/merkle.py` — domain-separated Merkle tree + proofs (used by trustees; full GhostLedger in Phase 4).
+- `time_service/` — separate FastAPI process (`python -m time_service`), own storage + Ed25519 identity, immutable
+  epochs, signed publish/reveal, own clock; `client.py` verifies against pinned key and fails closed (D016).
+- Contract v1.1.0 (D014), matrix rendered from `tests/requirements_matrix.py` (`python -m tests.render_matrix`).
+
+**Tests:** `.venv/bin/pytest -q` → 97 passed, 21 skipped, 0 failed. Requirements now implemented: R11, R12, R13,
+R16, R25, R26, R27.
+
+**Next:** Phase 3 — selection, lifecycle, signed Merkle freeze, online/offline release, local exam server, 500-centre simulation.
+
+---
+
 ## M1-P1 — Foundation and shared contracts · 2026-12-10 · Member 1 (agent: Claude Code, Opus 5.5)
 
 **Branch / commit:** `main` — "Phase 1: foundation and shared contracts" (initial commit).

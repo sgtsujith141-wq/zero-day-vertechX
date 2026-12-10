@@ -96,7 +96,7 @@
     "Q0089",
     "Q0090"
   ],
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "setter_counts": {
     "S01": 6,
     "S02": 6,

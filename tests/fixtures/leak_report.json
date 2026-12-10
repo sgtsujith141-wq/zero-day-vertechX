@@ -9,7 +9,7 @@
       "item_index": 0,
       "match_type": "exact",
       "question_id": "Q0001",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -17,7 +17,7 @@
       "item_index": 1,
       "match_type": "exact",
       "question_id": "Q0002",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -25,7 +25,7 @@
       "item_index": 2,
       "match_type": "exact",
       "question_id": "Q0003",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -33,7 +33,7 @@
       "item_index": 3,
       "match_type": "exact",
       "question_id": "Q0004",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -41,7 +41,7 @@
       "item_index": 4,
       "match_type": "exact",
       "question_id": "Q0005",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -49,7 +49,7 @@
       "item_index": 5,
       "match_type": "exact",
       "question_id": "Q0006",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -57,7 +57,7 @@
       "item_index": 6,
       "match_type": "exact",
       "question_id": "Q0007",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -65,7 +65,7 @@
       "item_index": 7,
       "match_type": "exact",
       "question_id": "Q0008",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -73,7 +73,7 @@
       "item_index": 8,
       "match_type": "exact",
       "question_id": "Q0009",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -81,7 +81,7 @@
       "item_index": 9,
       "match_type": "exact",
       "question_id": "Q0010",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -89,7 +89,7 @@
       "item_index": 10,
       "match_type": "exact",
       "question_id": "Q0011",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -97,7 +97,7 @@
       "item_index": 11,
       "match_type": "exact",
       "question_id": "Q0012",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -105,7 +105,7 @@
       "item_index": 12,
       "match_type": "exact",
       "question_id": "Q0013",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -113,7 +113,7 @@
       "item_index": 13,
       "match_type": "exact",
       "question_id": "Q0014",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -121,7 +121,7 @@
       "item_index": 14,
       "match_type": "exact",
       "question_id": "Q0015",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -129,7 +129,7 @@
       "item_index": 15,
       "match_type": "exact",
       "question_id": "Q0016",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -137,7 +137,7 @@
       "item_index": 16,
       "match_type": "exact",
       "question_id": "Q0017",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -145,7 +145,7 @@
       "item_index": 17,
       "match_type": "exact",
       "question_id": "Q0018",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 1.0
     },
     {
@@ -153,7 +153,7 @@
       "item_index": 18,
       "match_type": "decoy",
       "question_id": null,
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 0.12
     },
     {
@@ -161,7 +161,7 @@
       "item_index": 19,
       "match_type": "decoy",
       "question_id": null,
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "similarity": 0.09
     }
   ],
@@ -184,17 +184,17 @@
       "matched_question_count": 18,
       "paper_id": "P0002",
       "posterior": 0.93,
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "unique_evidence_count": 6
     }
   ],
   "report_id": "LR-0001",
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "setter_attributions": [
     {
       "matched_question_count": 18,
       "posterior": 0.05,
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "setter_id": "S01"
     }
   ],

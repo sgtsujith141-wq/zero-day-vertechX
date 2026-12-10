@@ -7,27 +7,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0001"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0001"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0001"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0001"
         }
       ],
       "question_id": "Q0001",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 1 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -35,27 +35,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0002"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0002"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0002"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0002"
         }
       ],
       "question_id": "Q0002",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 2 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -63,27 +63,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0003"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0003"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0003"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0003"
         }
       ],
       "question_id": "Q0003",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 3 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -91,27 +91,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0004"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0004"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0004"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0004"
         }
       ],
       "question_id": "Q0004",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 4 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -119,27 +119,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0005"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0005"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0005"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0005"
         }
       ],
       "question_id": "Q0005",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 5 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -147,27 +147,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0006"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0006"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0006"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0006"
         }
       ],
       "question_id": "Q0006",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 6 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -175,27 +175,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0007"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0007"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0007"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0007"
         }
       ],
       "question_id": "Q0007",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 7 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -203,27 +203,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0008"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0008"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0008"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0008"
         }
       ],
       "question_id": "Q0008",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 8 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -231,27 +231,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0009"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0009"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0009"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0009"
         }
       ],
       "question_id": "Q0009",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 9 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -259,27 +259,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0010"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0010"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0010"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0010"
         }
       ],
       "question_id": "Q0010",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 10 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -287,27 +287,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0011"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0011"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0011"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0011"
         }
       ],
       "question_id": "Q0011",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 11 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -315,27 +315,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0012"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0012"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0012"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0012"
         }
       ],
       "question_id": "Q0012",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 12 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -343,27 +343,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0013"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0013"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0013"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0013"
         }
       ],
       "question_id": "Q0013",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 13 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -371,27 +371,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0014"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0014"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0014"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0014"
         }
       ],
       "question_id": "Q0014",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 14 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -399,27 +399,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0015"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0015"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0015"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0015"
         }
       ],
       "question_id": "Q0015",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 15 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -427,27 +427,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0016"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0016"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0016"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0016"
         }
       ],
       "question_id": "Q0016",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 16 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -455,27 +455,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0017"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0017"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0017"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0017"
         }
       ],
       "question_id": "Q0017",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 17 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -483,27 +483,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0018"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0018"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0018"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0018"
         }
       ],
       "question_id": "Q0018",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 18 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -511,27 +511,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0019"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0019"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0019"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0019"
         }
       ],
       "question_id": "Q0019",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 19 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -539,27 +539,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0020"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0020"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0020"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0020"
         }
       ],
       "question_id": "Q0020",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 20 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -567,27 +567,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0021"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0021"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0021"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0021"
         }
       ],
       "question_id": "Q0021",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 21 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -595,27 +595,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0022"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0022"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0022"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0022"
         }
       ],
       "question_id": "Q0022",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 22 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -623,27 +623,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0023"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0023"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0023"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0023"
         }
       ],
       "question_id": "Q0023",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 23 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -651,27 +651,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0024"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0024"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0024"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0024"
         }
       ],
       "question_id": "Q0024",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 24 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -679,27 +679,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0025"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0025"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0025"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0025"
         }
       ],
       "question_id": "Q0025",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 25 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -707,27 +707,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0026"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0026"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0026"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0026"
         }
       ],
       "question_id": "Q0026",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 26 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -735,27 +735,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0027"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0027"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0027"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0027"
         }
       ],
       "question_id": "Q0027",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 27 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -763,27 +763,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0028"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0028"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0028"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0028"
         }
       ],
       "question_id": "Q0028",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 28 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -791,27 +791,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0029"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0029"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0029"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0029"
         }
       ],
       "question_id": "Q0029",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 29 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -819,27 +819,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0030"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0030"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0030"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0030"
         }
       ],
       "question_id": "Q0030",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 30 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -847,27 +847,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0031"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0031"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0031"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0031"
         }
       ],
       "question_id": "Q0031",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 31 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -875,27 +875,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0032"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0032"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0032"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0032"
         }
       ],
       "question_id": "Q0032",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 32 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -903,27 +903,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0033"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0033"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0033"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0033"
         }
       ],
       "question_id": "Q0033",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 33 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -931,27 +931,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0034"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0034"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0034"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0034"
         }
       ],
       "question_id": "Q0034",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 34 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -959,27 +959,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0035"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0035"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0035"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0035"
         }
       ],
       "question_id": "Q0035",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 35 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -987,27 +987,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0036"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0036"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0036"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0036"
         }
       ],
       "question_id": "Q0036",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 36 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -1015,27 +1015,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0037"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0037"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0037"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0037"
         }
       ],
       "question_id": "Q0037",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 37 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -1043,27 +1043,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0038"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0038"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0038"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0038"
         }
       ],
       "question_id": "Q0038",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 38 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -1071,27 +1071,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0039"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0039"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0039"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0039"
         }
       ],
       "question_id": "Q0039",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 39 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -1099,27 +1099,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0040"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0040"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0040"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0040"
         }
       ],
       "question_id": "Q0040",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 40 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -1127,27 +1127,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0041"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0041"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0041"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0041"
         }
       ],
       "question_id": "Q0041",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 41 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -1155,27 +1155,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0042"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0042"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0042"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0042"
         }
       ],
       "question_id": "Q0042",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 42 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -1183,27 +1183,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0043"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0043"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0043"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0043"
         }
       ],
       "question_id": "Q0043",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 43 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -1211,27 +1211,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0044"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0044"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0044"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0044"
         }
       ],
       "question_id": "Q0044",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 44 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -1239,27 +1239,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0045"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0045"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0045"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0045"
         }
       ],
       "question_id": "Q0045",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 45 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -1267,27 +1267,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0046"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0046"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0046"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0046"
         }
       ],
       "question_id": "Q0046",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 46 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -1295,27 +1295,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0047"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0047"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0047"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0047"
         }
       ],
       "question_id": "Q0047",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 47 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -1323,27 +1323,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0048"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0048"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0048"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0048"
         }
       ],
       "question_id": "Q0048",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 48 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -1351,27 +1351,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0049"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0049"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0049"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0049"
         }
       ],
       "question_id": "Q0049",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 49 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -1379,27 +1379,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0050"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0050"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0050"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0050"
         }
       ],
       "question_id": "Q0050",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 50 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -1407,27 +1407,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0051"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0051"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0051"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0051"
         }
       ],
       "question_id": "Q0051",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 51 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -1435,27 +1435,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0052"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0052"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0052"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0052"
         }
       ],
       "question_id": "Q0052",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 52 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -1463,27 +1463,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0053"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0053"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0053"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0053"
         }
       ],
       "question_id": "Q0053",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 53 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -1491,27 +1491,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0054"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0054"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0054"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0054"
         }
       ],
       "question_id": "Q0054",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 54 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -1519,27 +1519,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0055"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0055"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0055"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0055"
         }
       ],
       "question_id": "Q0055",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 55 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -1547,27 +1547,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0056"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0056"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0056"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0056"
         }
       ],
       "question_id": "Q0056",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 56 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -1575,27 +1575,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0057"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0057"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0057"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0057"
         }
       ],
       "question_id": "Q0057",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 57 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -1603,27 +1603,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0058"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0058"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0058"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0058"
         }
       ],
       "question_id": "Q0058",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 58 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -1631,27 +1631,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0059"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0059"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0059"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0059"
         }
       ],
       "question_id": "Q0059",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 59 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -1659,27 +1659,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0060"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0060"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0060"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0060"
         }
       ],
       "question_id": "Q0060",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 60 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -1687,27 +1687,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0061"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0061"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0061"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0061"
         }
       ],
       "question_id": "Q0061",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 61 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -1715,27 +1715,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0062"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0062"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0062"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0062"
         }
       ],
       "question_id": "Q0062",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 62 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -1743,27 +1743,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0063"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0063"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0063"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0063"
         }
       ],
       "question_id": "Q0063",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 63 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -1771,27 +1771,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0064"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0064"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0064"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0064"
         }
       ],
       "question_id": "Q0064",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 64 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -1799,27 +1799,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0065"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0065"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0065"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0065"
         }
       ],
       "question_id": "Q0065",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 65 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -1827,27 +1827,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0066"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0066"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0066"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0066"
         }
       ],
       "question_id": "Q0066",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 66 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -1855,27 +1855,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0067"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0067"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0067"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0067"
         }
       ],
       "question_id": "Q0067",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 67 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -1883,27 +1883,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0068"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0068"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0068"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0068"
         }
       ],
       "question_id": "Q0068",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 68 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -1911,27 +1911,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0069"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0069"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0069"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0069"
         }
       ],
       "question_id": "Q0069",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 69 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -1939,27 +1939,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0070"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0070"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0070"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0070"
         }
       ],
       "question_id": "Q0070",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 70 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -1967,27 +1967,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0071"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0071"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0071"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0071"
         }
       ],
       "question_id": "Q0071",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 71 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -1995,27 +1995,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0072"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0072"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0072"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0072"
         }
       ],
       "question_id": "Q0072",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 72 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -2023,27 +2023,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0073"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0073"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0073"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0073"
         }
       ],
       "question_id": "Q0073",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 73 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -2051,27 +2051,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0074"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0074"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0074"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0074"
         }
       ],
       "question_id": "Q0074",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 74 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -2079,27 +2079,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0075"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0075"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0075"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0075"
         }
       ],
       "question_id": "Q0075",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 75 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -2107,27 +2107,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0076"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0076"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0076"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0076"
         }
       ],
       "question_id": "Q0076",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 76 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -2135,27 +2135,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0077"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0077"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0077"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0077"
         }
       ],
       "question_id": "Q0077",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 77 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -2163,27 +2163,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0078"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0078"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0078"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0078"
         }
       ],
       "question_id": "Q0078",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 78 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -2191,27 +2191,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0079"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0079"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0079"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0079"
         }
       ],
       "question_id": "Q0079",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 79 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -2219,27 +2219,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0080"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0080"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0080"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0080"
         }
       ],
       "question_id": "Q0080",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 80 for topic T10. Which option is correct?",
       "topic_id": "T10"
     },
@@ -2247,27 +2247,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0081"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0081"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0081"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0081"
         }
       ],
       "question_id": "Q0081",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 81 for topic T01. Which option is correct?",
       "topic_id": "T01"
     },
@@ -2275,27 +2275,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0082"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0082"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0082"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0082"
         }
       ],
       "question_id": "Q0082",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 82 for topic T02. Which option is correct?",
       "topic_id": "T02"
     },
@@ -2303,27 +2303,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0083"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0083"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0083"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0083"
         }
       ],
       "question_id": "Q0083",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 83 for topic T03. Which option is correct?",
       "topic_id": "T03"
     },
@@ -2331,27 +2331,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0084"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0084"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0084"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0084"
         }
       ],
       "question_id": "Q0084",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 84 for topic T04. Which option is correct?",
       "topic_id": "T04"
     },
@@ -2359,27 +2359,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0085"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0085"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0085"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0085"
         }
       ],
       "question_id": "Q0085",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 85 for topic T05. Which option is correct?",
       "topic_id": "T05"
     },
@@ -2387,27 +2387,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0086"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0086"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0086"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0086"
         }
       ],
       "question_id": "Q0086",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 86 for topic T06. Which option is correct?",
       "topic_id": "T06"
     },
@@ -2415,27 +2415,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0087"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0087"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0087"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0087"
         }
       ],
       "question_id": "Q0087",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 87 for topic T07. Which option is correct?",
       "topic_id": "T07"
     },
@@ -2443,27 +2443,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0088"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0088"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0088"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0088"
         }
       ],
       "question_id": "Q0088",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 88 for topic T08. Which option is correct?",
       "topic_id": "T08"
     },
@@ -2471,27 +2471,27 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0089"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0089"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0089"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0089"
         }
       ],
       "question_id": "Q0089",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 89 for topic T09. Which option is correct?",
       "topic_id": "T09"
     },
@@ -2499,30 +2499,30 @@
       "options": [
         {
           "label": "A",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option A for Q0090"
         },
         {
           "label": "B",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option B for Q0090"
         },
         {
           "label": "C",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option C for Q0090"
         },
         {
           "label": "D",
-          "schema_version": "1.0.0",
+          "schema_version": "1.1.0",
           "text": "Synthetic option D for Q0090"
         }
       ],
       "question_id": "Q0090",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "stem": "[SYNTHETIC] Placeholder question 90 for topic T10. Which option is correct?",
       "topic_id": "T10"
     }
   ],
-  "schema_version": "1.0.0"
+  "schema_version": "1.1.0"
 }

@@ -24,3 +24,5 @@ blockchain/cache/
 .DS_Store
 .idea/
 .vscode/
+# Hardhat
+blockchain/node_modules/

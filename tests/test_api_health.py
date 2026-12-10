@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from backend.schemas.common import SCHEMA_VERSION
+
 
 def test_health(tmp_path, monkeypatch):
     monkeypatch.setenv("GHOST_DATABASE_PATH", str(tmp_path / "t.sqlite3"))
@@ -14,7 +16,7 @@ def test_health(tmp_path, monkeypatch):
         body = r.json()
         assert body["status"] == "ok"
         assert body["database"] == "ok"
-        assert body["schema_version"] == "1.0.0"
+        assert body["schema_version"] == SCHEMA_VERSION
 
         r = client.get("/api/v1/schemas")
         assert "ReleaseToken" in r.json()["schemas"]

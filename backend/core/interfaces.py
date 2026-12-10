@@ -1,4 +1,4 @@
-"""Module interfaces (typing.Protocol). Contract v1.0.0.
+"""Module interfaces (typing.Protocol). Contract v1.1.0.
 
 These live in backend/core (Member 1) so that each owner can implement them in
 their own package without editing anyone else's code. Member 1 wires
