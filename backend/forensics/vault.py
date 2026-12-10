@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import secrets
 import sqlite3
@@ -27,6 +26,7 @@ from typing import Callable
 
 from backend.integrity.audit import utc_now
 from backend.schemas.canonical import canonical_json
+from backend.security.secure_files import secure_dir, write_secret
 from backend.security.primitives import CryptoError, aes_gcm_decrypt, aes_gcm_encrypt, b64d, b64e, domain, hkdf_sha256
 
 EVIDENCE_ID_RE = re.compile(r"^EVD-[0-9a-f]{32}$")
@@ -124,7 +124,7 @@ class EvidenceVault:
         self.root = Path(root)
         self.blobs = self.root / "blobs"
         self.blobs.mkdir(parents=True, exist_ok=True)
-        os.chmod(self.root, 0o700)
+        secure_dir(self.root)
         self._audit = audit  # callable(exam_id, details) -> AuditEvent | None
         self.max_bytes = max_bytes
         self._keys, self.key_version = self._load_keys(self.root / "vault_key.json")
@@ -135,9 +135,7 @@ class EvidenceVault:
         if not path.exists():
             data = {"purpose": "ghost-paper evidence vault (NOT a package key)", "current": 1,
                     "keys": {"1": b64e(secrets.token_bytes(32))}}
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "w") as fh:
-                json.dump(data, fh)
+            write_secret(path, data, exclusive=True)
         data = json.loads(path.read_text())
         keys = {int(k): b64d(v, expected_len=32) for k, v in data["keys"].items()}
         return keys, int(data["current"])
@@ -215,9 +213,7 @@ class EvidenceVault:
         aad = self._aad(**meta)
         nonce, ct = aes_gcm_encrypt(self._item_key(self.key_version, evidence_id), data, aad)
         path = self.blobs / f"{storage_id}.bin"
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # never overwrite
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(ct)
+        write_secret(path, ct, exclusive=True)  # ciphertext; exclusive = never overwrite
         now = utc_now()
         self.conn.execute("INSERT INTO evidence_items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                           (evidence_id, exam_id, kind, parent_evidence_id, sha, media, declared_media_type, len(data),

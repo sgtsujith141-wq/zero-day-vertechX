@@ -3,6 +3,8 @@
 import json
 
 import pytest
+
+from tests.secret_files import assert_owner_only
 from fastapi.testclient import TestClient
 
 from backend.api.main import create_app
@@ -44,7 +46,7 @@ def test_operator_functions_require_operator_token(released):
             assert getattr(c, method)(path, headers={"X-Operator-Token": "guess"}, **kw).status_code == 401, path
         assert c.get("/local/v1/status").json()["paper_in_memory"] is False  # nothing was released
     op = (released.tmp / "local" / cid / "operator_token")
-    assert op.stat().st_mode & 0o077 == 0
+    assert_owner_only(op)
 
 
 def test_offline_release_sessions_and_shuffle(released):

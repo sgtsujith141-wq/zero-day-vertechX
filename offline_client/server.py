@@ -23,7 +23,6 @@ import base64
 import hashlib
 import hmac
 import json
-import os
 import random
 import re
 import secrets
@@ -42,6 +41,7 @@ from backend.integrity.audit import ChainWriter
 from backend.schemas.models import AuditAction, AuditEvent, DistributedPaper, ReleaseToken
 from backend.schemas.token_codec import to_base64
 from backend.security.package import package_sha256
+from backend.security.secure_files import write_secret
 from backend.security.primitives import b64e, ed25519_public_from_private, ed25519_sign
 
 from .edge import CentreCredential, EdgeError, release_locally, token_fingerprint, verify_bundle
@@ -96,9 +96,7 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
     # Generated once, 0600, never logged; candidates authenticate with their own PIN/session.
     op_path = data_dir / "operator_token"
     if not op_path.exists():
-        fd = os.open(op_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as fh:
-            fh.write(secrets.token_urlsafe(32))
+        write_secret(op_path, secrets.token_urlsafe(32), exclusive=True)
     operator_token = op_path.read_text().strip()
     db.executescript("""
         CREATE TABLE IF NOT EXISTS audit_local (sequence INTEGER PRIMARY KEY, event_sha256 TEXT NOT NULL,

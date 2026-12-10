@@ -5,6 +5,8 @@ import sqlite3
 
 import pytest
 
+from tests.secret_files import assert_owner_only
+
 from backend.core.database import connect, init_db
 from backend.forensics.integration import EvidencePort
 from backend.forensics.vault import (
@@ -53,7 +55,7 @@ def test_no_plaintext_or_key_in_db_or_blob(vault, tmp_path):
             assert SECRET_TEXT not in p.read_bytes(), p
     key_b64 = json.loads((tmp_path / "evidence" / "vault_key.json").read_text())["keys"]["1"]
     assert key_b64.encode() not in (tmp_path / "db.sqlite3").read_bytes()
-    assert (tmp_path / "evidence" / "vault_key.json").stat().st_mode & 0o077 == 0
+    assert_owner_only(tmp_path / "evidence" / "vault_key.json")
     assert "keys" not in repr(vault) and rec.evidence_id
 
 

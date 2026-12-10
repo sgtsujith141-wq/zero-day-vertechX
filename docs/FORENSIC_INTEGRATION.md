@@ -301,3 +301,23 @@ Candidate session endpoints still use the candidate PIN and session id.
 7. The vault encrypts evidence only, not the central question database.
 8. A centre that runs several exams shares one chain id. Separate local data directories per exam would fork that
    chain; this is recorded as a conflict.
+
+## 9. Phase 5 coordination with M3 (2026-12-10)
+`m3/ghostbrain` (reported at 46f9ac8) is **not on the remote**, so none of the items below has been checked against M3's code.
+Before M3 merges, M3 needs to:
+1. **Merge `m1/phase5-integration`.** It contains the fixes for 4 of the 5 failures M3 reported:
+   - factory tests no longer assume GhostTrace is absent (D039);
+   - Windows-safe secret-file protection, with platform-aware tests (D038);
+   - simulation lead 150 s / `GHOST_SIM_LEAD_S` (D037).
+   The fifth failure, the `investigate_with_evidence` signature mismatch, is M3-owned. The M1 adapter calls
+   `investigate_with_evidence(leak: LeakSubmission, inputs: ForensicInputs) -> LeakReport`; please match it, or tell M1 which signature to use.
+2. **Push `m3/ghostbrain`.** Once it's there, M1 will wire `make_investigator()` and `make_ghostbrain()` and finalise these
+   from M3's **actual** interfaces (nothing is invented before then):
+   - the GhostResponse factory, `CallerContext` authentication, signed action approvals, signed assignment
+     verification (M1 already provides `verify_assignment_commitment` and Merkle proofs), and response-execution adapters;
+   - GhostResponse stays **advisory**. Operational actions need M1-owned, separately authenticated human authorization.
+3. **Uncertainty contract (proposed v1.2.0, not yet applied).** After reviewing M3's scoring, M1 will make
+   `PaperAttribution.credible_interval` optional and add `score_kind: "heuristic_score" | "calibrated_posterior"`.
+   Heuristic scores must not fill credible intervals with arbitrary ranges. This is a shared-contract change, so it
+   needs M3's agreement and M4's frontend types to be regenerated.
+

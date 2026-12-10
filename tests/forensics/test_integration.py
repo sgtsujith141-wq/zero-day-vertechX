@@ -14,10 +14,30 @@ from backend.forensics.vault import Actor
 from tests.harness import EXAM, build, to_state
 
 
-def test_factories_absent_in_this_checkout():
-    assert load_investigator() is None  # M3 code not merged: nothing is fabricated
+def test_factory_unavailable_is_reported_not_fabricated(monkeypatch):
+    """Controlled substitution: behaves the same whether or not M3's package is installed."""
+    import backend.forensics.integration as integ
+    monkeypatch.setattr(integ, "_factory", lambda name: None)
+    assert load_investigator() is None
     with pytest.raises(IntegrationPending):
         GhostTraceAdapter(None, None)
+
+
+def test_factory_that_violates_the_protocol_is_rejected(monkeypatch):
+    import backend.forensics.integration as integ
+    monkeypatch.setattr(integ, "_factory", lambda name: (lambda: object()))
+    with pytest.raises(TypeError, match="ForensicInvestigator"):
+        load_investigator()
+
+
+def test_real_factory_when_present():
+    """Runs only when M3's make_investigator() is actually merged; otherwise SKIPPED (not passed)."""
+    import importlib
+    mod = importlib.import_module("backend.leak_intelligence")
+    if not hasattr(mod, "make_investigator"):
+        pytest.skip("M3 GhostTrace (backend.leak_intelligence.make_investigator) not merged in this checkout")
+    from backend.core.interfaces import ForensicInvestigator
+    assert isinstance(load_investigator(), ForensicInvestigator)
 
 
 def test_context_surface_and_inputs(tmp_path):

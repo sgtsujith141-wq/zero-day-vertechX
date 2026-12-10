@@ -40,7 +40,9 @@ Status: `todo` · `doing` · `review` · `done`. Owners update only their own ro
 ## Phase 5 — integration (next)
 | Task | Owner | Status |
 |---|---|---|
-| Wire `make_paper_generator()` / `make_fairness_verifier()` → `papers:generate`, gate stays | M1 + M2 | todo |
+| Merge M2 `m2/paper-engine` (d462751); real GhostForge export ingested over live HTTP with groups; 500-centre simulation on GhostForge data (`m1/phase5-integration`) | M1 + M2 | done |
+| Wire `make_paper_generator()` / `make_fairness_verifier()` → `papers:generate` endpoint (offline CLI export path works today) | M1 + M2 | todo |
+| Windows-safe secret files (D038); factory tests unavailable/available (D039); simulation lead verified (D037) | M1 | done |
 | Forensic infrastructure for M3: pypdf intake, release evidence, verified audit snapshots, evidence vault, incident store, adapters (`m1/forensic-integration`) | M1 | done |
 | Wire `make_investigator()` → `/leaks` (adapter ready; returns 501 until M3 merges) | M1 + M3 | blocked on M3 branch |
 | Wire `make_ghostbrain()`; finalise GhostBrain routes (currently 501) | M1 + M3 | blocked on M3 interface |
@@ -52,10 +54,10 @@ Status: `todo` · `doing` · `review` · `done`. Owners update only their own ro
 ## M2 — Paper engine
 | Task | Req | Status |
 |---|---|---|
-| Synthetic 3,000-question bank generator (40×75, 10 topics, Rasch difficulties) | R03, R04 | todo |
-| `PaperGenerator` (OR-Tools) → 1,500 papers | R05–R07, R09 | todo |
-| `FairnessVerifier` (independent recomputation) | R08, R09 | todo |
-| `render()` → `DistributedPaper` without protected metadata | R25 | todo |
+| Synthetic 3,000-question bank generator (40×75, 10 topics, Rasch difficulties) | R03, R04 | done (M2, verified on merged branch) |
+| `PaperGenerator` (OR-Tools) → 1,500 papers | R05–R07, R09 | done (M2, verified on merged branch) |
+| `FairnessVerifier` (independent recomputation) | R08, R09 | done (M2, verified on merged branch) |
+| `render()` → `DistributedPaper` without protected metadata | R25 | done (M2 `test_render_is_answer_free`) |
 
 ## M3 — Leak intelligence
 | Task | Req | Status |

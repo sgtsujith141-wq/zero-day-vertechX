@@ -20,6 +20,9 @@ def test_statuses_are_live_and_honest(tmp_path):
     assert by["R17"].status.value == "fail" and "anchored=False" in by["R17"].measured_value
     assert by["R14"].status.value == "pass" and "132 B" in by["R14"].measured_value
     assert by["R18"].status.value == "pass"
-    for rid in ("R03", "R08", "R19", "R24", "R28"):
+    # M2 requirements are implemented, but this exam uses SYNTHETIC fixtures -> live check FAILS (never passes)
+    for rid in ("R03", "R04", "R05", "R06", "R07", "R08", "R09"):
+        assert by[rid].status.value == "fail" and "not GhostForge" in by[rid].measured_value, rid
+    for rid in ("R19", "R24", "R28"):
         assert by[rid].status.value == "pending"
     assert res.overall_status.value == "fail"

@@ -4,6 +4,20 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-P5 — Phase 5 integration and regression fixes · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/phase5-integration` (from `m1/allocation-groups` d622dd9, merges M2 `m2/paper-engine` d462751 with no conflicts; M2 code is unmodified).
+- **Factory tests (D039):** the unavailable path is forced by substitution and returns 501, a protocol-violating factory is rejected, and the real GhostTrace test runs over HTTP only once merged (until then it is SKIPPED, not passed).
+- **Windows secret files (D038):** `backend/security/secure_files.py` applies POSIX 0600/0700 or a Windows `icacls` owner-only ACL, failing closed. It covers every secret file: keystore, centre credentials, api_tokens, operator_token, the vault key and directory, and the time-service epoch DB. Tests skip as UNSUPPORTED when ACLs can't be verified. The Windows branch was verified only by a parser test on macOS; ACL enforcement on a real Windows host has not been verified yet. M2 and M3 need to run it on Windows.
+- **D037 verified:** `tests/integration/test_simulation_timing.py`. A 1 s lead is reported as "not tested" (never as a pass); a 30 s lead runs the pre-T probe and blocks.
+- **M2 integration (D040):**
+  - M2 tests: 21/21 passed on the merged branch.
+  - Real export (`cli generate --exam EX-SIM500 --seed 2026`): 3,000 questions, 40 setters × 75, 10 topics, 1,500 distinct papers, 500 groups with within-group overlap 0, spreads 0.3989/0.3988/0.3987, independent validation passed, M1 gate PASSED. Generation took 96.6 s here.
+  - Live HTTP ingest (`scripts/http_ingest_ghostforge.py`, separate uvicorn process): 4.96 MB payload → 200 in 0.56 s; allocation `precomputed_groups`, intra-centre max overlap 0 (`docs/evidence_ghostforge_http_ingest.json`).
+  - 500-centre simulation on GhostForge data (`--ghostforge-dir`, lead 150 s): online 400/400, offline 100/100, provisioning 26.0 s, pre-T probe 123.3 s before T, all adversarial checks blocked, 1,371 audit events verified. No chain RPC was used in this run, so nothing is anchored (`docs/evidence_ghostforge_simulation_report.json`).
+  - R03–R09 are now implemented, with evidence. Live compliance (D041) passes R01–R09 on the real exam and FAILS them on synthetic fixtures.
+- **M3:** `m3/ghostbrain` is not on the remote, so the M3 interfaces, the CallerContext/approvals/response adapters and the uncertainty contract have not been checked. See FORENSIC_INTEGRATION §9. R19–R24 are still pending; R28 is pending (M4).
+- **Not done:** a `papers:generate` HTTP endpoint wired to M2 factories (the CLI export path is used instead); Docker is not verified.
+
 ## M1-G1 — Candidate-group allocation, simulation timing · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 
 **Branch:** `m1/allocation-groups` (from `m1/forensic-integration`, `8a6fe41`). M2's branch `m2/paper-engine` and

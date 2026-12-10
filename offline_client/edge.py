@@ -138,7 +138,6 @@ def create_credential(centre_id: str, path: Path, *, name: str | None = None, re
                       offline: bool = False):
     """Centre-side key generation. The private file stays at the centre; only the returned
     public Centre record is sent to the central authority for registration."""
-    import os
 
     from backend.schemas.models import Centre
     from backend.security.package import centre_credential_commitment
@@ -146,11 +145,8 @@ def create_credential(centre_id: str, path: Path, *, name: str | None = None, re
 
     xs, xp = x25519_generate()
     es, ep = ed25519_generate()
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump({"centre_id": centre_id, "x25519_private_b64": b64e(xs), "ed25519_private_b64": b64e(es)}, fh)
+    from backend.security.secure_files import write_secret
+    write_secret(Path(path), {"centre_id": centre_id, "x25519_private_b64": b64e(xs), "ed25519_private_b64": b64e(es)})
     return Centre(centre_id=centre_id, name=name or f"Synthetic Centre {centre_id}", region=region,
                   connectivity_at_release="offline" if offline else "online",
                   x25519_public_key_b64=b64e(xp), ed25519_verify_key_b64=b64e(ep),

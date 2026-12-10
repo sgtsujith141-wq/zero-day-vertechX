@@ -8,10 +8,10 @@ Production would use HSMs / smart cards; this is a logical-isolation model only.
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .secure_files import write_secret
 from .primitives import (
     CryptoError,
     b64d,
@@ -49,12 +49,7 @@ class AgreementIdentity:
 
 
 def _write_secret(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump(data, fh)
-    os.replace(tmp, path)
+    write_secret(path, data)  # owner-only on POSIX and Windows (backend/security/secure_files.py)
 
 
 def load_or_create_signing(path: Path, name: str) -> SigningIdentity:

@@ -86,8 +86,20 @@ def _signed(cred: CentreCredential, action: str) -> dict:
     return {"nonce": nonce, "issued_at": issued, "signature_b64": b64e(sig)}
 
 
+def load_ghostforge(out_dir: Path):
+    """Read a GhostForge export (backend/paper_engine/exporter.py) without importing M2 code."""
+    from backend.schemas.models import FairnessReport, Paper, Question
+    r, rep = out_dir / "restricted", out_dir / "reports"
+    bank = [Question.model_validate(q) for q in json.loads((r / "bank.json").read_text(encoding="utf-8"))]
+    papers = [Paper.model_validate(p) for p in json.loads((r / "papers.json").read_text(encoding="utf-8"))]
+    report = FairnessReport.model_validate(json.loads((rep / "fairness_report.json").read_text(encoding="utf-8")))
+    groups = [g["paper_ids"] for g in json.loads((rep / "candidate_groups.json").read_text(encoding="utf-8"))["groups"]]
+    return bank, papers, report, groups
+
+
 def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500, n_offline: int = 100,
-                   superintendent_fraction: float = 0.9, chain=None, seed: int = 2027) -> dict:
+                   superintendent_fraction: float = 0.9, chain=None, seed: int = 2027,
+                   ghostforge_dir: Path | None = None) -> dict:
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     rng = random.Random(seed)
@@ -117,24 +129,34 @@ def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500,
             creds[cid] = path
         m["centre_registration_s"] = round(time.perf_counter() - t, 3)
 
-        # --- synthetic papers
+        # --- papers: real GhostForge export (M2) or labelled synthetic fixtures
         t = time.perf_counter()
-        bank = synthetic_bank()
-        papers = synthetic_papers(bank, EXAM, count=3 * n_centres)
-        m["paper_fixture_generation_s"] = round(time.perf_counter() - t, 3)
+        groups = None
+        if ghostforge_dir:
+            bank, papers, gf_report, groups = load_ghostforge(Path(ghostforge_dir))
+            if {p.exam_id for p in papers} != {EXAM}:
+                raise SystemExit(f"GhostForge papers must be generated for {EXAM} (cli generate --exam {EXAM})")
+            m["data_source"] = f"GhostForge (M2) export: {ghostforge_dir}"
+            m["paper_load_s"] = round(time.perf_counter() - t, 3)
+        else:
+            bank = synthetic_bank()
+            papers = synthetic_papers(bank, EXAM, count=3 * n_centres)
+            gf_report = None
+            m["paper_fixture_generation_s"] = round(time.perf_counter() - t, 3)
 
         release_at = (datetime.now(timezone.utc) + timedelta(seconds=lead_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        system.create_exam(EXAM, release_at, synthetic=True)
+        system.create_exam(EXAM, release_at, synthetic=not ghostforge_dir)
         t_provision = time.perf_counter()
         m["release_at"] = release_at
         m["lead_s"] = lead_s
         t = time.perf_counter()
-        report = synthetic_fairness_report(papers, bank, EXAM, utc_now()[:19] + "Z")
-        gate = system.ingest(EXAM, bank, papers, report, expected_papers=3 * n_centres)
+        report = gf_report or synthetic_fairness_report(papers, bank, EXAM, utc_now()[:19] + "Z")
+        gate = system.ingest(EXAM, bank, papers, report, expected_papers=3 * n_centres, candidate_groups=groups)
         m["paper_gate"] = {**gate, "seconds": round(time.perf_counter() - t, 3)}
         alloc = system.allocate(EXAM)
         m["allocation"] = {"candidates_allocated": conn.execute("SELECT COUNT(*) FROM allocation_papers").fetchone()[0],
-                           "centres": alloc["centres"], "commitment": alloc["allocation_commitment"]}
+                           "centres": alloc["centres"], "commitment": alloc["allocation_commitment"],
+                           "mode": alloc["mode"], "intra_centre_overlap": alloc["intra_centre_overlap"]}
 
         # --- blind selection: most superintendents choose, the rest fall back
         choosers = rng.sample(ids, int(superintendent_fraction * n_centres))
@@ -320,6 +342,7 @@ def main() -> int:
     ap.add_argument("--centres", type=int, default=500)
     ap.add_argument("--offline", type=int, default=100)
     ap.add_argument("--chain-rpc", help="deploy GhostLedger to this RPC and anchor the root")
+    ap.add_argument("--ghostforge-dir", help=f"use a GhostForge export generated with --exam {EXAM}")
     a = ap.parse_args()
     wd = Path(a.workdir)
     if wd.exists() and any(wd.iterdir()):
@@ -329,7 +352,8 @@ def main() -> int:
     if a.chain_rpc:
         from backend.integrity.chain import GhostChain
         chain = GhostChain.deploy(a.chain_rpc, wd / "chain" / "deployment.json")
-    m = run_simulation(wd, lead_s=a.lead, n_centres=a.centres, n_offline=a.offline, chain=chain)
+    m = run_simulation(wd, lead_s=a.lead, n_centres=a.centres, n_offline=a.offline, chain=chain,
+                       ghostforge_dir=a.ghostforge_dir)
     print(json.dumps(m, indent=2, default=str))
     ok = m["online"]["success_rate"] == 1.0 and m["offline"]["success_rate"] == 1.0
     return 0 if ok else 1
