@@ -4,6 +4,38 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M3-P3 — GhostResponse incident response and recovery · 2026-12-10 · Member 3 (Pranav)
+
+**Branch / commit:** `m3/ghostbrain` (following Phase 2 `825bd86`).
+
+**What changed**
+- Implemented GhostResponse in `backend/leak_intelligence/response/`:
+  - `actions.py`: 11-state `ResponseActionState` lifecycle, `ActionTier` classification, durable SQLite `ResponseStore` with append-only history and replay-protected `used_approvals`.
+  - `authorization.py`: `AuthorizationGateway`, `ApprovalToken`, `FailClosedApprovalVerifier` (default), `SimulatedApprovalVerifier` (tests), binding approvals to required role, incident/exam/action/targets/assessment_version/policy/commitment/expiry + separation of duties.
+  - `playbooks.py`: deterministic playbooks for camera alert, pre-release access, suspected leak, insider correlation, audit failure, and fabricated/insufficient leaks.
+  - `execution.py`: `ActionExecutor` with per-action concurrency lock, notification/mask flood limits, reconciliation of uncertain adapter outcomes before retry, and `FailClosedExecutionAdapter` / `SimulatedExecutionAdapter`.
+  - `recovery.py`: read-only `RecoveryPlanner` evaluating candidate alternatives, validating the complete multi-centre proposal with `FairnessVerifier` (`<= 0.5` spread), and checking online/offline redistribution without mutating assignments.
+  - `service.py`, `__init__.py`: `GhostResponseService` and `make_ghostresponse()`.
+- Security review fixed three verified issues: required approver role was not enforced; generic adapter exceptions could be retried without reconciliation; and multi-centre alternatives were only fairness-checked as isolated swaps.
+- Added focused regressions for approval role/target/policy binding, replay prevention, uncertain generic adapter outcomes, complete proposed-set fairness, frozen assignment gating, durable history across restart, and fail-closed paper-release/account-revocation/exam-cancellation actions.
+- The full suite also covers fail-closed adapters, simulated execution labeling, offline feasibility, unchanged assignments, and no individual-guilt inference.
+
+**Files modified / added**
+- `backend/leak_intelligence/response/*` (7 files), `backend/leak_intelligence/README.md`, `tests/leak_intelligence/test_response_*.py` (3 files), `docs/HANDOFF.md`.
+
+**Test commands:** `.venv\Scripts\pytest.exe -q tests\leak_intelligence\test_response_actions_auth.py tests\leak_intelligence\test_response_recovery.py tests\leak_intelligence\test_response_e2e.py`; `.venv\Scripts\pytest.exe -q`; `.venv\Scripts\python.exe -m backend.schemas.export --check`
+**Result:** Targeted GhostResponse tests: 14 passed. Full suite: 95 passed, 28 skipped, 0 failed (1 existing Starlette/httpx deprecation warning). Shared schemas and fixtures up to date.
+
+**Blockers / Integration dependencies (for M1 & M2)**
+- M1: wire `ApprovalVerifier` (cryptographic/trustee approval), `ActionExecutionAdapter` (notifications/session/masking/authority execution), `ExamDataProvider` (assignments + release records), `ReadOnlyAuditAdapter`, and encrypted `EvidenceStoreAdapter`.
+- M2: wire `FairnessVerifier` implementation into `make_ghostresponse(..., fairness_verifier=...)`.
+- Assignment authenticity is not cryptographically verified by `RecoveryPlanner`; until M1's `ExamDataProvider` verifies the signed Merkle commitment, recovery recommendations remain advisory and require external M1 recommitment.
+- PDF parser dependency (`pypdf`) still pending M1 approval.
+
+**Exact next action:** M1 to provide cryptographic approval and signed-assignment verification adapters; then proceed to Phase 4 integration planning. Phase 4 was not started in this milestone.
+
+---
+
 ## M3-P2 — GhostBrain security intelligence orchestrator · 2026-12-10 · Member 3 (Pranav)
 
 **Branch / commit:** `m3/ghostbrain` (following Phase 1 `2b8616f`).

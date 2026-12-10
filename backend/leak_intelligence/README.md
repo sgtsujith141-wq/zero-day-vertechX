@@ -17,7 +17,16 @@
 
 ## Factory
 - Phase 1: `from backend.leak_intelligence import make_investigator` returns `GhostTraceInvestigator` conforming to `ForensicInvestigator`.
-- Phase 2: `from backend.leak_intelligence.brain import make_ghostbrain` returns `GhostBrainOrchestrator` (`ingest_event`, `submit_leak`, `process_pending`, `get_incident`, `get_assessment`, `get_recommendations`).
+- Phase 2: `from backend.leak_intelligence.brain import make_ghostbrain` returns `GhostBrainOrchestrator`.
+- Phase 3: `from backend.leak_intelligence.response import make_ghostresponse` returns `GhostResponseService` (`plan_for_incident`, `execute_action`, `plan_recovery`, `get_action`, `list_actions`).
+
+## GhostResponse Modules (`backend/leak_intelligence/response/`)
+- `actions.py`: `ResponseActionRecord`, `ResponseActionState` (11 states + validated transitions), `ActionTier`, `ResponseStore`.
+- `authorization.py`: `ApprovalToken`, `ApprovalVerifier` (`FailClosedApprovalVerifier` default; `SimulatedApprovalVerifier` for tests), `AuthorizationGateway` (bound to required approver role, incident/exam/action/targets/assessment_version/policy/commitment/expiry + replay & separation-of-duties checks).
+- `playbooks.py`: `ACTION_TIER_MAP`, `build_playbook_actions` (6 deterministic playbooks).
+- `execution.py`: `ActionExecutionAdapter` (`FailClosedExecutionAdapter` default; `SimulatedExecutionAdapter` for tests), `ActionExecutor` (concurrency lock, flood limits, and reconciliation before retry after any uncertain adapter outcome).
+- `recovery.py`: `RecoveryPlanner` (read-only alternative paper ranking, complete proposed-set `FairnessVerifier` revalidation, frozen assignment gate, and online/offline redistribution checks). Cryptographic assignment proof verification remains an M1 provider responsibility.
+- `service.py`: `GhostResponseService`, `make_ghostresponse()`.
 
 ## GhostBrain Modules (`backend/leak_intelligence/brain/`)
 - `events.py`: `SecurityEvent`, `EventCategory` (13 categories), `ProvenanceStatus`, `CallerContext`, `from_audit_event()` adapter.
