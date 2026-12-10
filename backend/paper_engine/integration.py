@@ -1,7 +1,7 @@
 """Adapters to Member 1's code. Nothing here re-implements M1 logic; if M1 modules are not
 present in the checkout, callers get M1Unavailable (never a fabricated success).
 
-Expected M1 API (reported for commit 68bd00c, NOT present in this checkout at time of writing):
+M1 API (verified against merged commit 68bd00c):
   backend.integrity.paper_gate.validate_papers(papers, bank, report, *, exam_id, expected_count)
   backend.core.system.GhostPaperSystem.ingest(exam_id, bank, papers, report, *, expected_papers) -> dict
   backend.integrity.synthetic.paper_sha256(question_ids) -> str
@@ -51,13 +51,12 @@ def ingest(system: Any, exam_id: str, bank: Sequence[Question], papers: Sequence
 
 
 def ingest_request(exam_id: str, bank: Sequence[Question], papers: Sequence[Paper], report: FairnessReport) -> dict:
-    """PROVISIONAL JSON body for POST /api/v1/exams/{exam}/papers:ingest — envelope not yet verified against M1's
-    route (absent from this checkout). Field names mirror GhostPaperSystem.ingest parameters."""
+    """JSON body for POST /api/v1/exams/{exam_id}/papers:ingest (M1 `IngestIn`: bank, papers, fairness_report;
+    requires the `admin` role). exam_id travels in the URL, not the body."""
     return {
-        "exam_id": exam_id,
         "bank": [q.model_dump(mode="json") for q in bank],
         "papers": [p.model_dump(mode="json") for p in papers],
-        "report": report.model_dump(mode="json"),
+        "fairness_report": report.model_dump(mode="json"),
     }
 
 

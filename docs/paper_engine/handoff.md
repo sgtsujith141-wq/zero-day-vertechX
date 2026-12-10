@@ -1,6 +1,6 @@
 # GhostForge (M2) handoff
 
-Branch `m2/paper-engine` (from 9c89fa3; **M1 68bd00c not merged** — M1-dependent steps are PENDING, not faked).
+Branch `m2/paper-engine`: M2 commit 4df4983 + merge of M1 `m1/security-release-integrity` @ 68bd00c (commit 0e5022b).
 
 ## Source
 `backend/paper_engine/`: `config.py` (constants from `backend.schemas.common`, topics, strata, band) ·
@@ -53,22 +53,25 @@ reports/ (aggregate, no text/answers): `fairness_report.json`, `candidate_groups
 | CP-SAT | 1,500 calls, all OPTIMAL, 160.7 s solve, max 0.36 s/call, 0 repairs |
 | Generation / total pipeline | 192.0 s (7.8 papers/s) / 203.5 s; validation 7.9 s; verify 0.8 s; export 2.6 s |
 | Independent validator | 29/29 checks passed (re-run from exported files: passed) |
-| M1 gate / SQLite ingestion | **PENDING** — M1 code not in checkout |
+| M1 gate (`validate_papers`) | PASSED on all 1,500 (gate spreads 0.3990 / 0.3980 / 0.3987) |
+| Isolated SQLite ingest (temp DB, M1 harness, 500 centres) | 3000 questions / 1500 papers / 1 report, state GENERATED, re-read after reopen; production DB untouched |
+| ACTUAL M1 allocation (reshuffled) within-centre overlap | mean 2.64, max 8 (vs 0 for GhostForge proposed groups) |
+| ACTUAL 500 selected papers (M1 fallback selection, test exam) | valid; spreads 0.3976 / 0.3960 / 0.3983; overlap mean 2.65, max 12 |
 
 ## M1 allocation incompatibility
 At 68bd00c `GhostPaperSystem.allocate()` shuffles all paper ids into triples, discarding the overlap-free
 groups. Until changed, do not claim centre triples are overlap-free; measure real within-centre overlap with
 `integration.allocation_overlap({centre: [3 ids]}, papers)`. Proposed fix: see `proposed_shared_changes.md`.
 
-## SQLite procedure (after merging M1)
-1. `.venv\Scripts\python -m backend.paper_engine.cli status` → all True.
-2. In a temp dir: `connect(tmp/"t.sqlite3")`, `init_db(conn)`, build `GhostPaperSystem` per M1's tests, create DRAFT exam.
-3. `integration.ingest(system, exam_id, bank, papers, report)`; assert rows 3000/1500/1, state GENERATED; reopen and re-check.
-4. Complete `tests/paper_engine/test_sqlite_ingest.py` (currently skipped as PENDING). Verify the HTTP envelope of
-   `POST /api/v1/exams/{exam}/papers:ingest` and its auth against `ingest_request.json` (provisional).
+## SQLite procedure (verified)
+`tests/paper_engine/test_sqlite_ingest.py`: M1 `tests/harness.build(tmp, 500, 100)` → `create_exam(exam, T)` (DRAFT) →
+`integration.ingest(system, exam, bank, papers, report)` (= `GhostPaperSystem.ingest`, runs M1 gate) → `allocate` →
+`finalize_selection` → `validate_selection(real CentreAssignments)` → close + `connect()` reopen → row counts + model round-trip.
+HTTP: `POST /api/v1/exams/{exam_id}/papers:ingest`, role `admin`, body = `restricted/ingest_request.json`
+(`{"bank": [...], "papers": [...], "fairness_report": {...}}`, M1 `IngestIn`).
 
 ## Instructions
-- **M1:** merge, run `cli generate`, confirm gate PASSED; consider the grouping fix; ingest via `GhostPaperSystem.ingest`.
+- **M1:** replace `synthetic_papers`/`synthetic_fairness_report` inputs with `cli generate` outputs (or call `integration.ingest`); consider the grouping fix so centres get the overlap-free triples.
 - **M3:** use `restricted/forensic_index.json` (questions/stems, setter_portfolios, ordered papers, fingerprints, question_to_papers, exposure). Candidate-scope only; selected-paper scope comes from M1 assignments.
 - **M4:** read `reports/analytics.json` + `fairness_report.json` (no protected content).
 
@@ -78,7 +81,7 @@ Python 3.13.16 venv (code is 3.12-compatible). pandas 3.1.2 DLL blocked by Windo
 ## Limitations
 Difficulties are synthetic prototype estimates from template complexity, not calibrated on responses. Questions are
 original template-generated content (no external sources). Setters are simulated topic-specialist portfolios.
-Full-scale tests take ~4 min per session.
+Full-scale M2 tests take ~6 min per session (generation + 500-centre SQLite flow).
 
 ## Milestone entry for docs/HANDOFF.md (copy)
 M2-P1 · 2026-12-10 · Member 2 (Claude Code) · m2/paper-engine (uncommitted) · GhostForge complete: bank, CP-SAT generator,

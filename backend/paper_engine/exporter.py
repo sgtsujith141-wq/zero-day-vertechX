@@ -110,7 +110,7 @@ def run_pipeline(exam_id: str, seed: int, num_papers: int = 1500, out_dir: Path 
         "spreads": {str(s.ability): {"min": s.min_expected_score, "max": s.max_expected_score, "spread": s.spread}
                     for s in report.spreads},
         "fairness_passed": report.passed, "overlap": ov, "exposure": ex,
-        "validation_passed": validation["passed"], "m1_gate": gate["status"], "sqlite_ingestion": "PENDING (needs M1 code)",
+        "validation_passed": validation["passed"], "m1_gate": gate["status"], "sqlite_ingestion": "isolated test: tests/paper_engine/test_sqlite_ingest.py (production ingestion is M1-run)",
         "performance": perf,
     }
     _w(rep / "analytics.json", analytics)
