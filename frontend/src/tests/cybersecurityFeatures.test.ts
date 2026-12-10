@@ -5,20 +5,56 @@ import {
   summarizeOpticsComparisons,
 } from '@/features/ghostoptics/opticsExperiment'
 import { evaluateTiledWatermarkSurvival } from '@/features/ghostmark/watermarkRobustness'
-import { WebAuthnHarness } from '@/security/auth/webAuthnHarness'
-import { LocalFacePresenceDetector } from '@/security/biometrics/facePresenceDetector'
+import { DEMO_USERS } from '@/mocks/fixtures/seedData'
 import { RuntimeDeviceSecurityProvider } from '@/security/capabilities/deviceSecurityProvider'
 import { SecurityEventPipeline } from '@/security/pipeline/securityEventPipeline'
-import { GhostEyeDetector } from '@/security/vision/ghostEyeDetector'
+import { mockServices } from '@/services/mock/mockServices'
 import { httpExamLifecycle, httpServices } from '@/services/http/httpServices'
-import { DEMO_USERS } from '@/mocks/fixtures/seedData'
+import { useAegisStore } from '@/stores/aegisStore'
 import {
   getPlatformCaptureProfile,
   isAllowedIpcChannel,
   isTrustedRendererOrigin,
 } from '../../electron/ipcSchema'
 
-describe('Cybersecurity implementation & hardware/backend boundaries', () => {
+describe('Cybersecurity scope cleanup, pipeline, native client & backend boundaries', () => {
+  it('ensures all 10 synthetic roles authenticate via non-biometric policies without webcam requests', async () => {
+    const getUserMediaSpy = vi.fn()
+    Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: getUserMediaSpy },
+    })
+
+    for (const user of DEMO_USERS) {
+      expect(user.authPolicy.requiredFactors).not.toContain('face_sim')
+      expect(user.authPolicy.requiredFactors).not.toContain('fingerprint_sim')
+      const session = await mockServices.auth.completeLogin(user.id, user.authPolicy.requiredFactors)
+      expect(session.user.role).toBe(user.role)
+    }
+
+    expect(getUserMediaSpy).not.toHaveBeenCalled()
+  })
+
+  it('supports manual incident reporting without automated camera/GhostEye dependencies', async () => {
+    useAegisStore.getState().resetDemoState()
+    useAegisStore.getState().setMockLatencyMs(0)
+
+    const invig = DEMO_USERS.find((u) => u.role === 'invigilator')!
+    const invigSession = await mockServices.auth.completeLogin(invig.id, invig.authPolicy.requiredFactors)
+
+    const reported = await mockServices.incidents.reportIncident(invigSession, {
+      centreId: 'C001',
+      hallId: 'HALL-A',
+      terminalId: 'TERM-C001-01',
+      sessionId: 'SES-C001-001',
+      eventType: 'suspected_external_phone',
+      detectionMethod: 'invigilator_report',
+      availableEvidence: 'Manual observation logged by invigilator.',
+    })
+    expect(reported.detectionMethod).toBe('invigilator_report')
+    expect(reported.status).toBe('open')
+  })
+
   it('validates, deduplicates, rate-limits, and retries security events', async () => {
     let failNext = true
     const audited: string[] = []
@@ -77,7 +113,6 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     expect(audited).toHaveLength(1)
     expect(pipeline.getQueueSnapshot()[0]?.status).toBe('failed')
 
-    // Deduplicated within 5s window
     const dup = await pipeline.ingest(
       {
         examId: 'EX-DEMO2026',
@@ -101,102 +136,9 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     expect(dup.accepted).toBe(false)
     expect(dup.reason).toBe('deduplicated_within_window')
 
-    // Flush retries and acknowledges
     const flushRes = await pipeline.flushFailed()
     expect(flushRes.acked).toBe(1)
     expect(pipeline.getQueueSnapshot()[0]?.status).toBe('acked')
-  })
-
-  it('requires temporal confirmation and enforces cooldown on COCO-SSD observations in GhostEyeDetector', async () => {
-    const fakeCoco = {
-      detect: vi.fn().mockResolvedValue([
-        { bbox: [10, 10, 80, 120] as [number, number, number, number], class: 'person', score: 0.91 },
-        { bbox: [40, 40, 20, 35] as [number, number, number, number], class: 'cell phone', score: 0.85 },
-      ]),
-    }
-    const eye = new GhostEyeDetector(
-      {
-        requiredConsecutiveFrames: 3,
-        cooldownMs: 10_000,
-        confidenceThreshold: 0.6,
-      },
-      fakeCoco
-    )
-    expect(eye.getModelInfo().status).toBe('ready')
-
-    const ctx = {
-      cameraTrackLive: true,
-      centreId: 'C001',
-      hallId: 'H01',
-      terminalId: 'TERM-01',
-    }
-    const stubCanvas = {} as HTMLCanvasElement
-
-    const r1 = await eye.inspectFrame(stubCanvas, ctx, 1000)
-    expect(r1.detections).toHaveLength(2)
-    expect(r1.observations).toHaveLength(0)
-
-    const r2 = await eye.inspectFrame(stubCanvas, ctx, 2000)
-    expect(r2.observations).toHaveLength(0)
-
-    const r3 = await eye.inspectFrame(stubCanvas, ctx, 3000)
-    expect(r3.observations).toHaveLength(1)
-    const obs = r3.observations[0]!
-    expect(obs.kind).toBe('cell_phone_in_fov')
-    expect(obs.classification).toBe('observation_requires_review')
-    expect(obs.noCovertDeviceScanning).toBe(true)
-    expect(obs.noImeiOrGpsAccess).toBe(true)
-
-    // Cooldown suppresses immediate repeat
-    const r4 = await eye.inspectFrame(stubCanvas, ctx, 4000)
-    expect(r4.observations).toHaveLength(0)
-
-    // After cooldown expires, emits next corroborated observation
-    const r5 = await eye.inspectFrame(stubCanvas, ctx, 15_000)
-    expect(r5.observations).toHaveLength(1)
-
-    eye.dispose()
-    expect(eye.getModelInfo().status).toBe('uninitialized')
-  })
-
-  it('detects camera interruption, bounding-box presence & multi-face cleanly without skin heuristics', async () => {
-    const mockBlaze = {
-      estimateFaces: vi
-        .fn()
-        .mockResolvedValueOnce([{ topLeft: [20, 20], bottomRight: [80, 90], probability: 0.94 }])
-        .mockResolvedValueOnce([{ topLeft: [20, 20], bottomRight: [80, 90], probability: 0.96 }])
-        .mockResolvedValueOnce([
-          { topLeft: [10, 10], bottomRight: [50, 50], probability: 0.92 },
-          { topLeft: [60, 10], bottomRight: [100, 50], probability: 0.89 },
-        ]),
-    }
-
-    const detector = new LocalFacePresenceDetector({ requiredConsecutiveFrames: 2 }, mockBlaze)
-    const interrupted = await detector.detectFrame(null, { cameraTrackLive: false })
-    expect(interrupted.lastAnalysis?.quality).toBe('no_signal')
-    expect(interrupted.confirmedPresent).toBe(false)
-
-    // Bright grayscale pixel frame verifies image quality independent of skin chrominance
-    const width = 10
-    const height = 10
-    const buf = new Uint8ClampedArray(width * height * 4).fill(120)
-    const stubCanvas = {} as HTMLCanvasElement
-
-    const f1 = await detector.detectFrame(stubCanvas, { cameraTrackLive: true, rgba: buf, width, height })
-    expect(f1.lastAnalysis?.facePresenceDetected).toBe(true)
-    expect(f1.lastAnalysis?.quality).toBe('optimal')
-    expect(f1.confirmedPresent).toBe(false)
-
-    const f2 = await detector.detectFrame(stubCanvas, { cameraTrackLive: true, rgba: buf, width, height })
-    expect(f2.confirmedPresent).toBe(true)
-    expect(f2.identityMatchingSimulated).toBe(true)
-    expect(f2.livenessSimulated).toBe(true)
-
-    const f3 = await detector.detectFrame(stubCanvas, { cameraTrackLive: true, rgba: buf, width, height })
-    expect(f3.lastAnalysis?.multipleFacesDetected).toBe(true)
-
-    detector.dispose()
-    expect(detector.getModelInfo().status).toBe('uninitialized')
   })
 
   it('reports native enforcement unavailable in browser mode and gates exam start strictly', async () => {
@@ -227,19 +169,6 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     expect(getPlatformCaptureProfile('linux', false).observedOutcome).toBe('unsupported_compositor')
   })
 
-  it('enforces WebAuthn challenge expiry and honest capability limitations', async () => {
-    const harness = new WebAuthnHarness()
-    const caps = await harness.discoverCapabilities()
-    expect(caps.cannotVerifySpecificBiometricType).toBe(true)
-    expect(caps.noRawBiometricsExposed).toBe(true)
-    expect(caps.requiresServerSignatureVerification).toBe(true)
-
-    const ch = harness.issueChallenge('usr-trustee-1', 1000)
-    const expired = await harness.authenticateWithChallenge(ch, ch.issuedAtMs + 5000)
-    expect(expired.ok).toBe(false)
-    expect(expired.status).toBe('challenge_expired')
-  })
-
   it('prevents duplicate answer operations and preserves chronological queue across offline sync failures', async () => {
     const queue = new AnswerOperationQueue()
     const r1 = queue.enqueue({ opId: 'OP-1', sessionId: 'S-1', questionId: 'Q001', optionIndex: 1 })
@@ -253,7 +182,6 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     expect(r2.enqueued).toBe(true)
     expect(queue.getPendingCount('S-1')).toBe(2)
 
-    // First sync fails on second operation
     let count = 0
     const firstTry = await queue.flush(async () => {
       count += 1
@@ -263,13 +191,12 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     expect(firstTry.failed).toBe(1)
     expect(queue.getPendingCount('S-1')).toBe(1)
 
-    // Retry succeeds
     const secondTry = await queue.flush(async () => {})
     expect(secondTry.synced).toBe(1)
     expect(queue.getPendingCount('S-1')).toBe(0)
   })
 
-  it('requires retrieval purpose and handles HTTP 501 without falling back to mock data', async () => {
+  it('requires retrieval purpose, handles HTTP 501, and parses GhostTraceAdapter metadata', async () => {
     await expect(
       httpExamLifecycle.retrieveEvidenceContent('EX-DEMO2026', 'EVD-0001', '   ', 'tok')
     ).rejects.toThrow('purpose')
@@ -278,7 +205,6 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
     vi.stubGlobal('fetch', fetchMock)
     await expect(httpExamLifecycle.getDashboard('EX-DEMO2026')).rejects.toThrow('HTTP 501')
 
-    // GhostTraceAdapter live response preserves adapterMode, evidenceBundleId & heuristic scoreKind
     const forensicUser = DEMO_USERS.find((u) => u.role === 'forensic_investigator')!
     const leakFetch = vi.fn().mockResolvedValue(
       new Response(
@@ -318,7 +244,7 @@ describe('Cybersecurity implementation & hardware/backend boundaries', () => {
         user: forensicUser,
         issuedAt: '2026-12-10T12:00:00Z',
         expiresAt: '2026-12-10T14:00:00Z',
-        verifiedFactors: ['password'],
+        verifiedFactors: ['password', 'otp'],
         isSimulated: true,
       },
       {

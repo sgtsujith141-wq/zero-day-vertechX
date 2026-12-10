@@ -38,8 +38,6 @@ export interface OtpService {
 }
 
 export interface BiometricProvider {
-  verifySimulatedFace(userId: string, simulateFailure?: boolean): Promise<{ ok: boolean; confidence: number; note: string; isSimulated: true }>
-  verifySimulatedFingerprint(userId: string, simulateFailure?: boolean): Promise<{ ok: boolean; sensorNote: string; isSimulated: true }>
   verifySimulatedAadhaar(userId: string, syntheticRef: string, otpCode: string): Promise<{ ok: boolean; maskedRef: string; note: string; isSimulated: true }>
 }
 

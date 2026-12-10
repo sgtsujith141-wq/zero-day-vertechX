@@ -74,9 +74,6 @@ export type AuthMethod =
   | 'password'
   | 'otp'
   | 'aadhaar_sim'
-  | 'face_sim'
-  | 'fingerprint_sim'
-  | 'passkey_sim'
   | 'recovery_code'
 
 export interface AuthPolicy {
@@ -558,8 +555,6 @@ export interface SecurityCapabilityReport {
   fullscreenSupported: boolean
   clipboardRestricted: boolean
   visibilityDetectionActive: boolean
-  webcamApiAvailable: boolean
-  webAuthnAvailable: boolean
   limitations: string[]
 }
 

@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  KeyRound,
   Lock,
   RefreshCw,
   Shield,
@@ -492,48 +491,17 @@ export function LoginPortalPage() {
                     </div>
                   )}
 
-                {/* Passkey / trusted device */}
-                {resolvedUser.authPolicy.requiredFactors.includes('passkey_sim') &&
-                  !verifiedFactors.includes('passkey_sim') && (
-                    <div className="flex items-center justify-between rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3.5">
-                      <div>
-                        <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
-                          Device-Bound Passkey Simulation
-                        </p>
-                        <p className="font-mono-tech text-[11px] text-[var(--aegis-text-muted)]">
-                          Registered Device: {resolvedUser.registeredDeviceId}
-                        </p>
-                      </div>
-                      <Button size="sm" variant="intel" onClick={() => markFactorVerified('passkey_sim')}>
-                        <KeyRound className="h-3.5 w-3.5" />
-                        Confirm Passkey
-                      </Button>
-                    </div>
+                {/* Synthetic Aadhaar factor (no biometrics or camera access) */}
+                {resolvedUser.authPolicy.requiredFactors.includes('aadhaar_sim') &&
+                  !verifiedFactors.includes('aadhaar_sim') && (
+                    <GhostIdWorkspace
+                      embedded
+                      userId={resolvedUser.id}
+                      syntheticAadhaarRef={resolvedUser.syntheticAadhaarRef}
+                      defaultTab="aadhaar"
+                      onVerified={(method) => markFactorVerified(method)}
+                    />
                   )}
-
-                {/* Biometric / Aadhaar factors */}
-                {(resolvedUser.authPolicy.requiredFactors.includes('face_sim') &&
-                  !verifiedFactors.includes('face_sim')) ||
-                (resolvedUser.authPolicy.requiredFactors.includes('fingerprint_sim') &&
-                  !verifiedFactors.includes('fingerprint_sim')) ||
-                (resolvedUser.authPolicy.requiredFactors.includes('aadhaar_sim') &&
-                  !verifiedFactors.includes('aadhaar_sim')) ? (
-                  <GhostIdWorkspace
-                    embedded
-                    userId={resolvedUser.id}
-                    syntheticAadhaarRef={resolvedUser.syntheticAadhaarRef}
-                    defaultTab={
-                      resolvedUser.authPolicy.requiredFactors.includes('aadhaar_sim') &&
-                      !verifiedFactors.includes('aadhaar_sim')
-                        ? 'aadhaar'
-                        : resolvedUser.authPolicy.requiredFactors.includes('fingerprint_sim') &&
-                            !verifiedFactors.includes('fingerprint_sim')
-                          ? 'fingerprint'
-                          : 'face'
-                    }
-                    onVerified={(method) => markFactorVerified(method)}
-                  />
-                ) : null}
               </div>
             )}
 

@@ -48,7 +48,6 @@ export class BrowserCaptureProtectionProvider implements CaptureProtectionProvid
 
   discoverCapabilities(): SecurityCapabilityReport {
     const hasDoc = typeof document !== 'undefined'
-    const hasNav = typeof navigator !== 'undefined'
     return {
       deploymentMode: 'browser_dev',
       nativeEnforcementAvailable: false,
@@ -56,8 +55,6 @@ export class BrowserCaptureProtectionProvider implements CaptureProtectionProvid
       fullscreenSupported: hasDoc ? Boolean(document.fullscreenEnabled) : false,
       clipboardRestricted: true,
       visibilityDetectionActive: hasDoc,
-      webcamApiAvailable: hasNav ? Boolean(navigator.mediaDevices?.getUserMedia) : false,
-      webAuthnAvailable: typeof window !== 'undefined' ? Boolean(window.PublicKeyCredential) : false,
       limitations: [
         'Browser JavaScript cannot block OS-level screenshots, screen recorders, or external cameras.',
         'Native capture exclusion (Windows SetWindowDisplayAffinity / Linux restricted compositor) is unavailable in browser mode.',

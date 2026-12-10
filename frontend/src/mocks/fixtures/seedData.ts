@@ -34,7 +34,7 @@ export const DEMO_USERS: AuthUser[] = [
     syntheticAadhaarRef: 'DEMO-AADHAAR-0001',
     registeredDeviceId: 'DEV-ADMIN-9901',
     authPolicy: {
-      requiredFactors: ['password', 'otp', 'passkey_sim'],
+      requiredFactors: ['password', 'otp'],
       allowRecoveryCode: true,
       maxOtpAttempts: 3,
       otpTtlSeconds: 120,
@@ -125,7 +125,7 @@ export const DEMO_USERS: AuthUser[] = [
     syntheticAadhaarRef: 'DEMO-AADHAAR-0201',
     registeredDeviceId: 'DEV-HSM-T1',
     authPolicy: {
-      requiredFactors: ['password', 'fingerprint_sim'],
+      requiredFactors: ['password', 'otp'],
       allowRecoveryCode: true,
       maxOtpAttempts: 3,
       otpTtlSeconds: 120,
@@ -148,7 +148,7 @@ export const DEMO_USERS: AuthUser[] = [
     syntheticAadhaarRef: 'DEMO-AADHAAR-0202',
     registeredDeviceId: 'DEV-HSM-T2',
     authPolicy: {
-      requiredFactors: ['password', 'fingerprint_sim'],
+      requiredFactors: ['password', 'otp'],
       allowRecoveryCode: true,
       maxOtpAttempts: 3,
       otpTtlSeconds: 120,
@@ -171,7 +171,7 @@ export const DEMO_USERS: AuthUser[] = [
     syntheticAadhaarRef: 'DEMO-AADHAAR-0203',
     registeredDeviceId: 'DEV-HSM-T3',
     authPolicy: {
-      requiredFactors: ['password', 'fingerprint_sim'],
+      requiredFactors: ['password', 'otp'],
       allowRecoveryCode: true,
       maxOtpAttempts: 3,
       otpTtlSeconds: 120,
@@ -194,7 +194,7 @@ export const DEMO_USERS: AuthUser[] = [
     syntheticAadhaarRef: 'DEMO-AADHAAR-0204',
     registeredDeviceId: 'DEV-HSM-T4',
     authPolicy: {
-      requiredFactors: ['password', 'fingerprint_sim'],
+      requiredFactors: ['password', 'otp'],
       allowRecoveryCode: true,
       maxOtpAttempts: 3,
       otpTtlSeconds: 120,
@@ -217,7 +217,7 @@ export const DEMO_USERS: AuthUser[] = [
     syntheticAadhaarRef: 'DEMO-AADHAAR-0205',
     registeredDeviceId: 'DEV-HSM-T5',
     authPolicy: {
-      requiredFactors: ['password', 'fingerprint_sim'],
+      requiredFactors: ['password', 'otp'],
       allowRecoveryCode: true,
       maxOtpAttempts: 3,
       otpTtlSeconds: 120,
@@ -288,7 +288,7 @@ export const DEMO_USERS: AuthUser[] = [
     syntheticAadhaarRef: 'DEMO-AADHAAR-0042',
     registeredDeviceId: 'TERM-C001-01',
     authPolicy: {
-      requiredFactors: ['password', 'aadhaar_sim', 'face_sim'],
+      requiredFactors: ['password', 'aadhaar_sim'],
       allowRecoveryCode: false,
       maxOtpAttempts: 3,
       otpTtlSeconds: 120,

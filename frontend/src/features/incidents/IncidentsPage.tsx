@@ -16,7 +16,7 @@ import { useAegisStore } from '@/stores/aegisStore'
 import type { IncidentEventType, SecurityIncident } from '@/types/generated/contracts'
 
 const SIMULATED_EVENTS: Array<{ type: IncidentEventType; label: string }> = [
-  { type: 'suspected_external_phone', label: 'Suspected External Phone (Simulated Sensor)' },
+  { type: 'suspected_external_phone', label: 'Invigilator Report: Suspected Unauthorized Device' },
   { type: 'unauthorized_application', label: 'Unauthorized Application' },
   { type: 'screen_sharing_violation', label: 'Screen-Sharing Policy Violation' },
   { type: 'external_display_connection', label: 'External Display Connection' },
@@ -47,8 +47,8 @@ export function IncidentsPage() {
       terminalId: 'TERM-C001-03',
       sessionId: 'SES-C001-001',
       eventType: simType,
-      detectionMethod: 'simulated_sensor',
-      availableEvidence: `GhostEye simulated ${simType} signal. External phone identity and GPS remain Unavailable.`,
+      detectionMethod: 'invigilator_report',
+      availableEvidence: `Manual / policy incident report (${simType}). Automated camera surveillance is disabled by scope policy.`,
     })
     pushToast({ title: `Incident ${created.incidentId} transmitted`, tone: 'warning' })
   }
@@ -88,9 +88,9 @@ export function IncidentsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="GhostEye & GhostSignal Incident Operations"
-        subtitle="Terminal telemetry alerts, chain-of-custody tracking, and investigator dispatch."
-        badge={<SimulatedBadge label="Simulated Sensor Bus" />}
+        title="GhostSignal Incident Operations"
+        subtitle="Manual incident reporting, terminal policy telemetry, and investigator dispatch."
+        badge={<SimulatedBadge label="Simulated Incident Bus" />}
       />
 
       <EnforcementNotice
@@ -103,10 +103,10 @@ export function IncidentsPage() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-[#F59E0B]" />
-              GhostEye Sensor Simulation Controls
+              Manual Incident &amp; Policy Observation Reporting
             </CardTitle>
             <CardDescription>
-              Simulates unavailable hardware/OS sensors. Never fabricates external phone IMEI or GPS location.
+              Log manual hall observations or OS/network policy events. Automated webcam/phone detection has been removed.
             </CardDescription>
           </div>
         </CardHeader>

@@ -15,7 +15,7 @@ describe('M1 Forensic Integration (8a6fe41)', () => {
     const authSession = await mockServices.auth.completeLogin(authUser.id, ['password', 'otp'])
 
     const t3 = await mockServices.auth.resolveAccount('trustee.three')
-    const t3Session = await mockServices.auth.completeLogin(t3.id, ['password', 'fingerprint_sim'])
+    const t3Session = await mockServices.auth.completeLogin(t3.id, ['password', 'otp'])
     await mockServices.trustee.castDecision(t3Session, 'approve', 'Verified')
 
     const before = useAegisStore.getState().releaseState.releaseEvidence

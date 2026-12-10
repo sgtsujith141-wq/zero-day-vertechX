@@ -160,26 +160,16 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
     await expect(page.getByRole('heading', { name: /Centre Administration \(C001\)/i })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08-centre-admin.png'), fullPage: true })
 
-    // Invigilator (GhostID screenshots via /identity + Invigilator console)
+    // Invigilator (GhostID non-biometric Identity & Access screenshot via /identity + Invigilator console)
     await demoSwitchToRole(page, 'invig.halla')
     await expect(page.getByRole('heading', { name: 'Invigilator Command Console' })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '10-invigilator-console.png'), fullPage: true })
 
     await page.getByRole('link', { name: 'Identity Verification' }).click()
-    await expect(page.getByRole('heading', { name: /GhostID Biometric & Identity Verification/i })).toBeVisible()
-    await page.getByRole('button', { name: /Run Simulated Match/i }).click()
-    await expect(page.getByText(/Verification Passed \(Simulated\)/i)).toBeVisible()
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-ghostid-face.png'), fullPage: true })
-
-    await page.getByRole('tab', { name: 'Fingerprint Authorization' }).click()
-    await page.getByRole('button', { name: /Simulate Sensor Match/i }).click()
-    await expect(page.getByText(/Deterministic mock fingerprint verification succeeded/i)).toBeVisible()
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-ghostid-fingerprint.png'), fullPage: true })
-
-    await page.getByRole('tab', { name: 'Simulated Aadhaar Ref' }).click()
+    await expect(page.getByRole('heading', { name: /Identity & Access Verification \(GhostID\)/i })).toBeVisible()
     await page.getByRole('button', { name: /Send Demo OTP/i }).click()
-    await expect(page.getByText(/Dev-only OTP:/i)).toBeVisible()
-    await page.getByRole('button', { name: /Confirm Synthetic Identity/i }).click()
+    await expect(page.getByText(/Dev-only Demo OTP issued:/i)).toBeVisible()
+    await page.getByRole('button', { name: /Confirm Identity Reference/i }).click()
     await expect(page.getByText(/Simulated identity reference confirmed/i)).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '04-ghostid-aadhaar-otp.png'), fullPage: true })
 

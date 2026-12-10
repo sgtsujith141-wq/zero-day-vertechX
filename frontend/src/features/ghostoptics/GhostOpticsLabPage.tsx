@@ -29,8 +29,6 @@ export function GhostOpticsLabPage() {
     { label: 'Fullscreen API Supported', available: capabilities.fullscreenSupported },
     { label: 'Visibility / Blur Detection', available: capabilities.visibilityDetectionActive },
     { label: 'Clipboard Deterrent Listeners', available: capabilities.clipboardRestricted },
-    { label: 'Local Webcam API', available: capabilities.webcamApiAvailable },
-    { label: 'WebAuthn API Present', available: capabilities.webAuthnAvailable },
     { label: 'Native OS Capture Exclusion', available: capabilities.nativeEnforcementAvailable },
     { label: 'Hardware OS Attestation', available: capabilities.osAttestationAvailable },
   ]

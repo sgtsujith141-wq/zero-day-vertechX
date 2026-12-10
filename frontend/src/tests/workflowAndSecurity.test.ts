@@ -21,7 +21,7 @@ describe('Release Quorum, Student Exam, GhostKill, GhostTrace & Security Capabil
 
     // Cast 3rd trustee approval
     const t3 = await mockServices.auth.resolveAccount('trustee.three')
-    const t3Session = await mockServices.auth.completeLogin(t3.id, ['password', 'fingerprint_sim'])
+    const t3Session = await mockServices.auth.completeLogin(t3.id, ['password', 'otp'])
     await mockServices.trustee.castDecision(t3Session, 'approve', 'Verified')
 
     // Set future scheduled release -> must reject
@@ -47,7 +47,6 @@ describe('Release Quorum, Student Exam, GhostKill, GhostTrace & Security Capabil
     const studentSession = await mockServices.auth.completeLogin(student.id, [
       'password',
       'aadhaar_sim',
-      'face_sim',
     ])
 
     const examSess = await mockServices.exam.getStudentSession(studentSession)

@@ -250,40 +250,6 @@ export const mockServices: ServiceRegistry = {
   },
 
   biometric: {
-    async verifySimulatedFace(_userId, simulateFailure = false) {
-      await delay()
-      if (simulateFailure) {
-        return {
-          ok: false,
-          confidence: 0.41,
-          note: 'Simulated liveness/match check did not meet threshold (demo failure).',
-          isSimulated: true,
-        }
-      }
-      return {
-        ok: true,
-        confidence: 0.96,
-        note: 'Simulated identity match passed (no camera frames uploaded or stored).',
-        isSimulated: true,
-      }
-    },
-
-    async verifySimulatedFingerprint(_userId, simulateFailure = false) {
-      await delay()
-      if (simulateFailure) {
-        return {
-          ok: false,
-          sensorNote: 'Simulated fingerprint sensor mismatch. Retry or use alternative factor.',
-          isSimulated: true,
-        }
-      }
-      return {
-        ok: true,
-        sensorNote: 'Deterministic mock fingerprint verification succeeded.',
-        isSimulated: true,
-      }
-    },
-
     async verifySimulatedAadhaar(_userId, syntheticRef, otpCode) {
       await delay()
       if (!syntheticRef.startsWith('DEMO-AADHAAR-')) {

@@ -45,18 +45,16 @@ describe('All 10 Roles Authentication, OTP Expiry, Biometric Failure & Session E
     }
   })
 
-  it('rejects expired OTPs, failed biometric simulations, and enforces session expiry', async () => {
+  it('rejects expired OTPs, invalid Aadhaar identity formats, and enforces session expiry', async () => {
     const ch = await mockServices.otp.issueOtp('m.kulkarni@aegis-demo.local')
     expireMockOtpForTest(ch.challengeId)
     const expiredRes = await mockServices.otp.verifyOtp(ch.challengeId, ch.demoCode)
     expect(expiredRes.ok).toBe(false)
     expect(expiredRes.reason).toMatch(/expired/i)
 
-    const faceFail = await mockServices.biometric.verifySimulatedFace('usr-student-01', true)
-    expect(faceFail.ok).toBe(false)
-
-    const fpFail = await mockServices.biometric.verifySimulatedFingerprint('trustee-1', true)
-    expect(fpFail.ok).toBe(false)
+    await expect(
+      mockServices.biometric.verifySimulatedAadhaar('usr-student-01', 'REAL-1234', '123456')
+    ).rejects.toThrow(/DEMO-AADHAAR-/i)
 
     // Student cannot access admin/forensic routes
     expect(canAccessRoute('student', '/admin/users')).toBe(false)
@@ -106,7 +104,7 @@ describe('End-to-End UI & Cross-Role Workflows', () => {
 
   it('blocks Student from accessing /command via RouteGuard UI and renders UnauthorizedPage', async () => {
     const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim', 'face_sim'])
+    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
 
     renderAt('/command')
     expect(screen.getByText(/Access Denied — Least-Privilege Boundary/i)).toBeInTheDocument()
@@ -118,7 +116,6 @@ describe('End-to-End UI & Cross-Role Workflows', () => {
     const studentSession = await mockServices.auth.completeLogin(student.id, [
       'password',
       'aadhaar_sim',
-      'face_sim',
     ])
 
     const view = renderAt('/student/exam')
@@ -197,7 +194,7 @@ describe('End-to-End UI & Cross-Role Workflows', () => {
     await mockServices.auth.completeLogin(forensic.id, ['password', 'otp'])
 
     const incView = renderAt('/incidents')
-    expect(screen.getByText(/GhostEye & GhostSignal Incident Operations/i)).toBeInTheDocument()
+    expect(screen.getByText(/GhostSignal Incident Operations/i)).toBeInTheDocument()
     expect(useAegisStore.getState().incidents.length).toBeGreaterThanOrEqual(2)
     incView.unmount()
 

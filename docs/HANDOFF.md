@@ -176,3 +176,17 @@ forensics, dashboard or compliance logic. All requirements pending.
   - Updated GhostTrace `ForensicInvestigationReport` and `httpServices.ts` to decode M1/M3 `adapter_mode`, `adapter_signature`, `submission_evidence_id`, `evidence_bundle_id`, `assignmentVerification`, and `scoreKind`.
   - Built & executed the live Electron desktop client (`electron:compile`, `electron:launch`, `electron:smoke` with `electron@45.7.0` on macOS 27.2.1), verifying `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, inline allowlisted preload bridge, `setContentProtection(true)`, and IPC capabilities.
 - **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (8 files, 39 tests passed), `npm run build` passed, `npm run electron:smoke` passed (`platform: darwin`, `protectionApplied: true`, `contextIsolationAndNoNode: true`, `preloadBridgeExposed: true`).
+
+---
+- **Entry ID:** M4-SCOPE-CLEANUP
+- **Author:** Member 4 (Frontend, Exam Client & Security)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** Security Scope Simplification & Biometric/Camera Removal
+- **Summary of Changes:**
+  - Uninstalled ML surveillance packages (`@tensorflow/tfjs`, `@tensorflow-models/blazeface`, `@tensorflow-models/coco-ssd`) and deleted `facePresenceDetector.ts`, `ghostEyeDetector.ts`, and `webAuthnHarness.ts`.
+  - Simplified `GhostIdWorkspace.tsx` to non-biometric **Identity & Access Verification (GhostID)** (`DEMO-AADHAAR-*` + 6-digit demo OTP) and removed all webcam previews, `getUserMedia` requests, face matching, and fingerprint screens.
+  - Updated `DEMO_USERS` auth policies in `seedData.ts` (`['password', 'otp']` for trustees & super admin, `['password', 'aadhaar_sim']` for students) and `AuthMethod` in `frontendProposals.ts` so all 10 roles authenticate without biometrics.
+  - Removed `'GhostEye'` from `SecuritySourceModule` (`securityEventPipeline.ts`), updated `IncidentsPage.tsx` to manual/policy reporting, and removed webcam/WebAuthn capability flags from `captureProtection.ts`.
+  - Preserved Electron native client (`GhostShield`), `AnswerOperationQueue`, `GhostKill`, `GhostSignal`, `GhostOptics`, `GhostMark`, `GhostTrace`, `GhostEvidence`, and all M1/M2/M3 backend adapters.
+- **Verification:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run electron:compile`, and `npm run electron:smoke`.

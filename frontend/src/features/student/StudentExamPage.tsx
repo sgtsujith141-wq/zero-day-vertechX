@@ -270,7 +270,7 @@ export function StudentExamPage() {
               <div className="space-y-3">
                 <GhostIdWorkspace
                   embedded
-                  defaultTab="face"
+                  defaultTab="aadhaar"
                   onVerified={async () => {
                     await getServices().exam.completeVerificationAndChecks(
                       session,

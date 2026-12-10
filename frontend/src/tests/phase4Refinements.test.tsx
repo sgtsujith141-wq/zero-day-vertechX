@@ -41,7 +41,7 @@ describe('Phase 4 Refinements: Role Isolation, ExamLayout, Full-Screen Lockdown 
 
   it('renders Student inside dedicated ExamLayout without AppShell sidebar, search, or Demo Panel', async () => {
     const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim', 'face_sim'])
+    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
 
     renderAt('/student/exam')
     expect(screen.getByTestId('exam-layout')).toBeInTheDocument()
@@ -51,12 +51,12 @@ describe('Phase 4 Refinements: Role Isolation, ExamLayout, Full-Screen Lockdown 
 
   it('renders full-screen GhostKill containment layout when student session is suspended', async () => {
     const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim', 'face_sim'])
+    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
     const invig = await mockServices.auth.resolveAccount('invig.halla')
     const invigSess = await mockServices.auth.completeLogin(invig.id, ['password', 'otp'])
     await mockServices.exam.suspendSession(invigSess, 'SES-C001-001', 'Policy check')
 
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim', 'face_sim'])
+    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
     renderAt('/student/exam')
     expect(screen.getByTestId('ghostkill-lockdown')).toBeInTheDocument()
     expect(screen.getByText(/Concealed During Review/i)).toBeInTheDocument()

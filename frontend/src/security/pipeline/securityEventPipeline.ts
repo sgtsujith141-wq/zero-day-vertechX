@@ -1,7 +1,6 @@
 export type SecuritySourceModule =
   | 'GhostID'
   | 'GhostShield'
-  | 'GhostEye'
   | 'GhostOptics'
   | 'GhostKill'
   | 'GhostSignal'
@@ -50,7 +49,7 @@ export interface QueuedEventEntry {
 }
 
 /**
- * Central typed security-event pipeline connecting GhostID, GhostShield, GhostEye,
+ * Central typed security-event pipeline connecting GhostID, GhostShield,
  * GhostOptics, GhostKill, and GhostSignal.
  * Performs validation, sliding-window deduplication, rate limiting, chronological
  * ordering, local queueing, retry, and acknowledgement.
