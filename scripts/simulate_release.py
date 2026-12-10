@@ -317,14 +317,14 @@ def main() -> int:
     ap.add_argument("--offline", type=int, default=100)
     ap.add_argument("--chain-rpc", help="deploy GhostLedger to this RPC and anchor the root")
     a = ap.parse_args()
-    chain = None
-    if a.chain_rpc:
-        from backend.integrity.chain import GhostChain
-        chain = GhostChain.deploy(a.chain_rpc, Path(a.workdir) / "chain_deployment.json")
     wd = Path(a.workdir)
     if wd.exists() and any(wd.iterdir()):
         print(f"refusing to reuse non-empty workdir {wd}", file=sys.stderr)
         return 2
+    chain = None
+    if a.chain_rpc:
+        from backend.integrity.chain import GhostChain
+        chain = GhostChain.deploy(a.chain_rpc, wd / "chain" / "deployment.json")
     m = run_simulation(wd, lead_s=a.lead, n_centres=a.centres, n_offline=a.offline, chain=chain)
     print(json.dumps(m, indent=2, default=str))
     ok = m["online"]["success_rate"] == 1.0 and m["offline"]["success_rate"] == 1.0

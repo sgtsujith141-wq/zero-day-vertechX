@@ -1,0 +1,25 @@
+"""Backend half of R28: compliance statuses come from the matrix AND live measurements.
+R28 stays pending until Member 4's dashboard integration passes its own acceptance test."""
+
+from backend.core.compliance import evaluate
+from tests.harness import EXAM, build, to_state
+from tests.requirements_matrix import REQUIREMENTS
+
+
+def test_statuses_are_live_and_honest(tmp_path):
+    env = to_state(build(tmp_path, 6, 2), "RELEASE_READY")
+    env.after_T()
+    env.system.issue_offline_token(EXAM, "C006")
+    res = evaluate(env.system, EXAM)
+    by = {c.requirement_id: c for c in res.checks}
+    assert set(by) == set(REQUIREMENTS)
+    # small deployment: 6 centres -> R01/R02 live checks FAIL even though the code requirement is implemented
+    assert by["R01"].status.value == "fail" and "6 centres" in by["R01"].measured_value
+    assert by["R02"].status.value == "fail"
+    # no chain configured -> R17 cannot pass
+    assert by["R17"].status.value == "fail" and "anchored=False" in by["R17"].measured_value
+    assert by["R14"].status.value == "pass" and "132 B" in by["R14"].measured_value
+    assert by["R18"].status.value == "pass"
+    for rid in ("R03", "R08", "R19", "R24", "R28"):
+        assert by[rid].status.value == "pending"
+    assert res.overall_status.value == "fail"

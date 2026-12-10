@@ -566,13 +566,15 @@ class GhostPaperSystem:
         return {"anchored": True, **r}
 
     def anchor_checkpoint(self, exam_id: str, chain_id: str) -> dict:
-        head = self.audit.checkpoint(chain_id)
+        head = self.audit.head(chain_id)
         if head is None:
             raise NotFound("empty chain")
         out = {"chain_id": chain_id, "sequence": head[0], "head_sha256": head[1], "anchored": False}
+        tx = None
         if self.chain is not None:
             try:
                 r = self.chain.anchor_checkpoint(chain_id, head[0], checkpoint_digest(chain_id, head[0], head[1]))
+                tx = r["tx_hash"]
                 self.conn.execute("INSERT INTO chain_anchors(exam_id, kind, ref, value, tx_hash, block_number, "
                                   "created_at) VALUES (?,?,?,?,?,?,?)",
                                   (exam_id, "audit_checkpoint", f"{chain_id}#{head[0]}", head[1], r["tx_hash"],
@@ -581,9 +583,29 @@ class GhostPaperSystem:
                 out.update(anchored=True, **r)
             except Exception as exc:
                 out["reason"] = type(exc).__name__
+        self.audit.checkpoint(chain_id, tx_hash=tx, at=head)
         self.log.append(exam_id, AuditAction.CHECKPOINT_CREATED, details={
             "chain_id": chain_id, "sequence": head[0], "anchored": out["anchored"]})
         return out
+
+    def verify_checkpoints(self, exam_id: str) -> dict:
+        """Compare locally stored audit chains with their checkpoints (local + on-chain digests)."""
+        out = []
+        for cp in self.audit.checkpoints():
+            item = {"chain_id": cp["chain_id"], "sequence": cp["sequence"], "tx_hash": cp["tx_hash"]}
+            rep = self.audit.verify(cp["chain_id"])
+            item["local_chain_ok"] = rep.ok
+            if self.chain is not None and cp["tx_hash"]:
+                try:
+                    onchain = self.chain.get_checkpoint(cp["chain_id"], cp["sequence"])
+                    item["onchain_matches"] = onchain == checkpoint_digest(cp["chain_id"], cp["sequence"],
+                                                                         cp["head_sha256"])
+                except Exception as exc:
+                    item["onchain_matches"] = None
+                    item["reason"] = type(exc).__name__
+            out.append(item)
+        ok = all(i["local_chain_ok"] and i.get("onchain_matches", True) is not False for i in out)
+        return {"ok": ok, "checkpoints": out}
 
     def chain_verification(self, exam_id: str) -> dict:
         c = self.assignment_commitment(exam_id)

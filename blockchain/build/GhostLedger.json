@@ -1,0 +1,384 @@
+{
+  "contractName": "GhostLedger",
+  "abi": [
+    {
+      "inputs": [],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "AlreadyAnchored",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "NotAnchor",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "NotOwner",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ZeroValue",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "anchor",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "allowed",
+          "type": "bool"
+        }
+      ],
+      "name": "AnchorAuthorized",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "chainKey",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint64",
+          "name": "sequence",
+          "type": "uint64"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "digest",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "by",
+          "type": "address"
+        }
+      ],
+      "name": "CheckpointAnchored",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "examKey",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "root",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "examCommitment",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint64",
+          "name": "releaseEpoch",
+          "type": "uint64"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint32",
+          "name": "version",
+          "type": "uint32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "by",
+          "type": "address"
+        }
+      ],
+      "name": "RootAnchored",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "examKey",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "subject",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "ok",
+          "type": "bool"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "by",
+          "type": "address"
+        }
+      ],
+      "name": "VerificationRecorded",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "chainKey",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "sequence",
+          "type": "uint64"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "digest",
+          "type": "bytes32"
+        }
+      ],
+      "name": "anchorCheckpoint",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "examKey",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "root",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "examCommitment",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "releaseEpoch",
+          "type": "uint64"
+        },
+        {
+          "internalType": "uint32",
+          "name": "version",
+          "type": "uint32"
+        }
+      ],
+      "name": "anchorRoot",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "anchors",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "chainKey",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "sequence",
+          "type": "uint64"
+        }
+      ],
+      "name": "getCheckpoint",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "examKey",
+          "type": "bytes32"
+        }
+      ],
+      "name": "getRoot",
+      "outputs": [
+        {
+          "components": [
+            {
+              "internalType": "bytes32",
+              "name": "root",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "bytes32",
+              "name": "examCommitment",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "uint64",
+              "name": "releaseEpoch",
+              "type": "uint64"
+            },
+            {
+              "internalType": "uint32",
+              "name": "version",
+              "type": "uint32"
+            },
+            {
+              "internalType": "address",
+              "name": "anchoredBy",
+              "type": "address"
+            },
+            {
+              "internalType": "uint64",
+              "name": "anchoredAt",
+              "type": "uint64"
+            }
+          ],
+          "internalType": "struct GhostLedger.RootRecord",
+          "name": "",
+          "type": "tuple"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "owner",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "examKey",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "subject",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bool",
+          "name": "ok",
+          "type": "bool"
+        }
+      ],
+      "name": "recordVerification",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "anchor",
+          "type": "address"
+        },
+        {
+          "internalType": "bool",
+          "name": "allowed",
+          "type": "bool"
+        }
+      ],
+      "name": "setAnchor",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "examKey",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "root",
+          "type": "bytes32"
+        }
+      ],
+      "name": "verifyRoot",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x60a060405234801561001057600080fd5b503360805260805161090d6100376000396000818161027301526102de015261090d6000f3fe608060405234801561001057600080fd5b50600436106100935760003560e01c80638a5a66c0116100665780638a5a66c0146102485780638c49e8531461025b5780638da5cb5b1461026e5780639b90789e146102ad578063f574ab1a146102c057600080fd5b806333344c7d146100985780634cf0adf6146100ad578063692374e3146100f657806384f9422114610129575b600080fd5b6100ab6100a636600461074d565b6102d3565b005b6100e36100bb366004610797565b60009182526002602090815260408084206001600160401b0393909316845291905290205490565b6040519081526020015b60405180910390f35b6101196101043660046107ba565b60006020819052908152604090205460ff1681565b60405190151581526020016100ed565b6101e56101373660046107d5565b6040805160c081018252600080825260208201819052918101829052606081018290526080810182905260a081019190915250600090815260016020818152604092839020835160c08101855281548152928101549183019190915260028101546001600160401b038082169484019490945268010000000000000000810463ffffffff166060840152600160601b90046001600160a01b031660808301526003015490911660a082015290565b604080518251815260208084015190820152828201516001600160401b039081169282019290925260608084015163ffffffff16908201526080808401516001600160a01b03169082015260a0928301519091169181019190915260c0016100ed565b6101196102563660046107ee565b610379565b6100ab610269366004610810565b61039e565b6102957f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b0390911681526020016100ed565b6100ab6102bb36600461086d565b6105be565b6100ab6102ce3660046108a2565b610631565b336001600160a01b037f0000000000000000000000000000000000000000000000000000000000000000161461031c576040516330cd747160e01b815260040160405180910390fd5b6001600160a01b03821660008181526020818152604091829020805460ff191685151590811790915591519182527f5f432d673f7379e15e4e8f6d0c2a46c74740d3e2599e443d1c82ecb7aedecb63910160405180910390a25050565b60008115801590610397575060008381526001602052604090205482145b9392505050565b3360009081526020819052604090205460ff166103ce5760405163489d45c760e01b815260040160405180910390fd5b8315806103d9575084155b156103f757604051637c946ed760e01b815260040160405180910390fd5b600085815260016020526040902054156104245760405163a0094ce360e01b815260040160405180910390fd5b6040518060c00160405280858152602001848152602001836001600160401b031681526020018263ffffffff168152602001336001600160a01b03168152602001426001600160401b031681525060016000878152602001908152602001600020600082015181600001556020820151816001015560408201518160020160006101000a8154816001600160401b0302191690836001600160401b0316021790555060608201518160020160086101000a81548163ffffffff021916908363ffffffff160217905550608082015181600201600c6101000a8154816001600160a01b0302191690836001600160a01b0316021790555060a08201518160030160006101000a8154816001600160401b0302191690836001600160401b03160217905550905050336001600160a01b0316857f9e3dfe49d5d15b1b673bd53e2d14cbade8ac85e357c7ec6b2fd92691740b42ca868686866040516105af949392919093845260208401929092526001600160401b0316604083015263ffffffff16606082015260800190565b60405180910390a35050505050565b3360009081526020819052604090205460ff166105ee5760405163489d45c760e01b815260040160405180910390fd5b604080518381528215156020820152339185917f565b4319df71f5622287dbe4f9e200daaaede9da4e65c07522a98788679c6f91910160405180910390a3505050565b3360009081526020819052604090205460ff166106615760405163489d45c760e01b815260040160405180910390fd5b8061067f57604051637c946ed760e01b815260040160405180910390fd5b60008381526002602090815260408083206001600160401b0386168452909152902054156106c05760405163a0094ce360e01b815260040160405180910390fd5b60008381526002602090815260408083206001600160401b038616808552908352928190208490555183815233929186917f99ada6b8069d09851b644887c599a228762102b0a9466f86ec9b0a9159556333910160405180910390a4505050565b80356001600160a01b038116811461073857600080fd5b919050565b8035801515811461073857600080fd5b6000806040838503121561076057600080fd5b61076983610721565b91506107776020840161073d565b90509250929050565b80356001600160401b038116811461073857600080fd5b600080604083850312156107aa57600080fd5b8235915061077760208401610780565b6000602082840312156107cc57600080fd5b61039782610721565b6000602082840312156107e757600080fd5b5035919050565b6000806040838503121561080157600080fd5b50508035926020909101359150565b600080600080600060a0868803121561082857600080fd5b85359450602086013593506040860135925061084660608701610780565b9150608086013563ffffffff8116811461085f57600080fd5b809150509295509295909350565b60008060006060848603121561088257600080fd5b83359250602084013591506108996040850161073d565b90509250925092565b6000806000606084860312156108b757600080fd5b833592506108c760208501610780565b915060408401359050925092509256fea264697066735822122089b295b4f763494ea853c50962d3eed3be51a57b94795af0366b50fb3de08aa164736f6c63430008180033",
+  "solc": "0.8.24"
+}

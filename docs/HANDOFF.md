@@ -4,6 +4,32 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-P4 — GhostChain, audit acceptance, docs · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+
+**Branch:** `m1/security-release-integrity`. Commit: "Phase 4: GhostLedger contract, chain adapter, audit checkpoints".
+
+**Implemented**
+- `blockchain/contracts/GhostLedger.sol`, `hardhat.config.js`, `scripts/export_artifact.js`, `build/GhostLedger.json` (D030).
+- `backend/integrity/chain.py` (web3 deploy/anchor/read; custom-error decoding); `GhostPaperSystem.verify_checkpoints`.
+- Tests: `tests/integrity/test_chain.py` (real Hardhat node, 7), `tests/integrity/test_audit.py` (11),
+  `tests/integration/test_compliance.py` (backend half of R28).
+- Docs updated: ARCHITECTURE, THREAT_MODEL, API_CONTRACTS, TASKS, INTEGRATION, README, DECISIONS.
+- `docs/evidence_simulation_report.json` contains measured output of a 500-centre run with a live Hardhat chain.
+
+**Measured (500 centres, live Hardhat):** root anchored (tx status 1) and verified on chain; checkpoint
+anchored (gas 49,533); online 400/400; offline 100/100; tokens 99/132 B; total 78.7 s.
+
+**Verified natively:** uvicorn backend + `python -m time_service` from `trust_anchors.json`; exam
+creation registers the epoch over HTTP. **Docker is not verified** beyond the Phase 1 backend image.
+
+**Tests:** `.venv/bin/pytest -q` → 188 passed, 14 skipped (pending requirements of teammates + R28), 0 failed.
+Implemented: R01 R02 R10–R18 R25–R27. Pending: R03–R09 (M2), R19–R24 (M3), R28 (M1+M4).
+
+**Next (Phase 5):** wire M2/M3 factories, M4 frontend against the live API, R28 acceptance test,
+docker compose with time_service and hardhat.
+
+---
+
 ## M1-P3 — Selection, freeze, online/offline release, local exam server · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 
 **Branch:** `m1/security-release-integrity`. Commit: "Phase 3: selection, signed freeze, online/offline release, local exam server".

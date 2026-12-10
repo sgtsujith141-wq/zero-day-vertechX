@@ -231,8 +231,9 @@ class AuditStore:
         self.conn.commit()
         return res
 
-    def checkpoint(self, chain_id: str, tx_hash: str | None = None) -> tuple[int, str] | None:
-        head = self.head(chain_id)
+    def checkpoint(self, chain_id: str, tx_hash: str | None = None,
+                   at: tuple[int, str] | None = None) -> tuple[int, str] | None:
+        head = at or self.head(chain_id)
         if head is None:
             return None
         self.conn.execute("INSERT OR IGNORE INTO audit_checkpoints VALUES (?,?,?,?,?)",
