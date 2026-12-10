@@ -11,9 +11,11 @@ from backend.leak_intelligence.ingestion import (
     EvidenceIngestionError,
     EvidenceIngestor,
     IngestConfig,
+    M1IsolatedPdfParserAdapter,
     OcrRequiredError,
     PdfExtractionResult,
     PdfParserUnavailableError,
+    UnconfiguredPdfParserAdapter,
 )
 from backend.leak_intelligence.normalization import extract_questions_from_text
 
@@ -68,11 +70,43 @@ def test_malformed_pdf_rejected_even_with_pdf_extension(tmp_path: Path) -> None:
         ingestor.ingest_pdf_file(bad_pdf, evidence_id="EV-BADPDF")
 
 
-def test_unconfigured_pdf_parser_fails_closed() -> None:
-    ingestor = EvidenceIngestor()
+def test_unconfigured_pdf_parser_fails_closed_when_explicitly_selected() -> None:
+    ingestor = EvidenceIngestor(pdf_parser=UnconfiguredPdfParserAdapter())
     valid_header_pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"
     with pytest.raises(PdfParserUnavailableError):
         ingestor.ingest_pdf_bytes(valid_header_pdf, evidence_id="EV-NOPARSER")
+
+
+def test_m1_isolated_pdf_adapter_extracts_text_and_preserves_flags() -> None:
+    from tests.forensics.test_pdf_intake import LINES, text_pdf
+
+    ingestor = EvidenceIngestor(pdf_parser=M1IsolatedPdfParserAdapter())
+    record = ingestor.ingest_pdf_bytes(text_pdf(LINES, js=True), evidence_id="EV-M1-PDF")
+
+    assert record.evidence_format == EvidenceFormat.PDF_BYTES
+    assert record.raw_text and "constant acceleration" in record.raw_text
+    assert record.warnings
+    assert any("has_javascript_not_executed" in warning for warning in record.warnings)
+
+
+def test_m1_isolated_pdf_adapter_rejects_truncated_text_and_ocr_required() -> None:
+    import io
+    from pypdf import PdfWriter
+
+    from tests.forensics.test_pdf_intake import LINES, text_pdf
+
+    truncated_ingestor = EvidenceIngestor(
+        config=IngestConfig(max_text_chars=60),
+    )
+    with pytest.raises(EvidenceIngestionError, match="truncated text"):
+        truncated_ingestor.ingest_pdf_bytes(text_pdf(LINES), evidence_id="EV-TRUNC")
+
+    writer = PdfWriter()
+    writer.add_blank_page(100, 100)
+    stream = io.BytesIO()
+    writer.write(stream)
+    with pytest.raises(OcrRequiredError, match="OCR required"):
+        EvidenceIngestor().ingest_pdf_bytes(stream.getvalue(), evidence_id="EV-OCR")
 
 
 def test_image_only_pdf_requires_ocr() -> None:

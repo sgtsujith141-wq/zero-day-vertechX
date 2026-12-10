@@ -39,7 +39,7 @@ def test_ambiguous_overlapping_papers_reports_uncertainty() -> None:
     world = generate_synthetic_world(num_questions=300, num_centres=10, seed=42)
     case = generate_synthetic_case(world, "ambiguous_overlapping_papers", leak_id="LK-AMB", seed=405)
     inv = make_investigator()
-    report, bundle = inv.investigate_with_evidence(
+    report, bundle = inv.investigate_detailed(
         case.submission, world.bank, world.papers, world.assignments
     )
     assert len(bundle.competing_explanations) >= 2

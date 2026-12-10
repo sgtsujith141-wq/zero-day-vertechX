@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from backend.integrity.synthetic import paper_sha256
 from backend.leak_intelligence import make_investigator
 from backend.leak_intelligence.fingerprints import assess_paper_fingerprints
 from backend.leak_intelligence.simulator import generate_synthetic_world
@@ -97,3 +98,19 @@ def test_content_hash_not_claimed_as_cryptographically_authenticated() -> None:
     )
     assert p0.paper_id in fp.verified_paper_ids
     assert any("no Ed25519 signature" in n for n in fp.notes)
+
+
+def test_m1_question_id_fingerprint_is_recognized_without_signature_claim() -> None:
+    world = generate_synthetic_world(num_questions=180, num_centres=3, seed=8)
+    paper = world.papers[0].model_copy(
+        update={"paper_sha256": paper_sha256(world.papers[0].question_ids)}
+    )
+    fp = assess_paper_fingerprints(
+        [f"Hash: {paper.paper_sha256}"],
+        "",
+        [paper],
+        set(paper.question_ids[:20]),
+    )
+
+    assert paper.paper_id in fp.verified_paper_ids
+    assert any("no Ed25519 signature" in note for note in fp.notes)

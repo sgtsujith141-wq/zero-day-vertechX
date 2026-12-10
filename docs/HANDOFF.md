@@ -4,6 +4,41 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M3-P5 — GhostTrace forensic and PDF integration · 2026-12-10 · Member 3 (Pranav)
+
+**Branch / base commit:** `m3/ghostbrain` @ `feb2664` (uncommitted Phase 5 work; no commit or push).
+
+**What changed**
+- Repaired the M1 `GhostTraceAdapter` contract with `investigate_with_evidence(leak, ForensicInputs)` while preserving the shared `investigate(leak, bank, papers, assignments)` contract and the internal `investigate_detailed(...)` path.
+- Validated exam scope, paper membership, M1 paper hashes, setter portfolios, audit/release exam scope, and unique paper/assignment identifiers. Reports now carry the exact release/audit snapshot references and statuses plus limitations on unverified assignments, missing synchronization, and attribution.
+- Added M1's isolated PDF parser as the default M3 parser. It preserves parser flags, rejects truncated text, and maps OCR-required scans explicitly. Windows subprocess isolation does not apply POSIX `resource` rlimits.
+- Recognized both M1 comma-joined question-id hashes and legacy M3 canonical hashes without claiming signature verification.
+- Removed question IDs from synthetic question stems, varied stem phrasing, and changed decoys to plausible same-subject items. Benchmark output explicitly marks its generated-case scope and non-calibrated ECE/Brier interpretation.
+- `make_ghostbrain(context=...)` now fails closed instead of silently constructing a synthetic provider and separate local database. A production GhostBrain adapter and M1 HTTP routes remain pending.
+- Added real M1 adapter/authenticated HTTP integration tests, PDF parser regressions, evidence-scope/hash tests, synthetic realism tests, and a production-context factory regression.
+
+**Files modified**
+- `backend/leak_intelligence/README.md`, `benchmark.py`, `brain/orchestrator.py`, `fingerprints.py`, `ingestion.py`, `investigator.py`, `simulator.py`
+- `tests/leak_intelligence/test_attribution.py`, `test_brain_e2e_and_security.py`, `test_exposure.py`, `test_forensic_integration.py`, `test_ingestion.py`, `test_matching.py`, `test_phase1_adversarial.py`, `test_uncertainty.py`
+- `docs/HANDOFF.md`
+
+**Tests / verification**
+- Member 3 suite: `pytest -q tests\leak_intelligence` -> 70 passed, 0 skipped, 0 failed.
+- Full suite: `pytest -q` -> 319 passed, 21 skipped, 4 failed, 1 warning. Two M1-owned tests still expect the pre-integration state (no M3 factory and HTTP 501); two M1-owned filesystem-mode tests fail on Windows permission-bit reporting. M1-owned files/tests were not changed.
+- Shared schema check: `python -m backend.schemas.export --check` -> schemas and fixtures up to date.
+- Synthetic benchmark: 14 scenarios, 3,000 questions, 1,500 papers; measured scores were perfect on this generated set (mean latency 147.53 ms). These figures are not real-world accuracy or calibration evidence.
+- `git diff --check` passed.
+
+**Outstanding integration dependencies / blockers**
+- M1: update the two stale forensic integration tests; wire authenticated GhostBrain routes to a context-bound adapter using M1's `IncidentStore`, restricted `EvidencePort`, verified release/audit snapshots, and authenticated actor. GhostBrain routes remain unimplemented.
+- M1: equivalent Windows resource limits for PDF parsing are not provided by the current POSIX `resource`-based worker. OCR is not provided.
+- M3: current M1 `ForensicInputs` does not provide signed-assignment-proof verification; assignment exposure remains advisory. Heuristic posterior-shaped contract fields remain uncalibrated and need an M1-owned shared-schema proposal.
+- No shared schemas, M1-owned code, API, dependencies, or Phase 4 files were changed.
+
+**Exact next action:** M1 to update the stale integration tests and agree the authenticated GhostBrain service/route contract; M3 then implements the context-bound service against M1's incident and evidence ports. Do not start Phase 4 before that integration is complete.
+
+---
+
 ## M1-G1 — Candidate-group allocation, simulation timing · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 
 **Branch:** `m1/allocation-groups` (from `m1/forensic-integration`, `8a6fe41`). M2's branch `m2/paper-engine` and

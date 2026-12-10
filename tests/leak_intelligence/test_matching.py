@@ -8,6 +8,15 @@ from backend.leak_intelligence.simulator import generate_synthetic_case, generat
 from backend.schemas.models import LeakItemMatchType
 
 
+def test_synthetic_question_stems_do_not_embed_question_ids() -> None:
+    world = generate_synthetic_world(num_questions=450, num_centres=10, seed=10)
+
+    assert all(
+        question.content.question_id not in question.content.stem
+        for question in world.bank
+    )
+
+
 def test_r19_investigate_20_and_90_question_leaks() -> None:
     world = generate_synthetic_world(num_questions=450, num_centres=10, seed=11)
     inv = make_investigator()
@@ -41,7 +50,7 @@ def test_changed_negation_and_numeric_values_flagged_and_penalized() -> None:
     q1 = world.bank[1]
 
     # Flip negation on q0 and numeric value on q1
-    neg_stem = q0.content.stem.replace("determine", "do not determine")
+    neg_stem = "Do not " + q0.content.stem
     num_stem = q1.content.stem + " 99999"
 
     index = QuestionBankIndex(world.bank)

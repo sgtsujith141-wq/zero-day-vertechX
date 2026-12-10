@@ -75,6 +75,40 @@ class UnconfiguredPdfParserAdapter:
         )
 
 
+class M1IsolatedPdfParserAdapter:
+    """Uses M1's resource-limited subprocess parser; never parses PDF bytes in-process."""
+
+    def __init__(self, *, max_text_chars: int = 500_000) -> None:
+        self.max_text_chars = max_text_chars
+
+    def extract_text(self, pdf_bytes: bytes, *, max_pages: int, timeout_seconds: float) -> PdfExtractionResult:
+        from backend.forensics.pdf_intake import PdfLimits, extract_pdf_text
+
+        result = extract_pdf_text(
+            pdf_bytes,
+            PdfLimits(
+                max_bytes=len(pdf_bytes),
+                max_pages=max_pages,
+                max_chars=self.max_text_chars,
+                timeout_s=timeout_seconds,
+            ),
+        )
+        warnings = tuple(result.flags)
+        if result.reason:
+            warnings += (f"pdf_parser_reason:{result.reason}",)
+        if result.parser_version:
+            warnings += (f"pdf_parser_version:{result.parser_version}",)
+        if result.status == "ocr_required":
+            return PdfExtractionResult("", result.pages or 0, is_image_only=True, warnings=warnings)
+        if result.status != "ok":
+            raise EvidenceIngestionError(f"Isolated PDF parser rejected evidence: {result.reason or result.status}.")
+        if result.text_truncated:
+            raise EvidenceIngestionError(
+                "Isolated PDF parser returned truncated text; incomplete extraction cannot be treated as complete."
+            )
+        return PdfExtractionResult(result.text, result.pages or 0, warnings=warnings)
+
+
 @dataclass(frozen=True)
 class EvidenceRecord:
     evidence_id: str
@@ -117,7 +151,9 @@ class EvidenceIngestor:
         pdf_parser: PdfParserAdapter | None = None,
     ) -> None:
         self.config = config or IngestConfig()
-        self.pdf_parser = pdf_parser or UnconfiguredPdfParserAdapter()
+        self.pdf_parser = pdf_parser or M1IsolatedPdfParserAdapter(
+            max_text_chars=self.config.max_text_chars
+        )
         self._seen_hashes: dict[str, str] = {}
 
     def ingest_submission(self, submission: LeakSubmission, *, source_classification: str = "untrusted_submission") -> EvidenceRecord:

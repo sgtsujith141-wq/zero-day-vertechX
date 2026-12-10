@@ -12,11 +12,20 @@ from backend.leak_intelligence.brain.evidence import (
 )
 from backend.leak_intelligence.brain.events import CallerContext, EventCategory, ProvenanceStatus
 from backend.leak_intelligence.brain.incidents import IncidentState
-from backend.leak_intelligence.brain.orchestrator import SyntheticExamDataProvider, make_ghostbrain
+from backend.leak_intelligence.brain.orchestrator import (
+    ProductionGhostBrainIntegrationPending,
+    SyntheticExamDataProvider,
+    make_ghostbrain,
+)
 from backend.leak_intelligence.brain.policy import ExecutionStatus
 from backend.leak_intelligence.brain.risk import SeverityLevel
 from backend.leak_intelligence.simulator import generate_synthetic_case, generate_synthetic_world
 from backend.schemas.models import LeakSubmission
+
+
+def test_ghostbrain_factory_refuses_to_substitute_synthetic_context() -> None:
+    with pytest.raises(ProductionGhostBrainIntegrationPending, match="refusing synthetic"):
+        make_ghostbrain(context=object())
 
 
 def test_production_evidence_store_fails_closed() -> None:
