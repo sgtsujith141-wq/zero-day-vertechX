@@ -8,6 +8,7 @@ from typing import Sequence
 
 from backend.schemas.models import LeakItemMatchType, LeakSourceClass
 
+from .attribution import attribution_score
 from .investigator import GhostTraceInvestigator
 from .simulator import SyntheticExamWorld, generate_synthetic_case, generate_synthetic_world
 from .uncertainty import compute_ece_and_brier
@@ -111,7 +112,7 @@ def run_benchmark(
                 single_top3 += 1
             if report.paper_attributions:
                 top_pa = report.paper_attributions[0]
-                cal_preds.append((top_pa.posterior, 1 if top_pa.paper_id in gt_pids else 0))
+                cal_preds.append((attribution_score(top_pa), 1 if top_pa.paper_id in gt_pids else 0))
 
         elif case.ground_truth.expected_source_class == "mixed_papers":
             mixed_count += 1

@@ -37,7 +37,7 @@ def test_r23_single_paper_leak_has_one_ranked_source() -> None:
     expected_source = case.ground_truth.source_paper_ids[0]
     assert report.paper_attributions[0].paper_id == expected_source
     assert sum(
-        attribution.posterior
+        attribution.heuristic_score.value
         for attribution in report.paper_attributions
         if attribution.paper_id != expected_source
     ) == 0.0
@@ -65,9 +65,13 @@ def test_r24_uncertainty_and_forged_paper_id_conflict() -> None:
         case.submission, world.bank, world.papers, world.assignments
     )
     assert report.paper_attributions[0].paper_id == case.ground_truth.source_paper_ids[0]
-    for pa in report.paper_attributions:
-        lo, hi = pa.credible_interval
-        assert 0.0 <= lo <= pa.posterior <= hi <= 1.0
+    assert report.score_kind.value == "heuristic_score"
+    for pa in report.paper_attributions:  # v1.2.0: uncalibrated ranking only, no posterior / interval
+        assert pa.score_kind.value == "heuristic_score" and pa.calibrated_posterior is None
+        assert 0.0 <= pa.heuristic_score.value <= 1.0
+        assert pa.heuristic_score.calibration_status == "uncalibrated"
+        dumped = pa.model_dump(mode="json")
+        assert "posterior" not in dumped and "credible_interval" not in dumped
     assert any("Forged/conflicting" in c or "Weak/conflicting" in c for c in bundle.conflicting_evidence)
 
 

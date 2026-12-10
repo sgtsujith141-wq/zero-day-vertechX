@@ -30,6 +30,8 @@ from backend.forensics.vault import (
 )
 from backend.leak_intelligence.investigator import GhostTraceInvestigator
 from backend.schemas.canonical import canonical_sha256
+from backend.leak_intelligence.attribution import attribution_score
+from backend.schemas.models import ScoreKind
 from backend.schemas.models import AuditAction, LeakReport, LeakSubmission
 
 from .audit import AuditVerificationStatus
@@ -768,9 +770,11 @@ class ProductionGhostBrainService:
         return tuple(
             {
                 "paper_id": attribution.paper_id,
-                "ranking_score": attribution.posterior,
-                "score_kind": "heuristic",
-                "calibration_status": "uncalibrated",
+                "ranking_score": attribution_score(attribution),
+                "score_kind": attribution.score_kind.value,
+                "calibration_status": (
+                    "uncalibrated" if attribution.score_kind is ScoreKind.HEURISTIC_SCORE else "calibrated"
+                ),
                 "supporting_evidence": list(bundle.supporting_evidence),
                 "conflicting_evidence": list(bundle.conflicting_evidence),
                 "competing_explanations": list(bundle.competing_explanations),
@@ -778,7 +782,7 @@ class ProductionGhostBrainService:
             }
             for attribution in sorted(
                 report.paper_attributions,
-                key=lambda item: (-item.posterior, item.paper_id),
+                key=lambda item: (-attribution_score(item), item.paper_id),
             )
         )
 

@@ -17,9 +17,11 @@ from backend.schemas.models import (
     LeakItemMatchType,
     LeakSourceClass,
     Paper,
+    HeuristicScore,
     PaperAttribution,
     PaperStatus,
     Question,
+    ScoreKind,
     SetterAttribution,
 )
 
@@ -27,9 +29,20 @@ from .fingerprints import FingerprintAssessment
 from .matching import DetailedItemMatch
 from .uncertainty import (
     StatisticalModelConfig,
-    posterior_credible_interval,
     softmax_log_scores,
 )
+
+
+# v1.2.0 (D046): GhostTrace scores are uncalibrated rankings -> score_kind=heuristic_score, never a posterior.
+PAPER_SCORE_METHOD = "GhostTrace tempered-softmax ranking (uncalibrated)"
+SETTER_SCORE_METHOD = "GhostTrace setter ranking (uncalibrated)"
+
+
+def attribution_score(a: PaperAttribution | SetterAttribution) -> float:
+    """Ranking value of an attribution under schema v1.2.0. A heuristic score is NOT a probability."""
+    if a.score_kind is ScoreKind.CALIBRATED_POSTERIOR:
+        return a.calibrated_posterior.probability  # type: ignore[union-attr]
+    return a.heuristic_score.value  # type: ignore[union-attr]
 
 
 @dataclass(frozen=True)
@@ -59,8 +72,8 @@ class AttributionOutcome:
     supporting_evidence: tuple[str, ...]
     conflicting_evidence: tuple[str, ...]
     limitations: tuple[str, ...]
-    unknown_posterior: float
-    fabricated_posterior: float
+    unknown_score: float
+    fabricated_score: float
     weights: FrequencyWeights
 
 
@@ -192,7 +205,7 @@ class SourceAttributionEngine:
         competing: list[str] = []
         limitations: list[str] = [
             "Release records (actually decrypted/disseminated vs merely selected/assigned) are not in the Phase 1 contract; selected papers are treated as candidate exposure only.",
-            "Attribution posteriors are conditional on the supplied candidate papers and synthetic statistical priors, not calibrated real-world probabilities.",
+            "Attribution scores (score_kind=heuristic_score) are uncalibrated tempered-softmax rankings conditional on the supplied candidate papers; they are not probabilities, posteriors or evidence of individual guilt.",
         ]
         if fingerprints.notes:
             limitations.extend(fingerprints.notes)
@@ -208,8 +221,8 @@ class SourceAttributionEngine:
                 supporting_evidence=(f"{num_matched}/{total_items} unique items matched the question bank.",),
                 conflicting_evidence=tuple(conflicting),
                 limitations=tuple(limitations),
-                unknown_posterior=0.15 if num_matched == 0 else 0.55,
-                fabricated_posterior=0.85 if num_matched == 0 else 0.45,
+                unknown_score=0.15 if num_matched == 0 else 0.55,
+                fabricated_score=0.85 if num_matched == 0 else 0.45,
                 weights=weights,
             )
 
@@ -347,15 +360,14 @@ class SourceAttributionEngine:
             else:
                 p_post = posteriors.get(f"single:{pid}", 0.0)
             p_post = round(max(0.0, min(1.0, p_post)), 6)
-            ci = posterior_credible_interval(p_post, float(max(num_matched, 2)), z=self.config.credible_z)
             paper_attributions.append(
                 PaperAttribution(
                     paper_id=pid,
                     centre_ids=sorted(set(paper_to_centres.get(pid, []))),
                     matched_question_count=len(pset),
                     unique_evidence_count=unique_ev,
-                    posterior=p_post,
-                    credible_interval=ci,
+                    score_kind=ScoreKind.HEURISTIC_SCORE,
+                    heuristic_score=HeuristicScore(value=p_post, method=PAPER_SCORE_METHOD),
                 )
             )
 
@@ -367,7 +379,8 @@ class SourceAttributionEngine:
                 SetterAttribution(
                     setter_id=sid,
                     matched_question_count=len(sqids),
-                    posterior=s_post,
+                    score_kind=ScoreKind.HEURISTIC_SCORE,
+                    heuristic_score=HeuristicScore(value=s_post, method=SETTER_SCORE_METHOD),
                 )
             )
 
@@ -385,7 +398,7 @@ class SourceAttributionEngine:
             conflicting.append(f"{decoy_or_unmatched}/{total_items} unique items were decoys or unmatched.")
 
         for k, v in sorted(posteriors.items(), key=lambda kv: -kv[1])[:4]:
-            competing.append(f"{k}: posterior={v:.3f}")
+            competing.append(f"{k}: heuristic_score={v:.3f}")
 
         if source_class == LeakSourceClass.INCONCLUSIVE:
             overall_conf = round(min(0.49, best_post), 4)
@@ -401,7 +414,7 @@ class SourceAttributionEngine:
             supporting_evidence=tuple(supporting),
             conflicting_evidence=tuple(conflicting),
             limitations=tuple(limitations),
-            unknown_posterior=round(posteriors.get("unknown", 0.0), 6),
-            fabricated_posterior=round(posteriors.get("fabricated", 0.0), 6),
+            unknown_score=round(posteriors.get("unknown", 0.0), 6),
+            fabricated_score=round(posteriors.get("fabricated", 0.0), 6),
             weights=weights,
         )

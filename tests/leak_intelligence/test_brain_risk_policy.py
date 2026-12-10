@@ -39,6 +39,7 @@ def _dummy_report(source_class: LeakSourceClass, conf: float = 0.85, n: int = 20
         method="ghosttrace-v1.0.0",
         limitations=["Synthetic test"],
         evidence_sha256="c" * 64,
+        score_kind="heuristic_score",
     )
 
 

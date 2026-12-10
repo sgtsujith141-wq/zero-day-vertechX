@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -77,6 +78,23 @@ def test_unconfigured_pdf_parser_fails_closed_when_explicitly_selected() -> None
         ingestor.ingest_pdf_bytes(valid_header_pdf, evidence_id="EV-NOPARSER")
 
 
+WINDOWS = sys.platform == "win32"
+
+
+def test_m1_isolated_pdf_adapter_fails_closed_without_os_limits_on_windows() -> None:
+    """D032: Windows has no OS resource limits for the PDF worker -> evidence is rejected, never parsed in-process."""
+    if not WINDOWS:
+        pytest.skip("Windows-only fail-closed behaviour; POSIX path covered by the extraction tests below")
+    from tests.forensics.test_pdf_intake import LINES, text_pdf
+
+    with pytest.raises(EvidenceIngestionError, match="sandbox_unavailable"):
+        EvidenceIngestor(pdf_parser=M1IsolatedPdfParserAdapter()).ingest_pdf_bytes(
+            text_pdf(LINES, js=True), evidence_id="EV-WIN")
+    with pytest.raises(EvidenceIngestionError, match="sandbox_unavailable"):
+        EvidenceIngestor().ingest_pdf_bytes(text_pdf(LINES), evidence_id="EV-WIN-DEFAULT")
+
+
+@pytest.mark.skipif(WINDOWS, reason="PDF worker is fail-closed on Windows (D032); see the Windows-only test")
 def test_m1_isolated_pdf_adapter_extracts_text_and_preserves_flags() -> None:
     from tests.forensics.test_pdf_intake import LINES, text_pdf
 
@@ -89,6 +107,7 @@ def test_m1_isolated_pdf_adapter_extracts_text_and_preserves_flags() -> None:
     assert any("has_javascript_not_executed" in warning for warning in record.warnings)
 
 
+@pytest.mark.skipif(WINDOWS, reason="PDF worker is fail-closed on Windows (D032); see the Windows-only test")
 def test_m1_isolated_pdf_adapter_rejects_truncated_text_and_ocr_required() -> None:
     import io
     from pypdf import PdfWriter

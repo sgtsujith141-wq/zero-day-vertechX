@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Sequence
 
 from backend.schemas.canonical import canonical_sha256
-from backend.schemas.models import LeakItemMatchType, LeakReport, LeakSubmission
+from backend.schemas.models import LeakItemMatchType, LeakReport, LeakSubmission, ScoreKind
 
 from .attribution import AttributionOutcome
 from .exposure import ExposureReport
@@ -27,8 +27,8 @@ class ForensicEvidenceBundle:
     original_evidence_sha256: str
     source_class: str
     overall_confidence: float
-    unknown_posterior: float
-    fabricated_posterior: float
+    unknown_score: float
+    fabricated_score: float
     supporting_evidence: tuple[str, ...]
     conflicting_evidence: tuple[str, ...]
     competing_explanations: tuple[str, ...]
@@ -100,6 +100,7 @@ def build_leak_report(
         method=ALGORITHM_VERSION,
         limitations=list(attribution.limitations),
         evidence_sha256=computed_evidence_sha,
+        score_kind=ScoreKind.HEURISTIC_SCORE,
     )
 
     bundle = ForensicEvidenceBundle(
@@ -110,8 +111,8 @@ def build_leak_report(
         original_evidence_sha256=evidence_sha256,
         source_class=attribution.source_class.value,
         overall_confidence=attribution.overall_confidence,
-        unknown_posterior=attribution.unknown_posterior,
-        fabricated_posterior=attribution.fabricated_posterior,
+        unknown_score=attribution.unknown_score,
+        fabricated_score=attribution.fabricated_score,
         supporting_evidence=attribution.supporting_evidence,
         conflicting_evidence=attribution.conflicting_evidence,
         competing_explanations=attribution.competing_explanations,
@@ -146,6 +147,7 @@ def redact_for_centre(report: LeakReport) -> dict[str, Any]:
         "estimated_decoy_fraction": report.estimated_decoy_fraction,
         "source_class": report.source_class.value,
         "overall_confidence": report.overall_confidence,
+        "score_kind": report.score_kind.value,
         "evidence_sha256": report.evidence_sha256,
         "limitations": list(report.limitations),
     }

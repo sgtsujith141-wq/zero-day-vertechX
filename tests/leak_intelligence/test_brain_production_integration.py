@@ -94,7 +94,7 @@ def test_production_analysis_persists_idempotently_through_m1_after_service_rest
     assert first.report.exam_id == EXAM
     assert first.ranked_hypotheses
     assert all(
-        hypothesis["score_kind"] == "heuristic"
+        hypothesis["score_kind"] == "heuristic_score"
         and hypothesis["calibration_status"] == "uncalibrated"
         and hypothesis["individual_guilt_established"] is False
         for hypothesis in first.ranked_hypotheses
