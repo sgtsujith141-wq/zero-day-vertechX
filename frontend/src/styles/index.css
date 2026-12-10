@@ -38,8 +38,8 @@
   --aegis-bg-elevated: #1A2534;
   --aegis-border: #253241;
   --aegis-text-primary: #E8EDF3;
-  --aegis-text-secondary: #94A3B8;
-  --aegis-text-muted: #64748B;
+  --aegis-text-secondary: #A3B3C6;
+  --aegis-text-muted: #8294A8;
   --aegis-grid-line: rgba(56, 189, 248, 0.05);
   color-scheme: dark;
 }
@@ -48,11 +48,11 @@
   --aegis-bg-app: #F3F6FA;
   --aegis-bg-secondary: #FFFFFF;
   --aegis-bg-panel: #FFFFFF;
-  --aegis-bg-elevated: #F8FAFC;
-  --aegis-border: #D5DEE8;
+  --aegis-bg-elevated: #F1F5F9;
+  --aegis-border: #CBD5E1;
   --aegis-text-primary: #0F172A;
-  --aegis-text-secondary: #475569;
-  --aegis-text-muted: #64748B;
+  --aegis-text-secondary: #334155;
+  --aegis-text-muted: #475569;
   --aegis-grid-line: rgba(15, 23, 42, 0.04);
   color-scheme: light;
 }

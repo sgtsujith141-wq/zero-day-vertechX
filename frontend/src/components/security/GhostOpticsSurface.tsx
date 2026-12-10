@@ -13,6 +13,9 @@ export interface GhostOpticsSurfaceProps {
   terminalId?: string
   pageOrQuestionRef: string
   restrictSelection?: boolean
+  patternScale?: number
+  lineDensity?: number
+  watermarkOpacity?: number
   children: ReactNode
   className?: string
 }
@@ -34,6 +37,9 @@ export function GhostOpticsSurface({
   terminalId,
   pageOrQuestionRef,
   restrictSelection = false,
+  patternScale = 1,
+  lineDensity = 1,
+  watermarkOpacity,
   children,
   className,
 }: GhostOpticsSurfaceProps) {
@@ -42,6 +48,9 @@ export function GhostOpticsSurface({
     () => deterministicSeedOffset(`${centreId}-${paperId}-${sessionId}`),
     [centreId, paperId, sessionId]
   )
+  const tileSize = Math.round(72 * patternScale)
+  const strokeW = Number((0.65 * lineDensity).toFixed(2))
+  const resolvedWatermarkOpacity = watermarkOpacity ?? (mode === 'privacy' ? 0.1 : 0.065)
   const microtext = `AEGIS·OPTICS·${examId}·${centreId}·${paperId}·${sessionId}·${pageOrQuestionRef}·UNSIGNED-DEMO`
 
   return (
@@ -63,25 +72,25 @@ export function GhostOpticsSurface({
           <defs>
             <pattern
               id={`guilloche-${safeId}-${mode}`}
-              width="72"
-              height="72"
+              width={tileSize}
+              height={tileSize}
               patternUnits="userSpaceOnUse"
-              patternTransform={`translate(${phase}, ${Math.floor(phase / 2)})`}
+              patternTransform={`translate(${phase}, ${Math.floor(phase / 2)}) scale(${patternScale})`}
             >
               {/* Orthogonal fine engineering grid */}
-              <path d="M 36 0 L 36 72 M 0 36 L 72 36" fill="none" stroke="#38BDF8" strokeWidth="0.45" />
+              <path d="M 36 0 L 36 72 M 0 36 L 72 36" fill="none" stroke="#38BDF8" strokeWidth={strokeW * 0.7} />
               {/* Intertwined guilloché sine waves */}
               <path
                 d="M 0 18 Q 18 2 36 18 T 72 18 M 0 54 Q 18 38 36 54 T 72 54"
                 fill="none"
                 stroke="#2DD4BF"
-                strokeWidth="0.7"
+                strokeWidth={strokeW}
               />
               <path
                 d="M 0 18 Q 18 34 36 18 T 72 18 M 0 54 Q 18 70 36 54 T 72 54"
                 fill="none"
                 stroke="#38BDF8"
-                strokeWidth="0.55"
+                strokeWidth={strokeW * 0.85}
               />
               {/* Concentric rosette guides */}
               <ellipse cx="36" cy="36" rx="16" ry="10" fill="none" stroke="#2DD4BF" strokeWidth="0.45" />
@@ -113,7 +122,7 @@ export function GhostOpticsSurface({
           sessionId={sessionId}
           terminalId={terminalId}
           pageOrQuestionRef={pageOrQuestionRef}
-          opacity={mode === 'privacy' ? 0.1 : 0.065}
+          opacity={resolvedWatermarkOpacity}
         />
       )}
 

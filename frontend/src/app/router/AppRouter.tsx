@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/app/layouts/AppShell'
+import { ExamLayout } from '@/app/layouts/ExamLayout'
 import { UserManagementPage } from '@/features/administration/UserManagementPage'
 import { AuditTrailPage } from '@/features/audit/AuditTrailPage'
 import { LoginPortalPage } from '@/features/auth/LoginPortalPage'
@@ -32,6 +33,14 @@ function ProtectedWorkspace({ children }: { children: React.ReactNode }) {
   )
 }
 
+function ProtectedExamWorkspace({ children }: { children: React.ReactNode }) {
+  return (
+    <RouteGuard>
+      <ExamLayout>{children}</ExamLayout>
+    </RouteGuard>
+  )
+}
+
 export function AppRouter() {
   const session = useAegisStore((s) => s.session)
 
@@ -57,7 +66,7 @@ export function AppRouter() {
       <Route path="/release" element={<ProtectedWorkspace><SecureReleasePage /></ProtectedWorkspace>} />
       <Route path="/centres" element={<ProtectedWorkspace><CentreMonitoringPage /></ProtectedWorkspace>} />
       <Route path="/invigilator" element={<ProtectedWorkspace><InvigilatorConsolePage /></ProtectedWorkspace>} />
-      <Route path="/student/exam" element={<ProtectedWorkspace><StudentExamPage /></ProtectedWorkspace>} />
+      <Route path="/student/exam" element={<ProtectedExamWorkspace><StudentExamPage /></ProtectedExamWorkspace>} />
       <Route path="/identity" element={<ProtectedWorkspace><GhostIdWorkspace /></ProtectedWorkspace>} />
       <Route path="/incidents" element={<ProtectedWorkspace><IncidentsPage /></ProtectedWorkspace>} />
       <Route path="/ghosttrace" element={<ProtectedWorkspace><GhostTracePage /></ProtectedWorkspace>} />

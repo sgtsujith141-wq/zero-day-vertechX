@@ -1,9 +1,12 @@
 import { Download, Scale } from 'lucide-react'
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -77,33 +80,58 @@ export function FairnessAnalyticsPage() {
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle>Rasch Test Characteristic Curves (Min / Mean / Max Expected Score)</CardTitle>
-            <CardDescription>
-              Expected score across 90-question papers at ability levels θ ∈ &#123;-1.0, 0.0, +1.0&#125;
-            </CardDescription>
-          </div>
-          <Badge tone={fairness.passed ? 'success' : 'critical'}>
-            Spread {fairness.observedMaxSpread.toFixed(2)} / {fairness.maxPermittedSpread.toFixed(2)}
-          </Badge>
-        </CardHeader>
-        <CardContent className="h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={fairness.curves}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#253241" />
-              <XAxis dataKey="theta" stroke="#94A3B8" fontSize={12} />
-              <YAxis stroke="#94A3B8" fontSize={12} domain={[0, 90]} />
-              <Tooltip contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }} />
-              <Legend />
-              <Line type="monotone" dataKey="minExpectedScore" name="Min Paper" stroke="#38BDF8" strokeWidth={2} isAnimationActive={false} />
-              <Line type="monotone" dataKey="meanExpectedScore" name="Mean" stroke="#2DD4BF" strokeWidth={2} isAnimationActive={false} />
-              <Line type="monotone" dataKey="maxExpectedScore" name="Max Paper" stroke="#F59E0B" strokeWidth={2} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Rasch Test Characteristic Curves</CardTitle>
+              <CardDescription>
+                Expected score across 90-question papers at ability levels θ ∈ &#123;-1.0, 0.0, +1.0&#125;
+              </CardDescription>
+            </div>
+            <Badge tone={fairness.passed ? 'success' : 'critical'}>
+              Spread {fairness.observedMaxSpread.toFixed(2)} / {fairness.maxPermittedSpread.toFixed(2)}
+            </Badge>
+          </CardHeader>
+          <CardContent className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={fairness.curves}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#253241" />
+                <XAxis dataKey="theta" stroke="#94A3B8" fontSize={12} />
+                <YAxis stroke="#94A3B8" fontSize={12} domain={[0, 90]} />
+                <Tooltip contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }} />
+                <Legend />
+                <Line type="monotone" dataKey="minExpectedScore" name="Min Paper" stroke="#38BDF8" strokeWidth={2} isAnimationActive={false} />
+                <Line type="monotone" dataKey="meanExpectedScore" name="Mean" stroke="#2DD4BF" strokeWidth={2} isAnimationActive={false} />
+                <Line type="monotone" dataKey="maxExpectedScore" name="Max Paper" stroke="#F59E0B" strokeWidth={2} isAnimationActive={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Expected-Score Spread vs. 0.50 Threshold</CardTitle>
+              <CardDescription>
+                Measured max − min spread at θ = -1, 0, +1 against maximum allowed 0.50 marks
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={fairness.curves}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#253241" />
+                <XAxis dataKey="theta" stroke="#94A3B8" fontSize={12} />
+                <YAxis stroke="#94A3B8" fontSize={12} domain={[0, 0.8]} />
+                <Tooltip contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }} />
+                <ReferenceLine y={fairness.maxPermittedSpread} stroke="#EF4444" strokeDasharray="4 4" label={{ value: 'Max 0.50', fill: '#F87171', fontSize: 11 }} />
+                <Bar dataKey="spread" name="Observed Spread" fill="#2DD4BF" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
 
       {fairness.constraintViolations.length > 0 && (
         <Card className="border-[#EF4444]/40">

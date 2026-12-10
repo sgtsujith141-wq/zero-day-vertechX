@@ -187,7 +187,7 @@ export function GhostForgePage() {
                 <BarChart data={topicRequirements}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#253241" />
                   <XAxis dataKey="topicId" stroke="#94A3B8" fontSize={11} />
-                  <YAxis stroke="#94A3B8" fontSize={11} domain={[280, 305]} />
+                  <YAxis stroke="#94A3B8" fontSize={11} domain={[0, 320]} />
                   <Tooltip
                     contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }}
                   />

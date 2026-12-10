@@ -17,10 +17,15 @@ const queryClient = new QueryClient({
 export function App() {
   const theme = useAegisStore((s) => s.theme)
   const reducedMotion = useAegisStore((s) => s.reducedMotion)
+  const sessionId = useAegisStore((s) => s.session?.sessionId)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    queryClient.clear()
+  }, [sessionId])
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>

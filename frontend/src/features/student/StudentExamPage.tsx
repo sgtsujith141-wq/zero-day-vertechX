@@ -6,19 +6,19 @@ import {
   CheckCircle2,
   Clock,
   HelpCircle,
-  Lock,
   Maximize2,
   ShieldCheck,
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { GhostOpticsSurface, type GhostOpticsMode } from '@/components/security/GhostOpticsSurface'
+import { GhostOpticsSurface } from '@/components/security/GhostOpticsSurface'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { GhostIdWorkspace } from '@/features/identity/GhostIdWorkspace'
+import { FullScreenLockdown } from '@/features/student/FullScreenLockdown'
 import { mockExamConsoleAdapter } from '@/features/student/examConsoleAdapter'
 import { formatDurationSeconds } from '@/lib/format'
 import { browserCaptureProvider } from '@/security/capabilities/captureProtection'
@@ -40,9 +40,10 @@ export function StudentExamPage() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [offlineSim, setOfflineSim] = useState(false)
   const [largeText, setLargeText] = useState(false)
-  const [opticsMode, setOpticsMode] = useState<GhostOpticsMode>('watermarked')
+  const [accessibilityException, setAccessibilityException] = useState(false)
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const incidents = useAegisStore((s) => s.incidents)
 
   const examRegionRef = useRef<HTMLDivElement | null>(null)
 
@@ -114,41 +115,29 @@ export function StudentExamPage() {
     )
   }
 
-  // GhostKill Suspension Lock Screen
+  // GhostKill Full-Screen Containment Layout (outside AppShell/ExamLayout)
   if (studentSession.securityState === 'suspended' || studentSession.securityState === 'under_review') {
+    const latestIncident = incidents.find((i) => i.sessionId === studentSession.sessionId)
     return (
-      <div className="mx-auto max-w-xl py-10">
-        <Card className="border-[#F59E0B]/40">
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <Lock className="h-5 w-5 text-[#F59E0B]" />
-              <div>
-                <CardTitle>Examination Session Paused for Review</CardTitle>
-                <CardDescription>
-                  GhostKill containment active · Session {studentSession.sessionId}
-                </CardDescription>
-              </div>
-            </div>
-            <Badge tone="warning">SUSPENDED</Badge>
-          </CardHeader>
-          <CardContent className="space-y-4 text-xs">
-            <p className="text-[var(--aegis-text-secondary)]">
-              Access to examination questions has been temporarily concealed. All previously saved
-              responses ({Object.keys(studentSession.answers).length} answered) remain preserved.
-            </p>
-            {studentSession.suspensionReason && (
-              <div className="rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3">
-                <span className="text-[var(--aegis-text-muted)]">Recorded Reason: </span>
-                <span className="text-[var(--aegis-text-primary)]">{studentSession.suspensionReason}</span>
-              </div>
-            )}
-            <p className="text-[11px] text-[var(--aegis-text-muted)]">
-              Please remain seated. An assigned invigilator has been notified and must authorize
-              session recovery before you can resume.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <FullScreenLockdown
+        studentSession={studentSession}
+        incidentId={latestIncident?.incidentId}
+        onRequestAssistance={async () => {
+          await getServices().incidents.reportIncident(session, {
+            centreId: studentSession.centreId,
+            hallId: studentSession.hallId,
+            terminalId: studentSession.terminalId,
+            sessionId: studentSession.sessionId,
+            eventType: 'assistance_request',
+            detectionMethod: 'invigilator_report',
+            availableEvidence: 'Candidate requested assistance from GhostKill containment screen.',
+          })
+          pushToast({ title: 'Invigilator Assistance Requested', tone: 'info' })
+        }}
+        onSignOut={async () => {
+          await getServices().auth.logout(session)
+        }}
+      />
     )
   }
 
@@ -523,7 +512,7 @@ export function StudentExamPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
         {/* Question Area */}
         <GhostOpticsSurface
-          mode={opticsMode}
+          mode={accessibilityException ? 'standard' : 'watermarked'}
           examId={studentSession.examId}
           centreId={studentSession.centreId}
           paperId={studentSession.paperId}
@@ -549,17 +538,18 @@ export function StudentExamPage() {
                       Question {currentQuestion.questionNumber} of {questions.length}
                     </h2>
                   </div>
-                  <select
-                    aria-label="GhostOptics rendering mode"
-                    value={opticsMode}
-                    onChange={(e) => setOpticsMode(e.target.value as GhostOpticsMode)}
-                    className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-2 py-1 text-[11px]"
-                  >
-                    <option value="standard">GhostOptics: Standard</option>
-                    <option value="watermarked">GhostOptics: Watermarked</option>
-                    <option value="spatial">GhostOptics: Spatial</option>
-                    <option value="privacy">GhostOptics: Privacy</option>
-                  </select>
+                  <div className="flex items-center gap-2">
+                    <Badge tone="neutral" mono>
+                      Policy: {accessibilityException ? 'Standard (Accessibility)' : 'Watermarked'}
+                    </Badge>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => setAccessibilityException((v) => !v)}
+                    >
+                      {accessibilityException ? 'Restore Policy' : 'Accessibility Exception'}
+                    </Button>
+                  </div>
                 </div>
 
                 <p className={largeText ? 'text-base leading-relaxed' : 'text-sm leading-relaxed'}>

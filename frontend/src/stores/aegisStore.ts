@@ -75,6 +75,7 @@ export interface AegisState {
   auditEvents: AuditEventView[]
   complianceChecks: ComplianceCheckView[]
   toasts: ToastMessage[]
+  notifications: ToastMessage[]
 
   setTheme: (theme: 'dark' | 'light') => void
   setReducedMotion: (v: boolean) => void
@@ -88,6 +89,7 @@ export interface AegisState {
   verifyEvidenceRecord: (evidenceId: string, actor: string) => void
   pushToast: (toast: Omit<ToastMessage, 'id' | 'createdAt'>) => void
   dismissToast: (id: string) => void
+  clearNotifications: () => void
   appendAuditEvent: (
     actorId: string,
     actorRole: RoleId,
@@ -150,6 +152,7 @@ export const useAegisStore = create<AegisState>((set) => ({
   auditEvents: structuredClone(SEED_AUDIT_EVENTS),
   complianceChecks: structuredClone(SEED_COMPLIANCE_CHECKS),
   toasts: [],
+  notifications: [],
 
   setTheme: (theme) => {
     if (typeof window !== 'undefined') {
@@ -166,8 +169,22 @@ export const useAegisStore = create<AegisState>((set) => ({
   },
   setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   setMockLatencyMs: (mockLatencyMs) => set({ mockLatencyMs }),
-  setSession: (session) => set({ session, sessionExpiredFlag: false }),
-  markSessionExpired: () => set({ session: null, sessionExpiredFlag: true }),
+  setSession: (session) =>
+    set({
+      session,
+      sessionExpiredFlag: false,
+      toasts: [],
+      notifications: [],
+      operatorToken: null,
+    }),
+  markSessionExpired: () =>
+    set({
+      session: null,
+      sessionExpiredFlag: true,
+      toasts: [],
+      notifications: [],
+      operatorToken: null,
+    }),
   setOperatorToken: (operatorToken) => set({ operatorToken }),
   addForensicGrant: (grant) =>
     set((state) => ({ forensicGrants: [grant, ...state.forensicGrants] })),
@@ -195,22 +212,21 @@ export const useAegisStore = create<AegisState>((set) => ({
 
   pushToast: (toast) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const entry: ToastMessage = {
+      ...toast,
+      id,
+      createdAt: new Date().toISOString(),
+    }
     set((state) => ({
-      toasts: [
-        {
-          ...toast,
-          id,
-          createdAt: new Date().toISOString(),
-        },
-        ...state.toasts,
-      ].slice(0, 2),
+      toasts: [entry],
+      notifications: [entry, ...state.notifications].slice(0, 20),
     }))
     if (typeof window !== 'undefined') {
       window.setTimeout(() => {
         set((state) => ({
           toasts: state.toasts.filter((t) => t.id !== id),
         }))
-      }, 3500)
+      }, 2800)
     }
   },
 
@@ -218,6 +234,8 @@ export const useAegisStore = create<AegisState>((set) => ({
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
     })),
+
+  clearNotifications: () => set({ notifications: [] }),
 
   appendAuditEvent: (actorId, actorRole, action, entityType, entityId, outcome, detail) =>
     set((state) => {

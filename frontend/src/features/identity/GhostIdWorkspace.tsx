@@ -82,7 +82,7 @@ export function GhostIdWorkspace({
     setFaceLoading(true)
     try {
       const res = await getServices().biometric.verifySimulatedFace(effectiveUserId, simulateFailure)
-      setFaceResult({ ok: res.ok, note: `${res.note} (Confidence: ${Math.round(res.confidence * 100)}%)` })
+      setFaceResult({ ok: res.ok, note: res.note })
       if (res.ok) onVerified?.('face_sim')
     } finally {
       setFaceLoading(false)
@@ -175,8 +175,8 @@ export function GhostIdWorkspace({
               Camera: {cameraStatus.toUpperCase()}
             </Badge>
           </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-2">
-            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[6px] border border-[var(--aegis-border)] bg-[#080D14]">
+          <CardContent className="grid gap-4 md:grid-cols-[1.25fr_1fr]">
+            <div className="relative flex min-h-[240px] aspect-video items-center justify-center overflow-hidden rounded-[6px] border border-[var(--aegis-border)] bg-[#080D14]">
               {cameraStatus === 'ready' ? (
                 <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
               ) : (

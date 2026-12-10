@@ -78,6 +78,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const incidents = useAegisStore((s) => s.incidents)
   const toasts = useAegisStore((s) => s.toasts)
   const dismissToast = useAegisStore((s) => s.dismissToast)
+  const notifications = useAegisStore((s) => s.notifications)
+  const clearNotifications = useAegisStore((s) => s.clearNotifications)
 
   const location = useLocation()
   const navigate = useNavigate()
@@ -87,11 +89,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [cmdQuery, setCmdQuery] = useState('')
   const [demoOpen, setDemoOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [notifOpen, setNotifOpen] = useState(false)
 
   const allowedNav = useMemo(() => {
     if (!session) return []
     return ALL_NAV_ITEMS.filter((item) => canAccessRoute(session.user.role, item.path))
   }, [session])
+
+  const groupedNav = useMemo(() => {
+    const groups = new Map<string, NavItem[]>()
+    for (const item of allowedNav) {
+      const list = groups.get(item.group) ?? []
+      list.push(item)
+      groups.set(item.group, list)
+    }
+    return Array.from(groups.entries())
+  }, [allowedNav])
 
   const filteredCmdNav = useMemo(() => {
     const q = cmdQuery.trim().toLowerCase()
@@ -165,30 +178,39 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-2" aria-label="Role navigation">
-          {allowedNav.map((item) => {
-            const active =
-              location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                title={item.label}
-                onClick={() => setMobileNavOpen(false)}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-xs font-medium transition-colors',
-                  active
-                    ? 'bg-[#2DD4BF]/12 text-[#2DD4BF] border border-[#2DD4BF]/25'
-                    : 'text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] hover:text-[var(--aegis-text-primary)] border border-transparent'
-                )}
-              >
-                <span className="shrink-0">{item.icon}</span>
-                {(!sidebarCollapsed || mobileNavOpen) && (
-                  <span className="truncate">{item.label}</span>
-                )}
-              </Link>
-            )
-          })}
+        <nav className="flex-1 space-y-4 overflow-y-auto px-2 py-3" aria-label="Role navigation">
+          {groupedNav.map(([groupName, items]) => (
+            <div key={groupName} className="space-y-0.5">
+              {(!sidebarCollapsed || mobileNavOpen) && (
+                <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--aegis-text-muted)]">
+                  {groupName}
+                </p>
+              )}
+              {items.map((item) => {
+                const active =
+                  location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    title={item.label}
+                    onClick={() => setMobileNavOpen(false)}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-[5px] border-l-2 px-2.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2DD4BF]/60',
+                      active
+                        ? 'border-l-[#2DD4BF] bg-[#2DD4BF]/12 text-[#2DD4BF]'
+                        : 'border-l-transparent text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] hover:text-[var(--aegis-text-primary)]'
+                    )}
+                  >
+                    <span className="shrink-0">{item.icon}</span>
+                    {(!sidebarCollapsed || mobileNavOpen) && (
+                      <span className="truncate">{item.label}</span>
+                    )}
+                  </Link>
+                )
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-[var(--aegis-border)] p-2.5 text-[11px]">
@@ -255,21 +277,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="hidden sm:inline">Demo Panel</span>
             </Button>
 
-            {canAccessRoute(session.user.role, '/incidents') && (
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => navigate('/incidents')}
-                aria-label="Open incidents"
-              >
-                <Bell className="h-3.5 w-3.5" />
-                {openIncidentsCount > 0 && (
-                  <span className="font-mono-tech rounded-full bg-[#EF4444]/20 px-1.5 text-[10px] text-[#F87171]">
-                    {openIncidentsCount}
-                  </span>
-                )}
-              </Button>
-            )}
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setNotifOpen((v) => !v)}
+              aria-label="Notification centre"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {(notifications.length > 0 || openIncidentsCount > 0) && (
+                <span className="font-mono-tech rounded-full bg-[#38BDF8]/20 px-1.5 text-[10px] text-[#38BDF8]">
+                  {notifications.length + openIncidentsCount}
+                </span>
+              )}
+            </Button>
 
             <button
               type="button"
@@ -343,9 +363,60 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Demo Control Drawer */}
       <DemoControlDrawer open={demoOpen} onClose={() => setDemoOpen(false)} />
 
-      {/* Toast Stack */}
+      {/* Notification Centre Popover */}
+      {notifOpen && (
+        <div
+          role="region"
+          aria-label="Notification centre"
+          className="fixed top-13 right-4 z-50 w-80 rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] p-3 shadow-xl"
+        >
+          <div className="mb-2 flex items-center justify-between border-b border-[var(--aegis-border)] pb-2">
+            <span className="text-xs font-semibold">Notification Centre</span>
+            <div className="flex items-center gap-2">
+              {notifications.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearNotifications}
+                  className="text-[11px] text-[#38BDF8] hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                aria-label="Close notification centre"
+                className="text-[var(--aegis-text-muted)] hover:text-[var(--aegis-text-primary)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          <div className="max-h-64 space-y-1.5 overflow-y-auto text-xs">
+            {notifications.length === 0 ? (
+              <p className="py-4 text-center text-[var(--aegis-text-muted)]">No recent notifications.</p>
+            ) : (
+              notifications.map((n) => (
+                <div
+                  key={n.id}
+                  className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-2.5 py-2"
+                >
+                  <p className="font-medium text-[var(--aegis-text-primary)]">{n.title}</p>
+                  {n.description && (
+                    <p className="mt-0.5 text-[11px] text-[var(--aegis-text-secondary)]">
+                      {n.description}
+                    </p>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Transient Non-Blocking Toast */}
       {toasts.length > 0 && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 flex w-80 -translate-x-1/2 flex-col gap-2">
+        <div className="pointer-events-none fixed top-14 left-1/2 z-50 flex w-80 -translate-x-1/2 flex-col gap-1.5">
           {toasts.map((t) => (
             <div
               key={t.id}

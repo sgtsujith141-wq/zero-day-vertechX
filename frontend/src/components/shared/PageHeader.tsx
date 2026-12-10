@@ -19,13 +19,13 @@ export function PageHeader({ title, subtitle, badge, actions, className }: PageH
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-xl font-semibold tracking-tight text-[var(--aegis-text-primary)]">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--aegis-text-primary)]">
             {title}
           </h1>
           {badge}
         </div>
         {subtitle && (
-          <p className="mt-1 text-xs text-[var(--aegis-text-secondary)]">{subtitle}</p>
+          <p className="mt-1 text-sm text-[var(--aegis-text-secondary)]">{subtitle}</p>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

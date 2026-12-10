@@ -26,6 +26,25 @@ async function demoSwitchToRole(page: Page, username: string) {
   await row.getByRole('button', { name: 'Enter' }).click()
 }
 
+async function loginViaDemoDirectory(page: Page, username: string) {
+  await page.getByRole('button', { name: 'Sign out' }).last().click()
+  await expect(page.getByText('AEGIS ACCESS PORTAL')).toBeVisible()
+  await page.getByRole('button', { name: 'Demo Account Directory', exact: true }).click()
+  const row = page
+    .locator('div')
+    .filter({ has: page.locator('p', { hasText: username }) })
+    .filter({ has: page.getByRole('button', { name: 'Use Account' }) })
+    .last()
+  await row.getByRole('button', { name: 'Use Account' }).click()
+  await page.getByRole('button', { name: /Continue/i }).click()
+  await page.getByRole('button', { name: /Verify Credential/i }).click()
+  const otpBanner = page.getByText(/Development-only OTP:/i)
+  await expect(otpBanner).toBeVisible()
+  const code = (await page.locator('strong', { hasText: /^\d{6}$/ }).textContent()) ?? ''
+  await page.getByPlaceholder('Enter 6-digit OTP').fill(code)
+  await page.getByRole('button', { name: /Verify OTP/i }).click()
+}
+
 test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
   test('1. Authentication portal, OTP validation, role redirection & unauthorized route rejection', async ({
     page,
@@ -230,24 +249,27 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
     await page.getByRole('button', { name: /Offline \(1 queued\)/i }).click()
     await expect(page.getByText('2/18')).toBeVisible()
 
+    // Verify ExamLayout has no Demo Panel or admin sidebar
+    await expect(page.getByTestId('exam-layout')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Demo Panel/i })).toHaveCount(0)
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '09-student-exam-console.png'), fullPage: true })
 
-    // Invigilator suspends SES-C001-001
-    await demoSwitchToRole(page, 'invig.halla')
+    // Sign out of ExamLayout -> login as Invigilator -> suspend SES-C001-001
+    await loginViaDemoDirectory(page, 'invig.halla')
     await page.getByRole('button', { name: /Suspend Session/i }).first().click()
     await expect(page.getByRole('button', { name: /Authorize Recovery/i }).first()).toBeVisible()
 
-    // Student sees calm GhostKill suspension lockdown screen with answers preserved
+    // Student sees full-screen GhostKill containment layout with answers preserved
     await demoSwitchToRole(page, 'CAND-2026-0042')
-    await expect(page.getByText('Examination Session Paused for Review')).toBeVisible()
-    await expect(page.getByText(/2 answered/i)).toBeVisible()
+    await expect(page.getByTestId('ghostkill-lockdown')).toBeVisible()
+    await expect(page.getByText(/2 Preserved Safely/i)).toBeVisible()
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '16-ghostkill-suspension-lockdown.png'),
       fullPage: true,
     })
 
-    // Invigilator authorizes recovery -> Student resumes & submits
-    await demoSwitchToRole(page, 'invig.halla')
+    // Sign out of Lockdown -> Invigilator authorizes recovery -> Student resumes & submits
+    await loginViaDemoDirectory(page, 'invig.halla')
     await page.getByRole('button', { name: /Authorize Recovery/i }).first().click()
 
     await demoSwitchToRole(page, 'CAND-2026-0042')
@@ -258,8 +280,8 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
     await page.getByRole('button', { name: /Confirm Submit/i }).click()
     await expect(page.getByText('Examination Submitted Successfully')).toBeVisible()
 
-    // Forensic Investigator sees propagated incident
-    await demoSwitchToRole(page, 'f.bhattacharya')
+    // Sign out -> Forensic Investigator sees propagated incident
+    await loginViaDemoDirectory(page, 'f.bhattacharya')
     await page.getByRole('link', { name: 'GhostSignal Incidents' }).click()
     await expect(page.getByRole('main').getByText(/INC-2026-0092/i).first()).toBeVisible()
 

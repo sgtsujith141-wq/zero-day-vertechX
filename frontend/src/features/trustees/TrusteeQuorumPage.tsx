@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, KeyRound, ShieldAlert, XCircle } from 'lucide-react'
 import { MetricTile } from '@/components/shared/MetricTile'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -21,6 +21,15 @@ export function TrusteeQuorumPage() {
   const [comment, setComment] = useState('')
   const [pendingDecision, setPendingDecision] = useState<'approve' | 'reject' | null>(null)
   const [loading, setLoading] = useState(false)
+  const [timeGateSatisfied, setTimeGateSatisfied] = useState(false)
+
+  useEffect(() => {
+    const check = () =>
+      setTimeGateSatisfied(Date.now() >= new Date(releaseState.scheduledReleaseAt).getTime())
+    check()
+    const id = window.setInterval(check, 5000)
+    return () => window.clearInterval(id)
+  }, [releaseState.scheduledReleaseAt])
 
   const approvedCount = releaseState.approvals.filter((a) => a.decision === 'approve').length
   const myApproval = releaseState.approvals.find(
@@ -137,6 +146,60 @@ export function TrusteeQuorumPage() {
         </Card>
       )}
 
+      {/* 5-Trustee Threshold Visualization */}
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>3-of-5 Threshold Authorization Graph</CardTitle>
+            <CardDescription>
+              Quorum alone never unlocks release; scheduled release window must also be satisfied.
+            </CardDescription>
+          </div>
+          <Badge tone={approvedCount >= releaseState.quorumRequired ? 'success' : 'warning'}>
+            {approvedCount >= releaseState.quorumRequired ? 'QUORUM REACHED' : 'AWAITING QUORUM'}
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 md:grid-cols-[1fr_auto_220px] items-center">
+            <div className="grid grid-cols-5 gap-2">
+              {releaseState.approvals.map((a) => (
+                <div
+                  key={a.trusteeId}
+                  className={`rounded-[6px] border p-2.5 text-center text-xs ${
+                    a.decision === 'approve'
+                      ? 'border-[#22C55E]/50 bg-[#22C55E]/10'
+                      : a.decision === 'reject'
+                        ? 'border-[#EF4444]/50 bg-[#EF4444]/10'
+                        : 'border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)]'
+                  }`}
+                >
+                  <div className="font-mono-tech text-[11px] font-semibold">T{a.trusteeId}</div>
+                  <div className="mt-1 truncate text-[10px] text-[var(--aegis-text-secondary)]">
+                    {a.decision === 'approve'
+                      ? 'Approved'
+                      : a.decision === 'reject'
+                        ? 'Rejected'
+                        : 'Pending'}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden text-center font-mono-tech text-xs text-[var(--aegis-text-muted)] md:block">
+              ──▶
+            </div>
+            <div className="rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3 text-xs">
+              <p className="font-semibold">Release Gate</p>
+              <p className="mt-1 text-[11px] text-[var(--aegis-text-secondary)]">
+                Quorum: {approvedCount}/{releaseState.quorumRequired}
+              </p>
+              <p className="text-[11px] text-[var(--aegis-text-secondary)]">
+                Time Gate: {timeGateSatisfied ? 'Satisfied' : 'Not Satisfied'}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>5-Trustee Quorum Board</CardTitle>
@@ -185,7 +248,7 @@ export function TrusteeQuorumPage() {
 
       <div className="flex items-center gap-2 text-xs text-[var(--aegis-text-muted)]">
         <ShieldAlert className="h-4 w-4" />
-        <span>Real Shamir/threshold cryptographic share reconstruction is performed only on Member 1 backend HSMs.</span>
+        <span>Cryptographic Shamir share reconstruction and signature verification are enforced by Member 1 backend services.</span>
       </div>
 
       <ReauthModal

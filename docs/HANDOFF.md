@@ -4,6 +4,26 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M4-P4 — Product Design Refinement, ExamLayout, GhostKill Lockdown & Role Isolation · 2026-12-10 · Member 4
+
+**Branch / base commit:** `m4/aegis-frontend` (local milestone commit).
+
+**What changed**
+- Global design system (`styles/index.css`, `PageHeader.tsx`, `AppShell.tsx`): improved WCAG AA contrast tokens, grouped borderless sidebar navigation with distinct active indicator, Notification Centre popover, and single non-blocking transient toast.
+- Two-panel `LoginPortalPage` with custom geometric shield emblem + security pillars; `GhostIdWorkspace` larger viewport and synthetic-only match messaging.
+- Dedicated distraction-free `ExamLayout` for `/student/exam`, full-screen `FullScreenLockdown` GhostKill containment, and policy-enforced `GhostOptics` with supervised accessibility exception.
+- `GhostForgePage` non-truncated bar baseline (`0..320`), `FairnessAnalyticsPage` spread-vs-0.50 chart, `TrusteeQuorumPage` 5-node threshold diagram, and `CentreMonitoringPage` dedicated centre-local operations workspace.
+- Cross-role isolation: `setSession` / `markSessionExpired` / `logout` clear notifications, toasts, `operatorToken`, and React Query cache (`queryClient.clear()`).
+
+**Test commands & actual results**
+- `npm run lint` → `0` errors, `1` warning (`DataTable.tsx` React Compiler notice)
+- `npm run typecheck` → `0` errors
+- `npm test` → `6` test files passed, `26` tests passed
+- `npm run build` → succeeded (`501ms`)
+- `npm run test:e2e` → `3` Playwright browser tests passed (`23.8s`)
+
+---
+
 ## M4-P3 — Aligned Frontend, v1.0.0 Schema Sync, and Playwright Browser QA · 2026-12-10 · Member 4
 
 **Branch / base commit:** `m4/aegis-frontend` branched from `main` (`9c89fa3`).

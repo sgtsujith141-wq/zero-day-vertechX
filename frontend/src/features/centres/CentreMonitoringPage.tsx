@@ -109,8 +109,52 @@ export function CentreMonitoringPage() {
         />
       </div>
 
-      {/* Interactive Matrix Preview (First 50 nodes) */}
-      {!isCentreScoped && (
+      {isCentreScoped && scopedCentres[0] ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] p-4 text-xs space-y-2.5">
+            <h3 className="text-sm font-semibold text-[var(--aegis-text-primary)]">
+              Centre Operations &amp; Hall Profile
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
+                <span className="text-[var(--aegis-text-muted)]">Centre Identity</span>
+                <p className="mt-0.5 font-mono-tech font-semibold">{scopedCentres[0].centreId}</p>
+              </div>
+              <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
+                <span className="text-[var(--aegis-text-muted)]">Assigned Hall</span>
+                <p className="mt-0.5 font-mono-tech font-semibold">HALL-A (Invigilator: Deepak Verma)</p>
+              </div>
+              <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
+                <span className="text-[var(--aegis-text-muted)]">Blind Selection Status</span>
+                <p className="mt-0.5 font-semibold text-[#4ADE80]">Frozen (Leaf Verified)</p>
+              </div>
+              <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
+                <span className="text-[var(--aegis-text-muted)]">Offline Release Status</span>
+                <p className="mt-0.5 font-semibold">{scopedCentres[0].releaseReady ? 'Ready' : 'Standby'}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] p-4 text-xs space-y-2.5">
+            <h3 className="text-sm font-semibold text-[var(--aegis-text-primary)]">
+              Hall-A Terminal Telemetry ({terminals.length} Sampled)
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              {terminals.slice(0, 6).map((t) => (
+                <div
+                  key={t.terminalId}
+                  className="flex items-center justify-between rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-2.5 py-2"
+                >
+                  <span className="font-mono-tech">{t.terminalId}</span>
+                  <Badge tone={t.status === 'suspended' ? 'critical' : t.status === 'offline' ? 'neutral' : 'success'}>
+                    {t.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
         <Card>
           <CardHeader>
             <CardTitle>Interactive Centre Readiness Matrix (Sample 50 of 500)</CardTitle>

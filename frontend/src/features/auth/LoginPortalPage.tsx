@@ -199,16 +199,92 @@ export function LoginPortalPage() {
         </div>
       </header>
 
-      {/* Main Portal Card */}
-      <main className="mx-auto my-8 w-full max-w-xl">
-        {sessionExpiredFlag && (
-          <div className="mb-4 flex items-center gap-2 rounded-[6px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2.5 text-xs text-[#FBBF24]">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Your simulated session expired. Please authenticate again.</span>
-          </div>
-        )}
+      {/* Main Two-Panel Portal */}
+      <main className="mx-auto my-6 grid w-full max-w-5xl gap-0 overflow-hidden rounded-[10px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] shadow-2xl lg:grid-cols-[1.05fr_1fr]">
+        {/* Left Identity & Security Architecture Panel */}
+        <section className="aegis-tech-grid relative hidden flex-col justify-between border-r border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-8 lg:flex">
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <svg
+                width="40"
+                height="40"
+                viewBox="0 0 40 40"
+                fill="none"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <path
+                  d="M20 3L35 9V19C35 28.2 28.6 35.7 20 38C11.4 35.7 5 28.2 5 19V9L20 3Z"
+                  stroke="#2DD4BF"
+                  strokeWidth="1.75"
+                  fill="rgba(45, 212, 191, 0.08)"
+                />
+                <path
+                  d="M20 9L29 13V19.5C29 25.3 25.1 30.2 20 31.8C14.9 30.2 11 25.3 11 19.5V13L20 9Z"
+                  stroke="#38BDF8"
+                  strokeWidth="1.25"
+                />
+                <circle cx="20" cy="20" r="3" fill="#2DD4BF" />
+              </svg>
+              <div>
+                <p className="font-display text-lg font-bold tracking-tight text-[var(--aegis-text-primary)]">
+                  VerteX AEGIS
+                </p>
+                <p className="text-xs text-[var(--aegis-text-secondary)]">
+                  Examination Integrity. From Source to Session.
+                </p>
+              </div>
+            </div>
 
-        <Card className="shadow-xl">
+            <p className="text-sm leading-relaxed text-[var(--aegis-text-secondary)]">
+              Cryptographically verifiable paper distribution, policy-driven access control, and
+              probabilistic leak attribution for high-stakes national assessments.
+            </p>
+
+            <div className="space-y-3 pt-2">
+              <div className="border-l-2 border-[#2DD4BF] pl-3">
+                <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
+                  Identity Resolution
+                </p>
+                <p className="text-xs text-[var(--aegis-text-muted)]">
+                  Role and data scope resolve strictly from authenticated identity — never client-selected.
+                </p>
+              </div>
+              <div className="border-l-2 border-[#38BDF8] pl-3">
+                <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
+                  Device &amp; Session Trust
+                </p>
+                <p className="text-xs text-[var(--aegis-text-muted)]">
+                  Policy-enforced OTP, simulated biometrics, and step-up reauthentication for privileged actions.
+                </p>
+              </div>
+              <div className="border-l-2 border-[var(--aegis-border)] pl-3">
+                <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
+                  Least-Privilege Isolation
+                </p>
+                <p className="text-xs text-[var(--aegis-text-muted)]">
+                  Centre administrators, paper setters, trustees, and candidates see strictly scoped projections.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[var(--aegis-border)] pt-4 text-[11px] text-[var(--aegis-text-muted)]">
+            <span className="font-mono-tech">SCHEMA v1.0.0 · MOCK ADAPTER</span>
+            <span>No external auth or PII stored</span>
+          </div>
+        </section>
+
+        {/* Right Authentication Form Panel */}
+        <section className="flex flex-col justify-center p-6 sm:p-8">
+          {sessionExpiredFlag && (
+            <div className="mb-4 flex items-center gap-2 rounded-[6px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2.5 text-xs text-[#FBBF24]">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>Your simulated session expired. Please authenticate again.</span>
+            </div>
+          )}
+
+          <Card className="border-0 bg-transparent shadow-none">
           <CardHeader className="flex-col items-start gap-2">
             <div className="flex w-full items-center justify-between">
               <Badge tone="intel" mono>
@@ -491,7 +567,8 @@ export function LoginPortalPage() {
               </div>
             )}
           </CardContent>
-        </Card>
+          </Card>
+        </section>
       </main>
 
       <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 border-t border-[var(--aegis-border)] pt-3 text-[11px] text-[var(--aegis-text-muted)]">
