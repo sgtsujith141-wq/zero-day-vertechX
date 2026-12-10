@@ -13,6 +13,9 @@ pycryptodome>=3.20      # Shamir secret sharing (Crypto.Protocol.SecretSharing)
 httpx>=0.27             # time-service / local-server HTTP clients
 segno>=1.6              # QR encoding of the offline release token (pure Python)
 web3>=7,<8              # GhostChain adapter (local Ethereum JSON-RPC)
+pypdf==7.3.1            # untrusted PDF text extraction, run only in a restricted subprocess (D032).
+                        # Pinned: 7.3.1 has no OSV/PyPI advisories (checked 2026-12-10); all 119
+                        # published pypdf advisories are fixed in <= 6.21.4. Review before bumping.
 
 # --- Paper engine (Member 2) ---
 ortools>=9.10

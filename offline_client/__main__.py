@@ -106,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
 
         from .server import create_local_app
         app = create_local_app(Path(a.bundle), Path(a.credential), Path(a.data_dir), central_url=a.central_url)
+        print(f"operator token file (0600): {app.state.operator_token_path}", file=sys.stderr)
         uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
         return 0
     return 2

@@ -41,7 +41,11 @@ Status: `todo` · `doing` · `review` · `done`. Owners update only their own ro
 | Task | Owner | Status |
 |---|---|---|
 | Wire `make_paper_generator()` / `make_fairness_verifier()` → `papers:generate`, gate stays | M1 + M2 | todo |
-| Wire `make_investigator()` → `/leaks` | M1 + M3 | todo |
+| Forensic infrastructure for M3: pypdf intake, release evidence, verified audit snapshots, evidence vault, incident store, adapters (`m1/forensic-integration`) | M1 | done |
+| Wire `make_investigator()` → `/leaks` (adapter ready; returns 501 until M3 merges) | M1 + M3 | blocked on M3 branch |
+| Wire `make_ghostbrain()`; finalise GhostBrain routes (currently 501) | M1 + M3 | blocked on M3 interface |
+| Review M3 tests against R19–R24 acceptance (boundaries, measured edit/decoy %, no forced attribution, honest uncertainty) | M1 | deferred until M3 branch available |
+| Agree `LeakReport.score_kind` (heuristic vs calibrated) additive v1.2.0 | M1 + M3 | proposed |
 | Frontend against live API; R28 acceptance test | M1 + M4 | todo |
 | Docker compose with time_service + hardhat services (verify, not assumed) | M1 | todo |
 

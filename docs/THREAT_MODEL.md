@@ -61,6 +61,28 @@ audit and assignment records.
 13. **Synthetic data:** all papers used so far are SYNTHETIC fixtures. Nothing about paper fairness
     (R03–R09) is demonstrated by M1.
 
+14. **Decryption confirmation is a centre attestation.** A verified `PACKAGE_DECRYPTED` event proves the
+    registered centre key signed it in a consistent chain, not that the centre reported truthfully.
+15. **PDF sandbox:** rlimit address-space limits are not enforced on macOS. The audit-hook sandbox is defence
+    in depth, not a kernel sandbox (no seccomp/namespaces).
+16. **Forensic access:** role tokens are deployment-wide. The evidence vault covers evidence only, not the
+    question DB at rest. In-process M3 code is not isolated from M1 objects.
+17. **Single audit writer per process:** multiple API workers on one database would fork the central chain.
+
+## 4a. Forensic integration threats (addressed)
+| Threat | Control | Test |
+|---|---|---|
+| Malicious PDF (parser bugs, bombs, JS, actions, attachments) | pinned pypdf 7.3.1, `-I` subprocess, rlimits, audit hook, timeout, content sniffing, encrypted rejected | tests/forensics/test_pdf_intake.py |
+| Upload exhaustion | streamed 10 MiB cap (413), 100 pages, bounded text | test_forensic_api.py, test_pdf_intake.py |
+| Cross-exam evidence retrieval | every lookup keyed by (exam, id); answers like not-found; denials logged | test_vault.py, test_forensic_api.py |
+| Evidence tampering / swapping | AES-GCM with AAD over exam/id/hash/metadata; per-item HKDF key; post-decrypt hash check | test_vault.py |
+| Forged / replayed / wrong-context decryption events | ingest verification, idempotent duplicates, full-context checks, raw-DB tampering → invalid | test_release_evidence.py |
+| Treating token issuance as decryption | separate stages and counts; issuance never confirms | test_release_evidence.py |
+| Pre-release question exposure to investigators | state gate + admin-granted, incident-scoped, expiring, audited grants | test_forensic_api.py, test_integration.py |
+| Unauthenticated LAN access to local operator functions | per-centre operator token (0600) | tests/release/test_local_server.py |
+| Secrets in logs/incidents | forbidden-key checks on audit details and incident bodies; no content in custody | test_vault.py, test_incidents.py |
+| Automated punitive action | recommendations stored as advice only; human review required; no mutation handles | test_incidents.py |
+
 ## 5. Out of scope
 Physical exam-hall cheating, candidate impersonation, side channels on local servers, DoS on
 central infrastructure.

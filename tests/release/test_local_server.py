@@ -26,8 +26,25 @@ def _cards(env, cid):
     return json.loads((env.tmp / "data" / "distribution" / EXAM / f"{cid}.admit_cards.SYNTHETIC.json").read_text())
 
 
-def _local(env, cid, **kw):
-    return TestClient(create_local_app(env.bundle_path(cid), env.creds[cid], env.tmp / "local" / cid, **kw))
+def _local(env, cid, *, operator=True, **kw):
+    app = create_local_app(env.bundle_path(cid), env.creds[cid], env.tmp / "local" / cid, **kw)
+    headers = {"X-Operator-Token": app.state.operator_token_path.read_text().strip()} if operator else {}
+    return TestClient(app, headers=headers)
+
+
+def test_operator_functions_require_operator_token(released):
+    cid = "C004"
+    tok = released.system.issue_offline_token(EXAM, cid)["token_b64"]
+    with _local(released, cid, operator=False) as c:
+        for method, path, kw in (("post", "/local/v1/release", {"json": {"token_b64": tok}}),
+                                 ("post", "/local/v1/release/online", {}), ("get", "/local/v1/responses", {}),
+                                 ("post", "/local/v1/connectivity", {"json": {"online": False}}),
+                                 ("get", "/local/v1/audit", {}), ("post", "/local/v1/sync", {})):
+            assert getattr(c, method)(path, **kw).status_code == 401, path
+            assert getattr(c, method)(path, headers={"X-Operator-Token": "guess"}, **kw).status_code == 401, path
+        assert c.get("/local/v1/status").json()["paper_in_memory"] is False  # nothing was released
+    op = (released.tmp / "local" / cid / "operator_token")
+    assert op.stat().st_mode & 0o077 == 0
 
 
 def test_offline_release_sessions_and_shuffle(released):

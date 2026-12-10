@@ -131,6 +131,64 @@ MIGRATIONS: list[tuple[int, str]] = [
             detail TEXT NOT NULL, at TEXT NOT NULL);
         """,
     ),
+    (
+        3,
+        """
+        -- GhostEvidence vault (M1, D033): metadata only; ciphertext lives in data/evidence/blobs.
+        CREATE TABLE evidence_items (
+            evidence_id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, kind TEXT NOT NULL,
+            parent_evidence_id TEXT, sha256 TEXT NOT NULL, media_type TEXT NOT NULL,
+            declared_media_type TEXT, original_size INTEGER NOT NULL, original_name TEXT,
+            collected_at TEXT NOT NULL, submitted_by TEXT NOT NULL, key_version INTEGER NOT NULL,
+            storage_id TEXT NOT NULL UNIQUE, nonce_b64 TEXT NOT NULL UNIQUE, aad_sha256 TEXT NOT NULL);
+        CREATE INDEX evidence_items_exam ON evidence_items(exam_id);
+        CREATE TRIGGER evidence_items_no_update BEFORE UPDATE ON evidence_items
+            BEGIN SELECT RAISE(ABORT, 'evidence records are immutable'); END;
+        CREATE TRIGGER evidence_items_no_delete BEFORE DELETE ON evidence_items
+            BEGIN SELECT RAISE(ABORT, 'evidence records cannot be deleted'); END;
+        CREATE TABLE evidence_incidents (
+            evidence_id TEXT NOT NULL, incident_id TEXT NOT NULL, exam_id TEXT NOT NULL,
+            linked_at TEXT NOT NULL, linked_by TEXT NOT NULL, PRIMARY KEY (evidence_id, incident_id));
+        CREATE TRIGGER evidence_incidents_no_update BEFORE UPDATE ON evidence_incidents
+            BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+        CREATE TRIGGER evidence_incidents_no_delete BEFORE DELETE ON evidence_incidents
+            BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+        CREATE TABLE evidence_custody (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, evidence_id TEXT, exam_id TEXT NOT NULL,
+            operation TEXT NOT NULL, actor TEXT NOT NULL, outcome TEXT NOT NULL, detail TEXT,
+            at TEXT NOT NULL, audit_event_id TEXT);
+        CREATE TRIGGER evidence_custody_no_update BEFORE UPDATE ON evidence_custody
+            BEGIN SELECT RAISE(ABORT, 'custody history is append-only'); END;
+        CREATE TRIGGER evidence_custody_no_delete BEFORE DELETE ON evidence_custody
+            BEGIN SELECT RAISE(ABORT, 'custody history is append-only'); END;
+
+        -- Incident persistence for GhostBrain (M1 storage; M3 logic). Append-only records.
+        CREATE TABLE forensic_incidents (
+            incident_id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, dedup_key TEXT NOT NULL,
+            kind TEXT NOT NULL, summary TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+            UNIQUE (exam_id, dedup_key));
+        CREATE TRIGGER forensic_incidents_no_update BEFORE UPDATE ON forensic_incidents
+            BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+        CREATE TRIGGER forensic_incidents_no_delete BEFORE DELETE ON forensic_incidents
+            BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+        CREATE TABLE forensic_incident_entries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id TEXT NOT NULL, exam_id TEXT NOT NULL,
+            entry_type TEXT NOT NULL, idempotency_key TEXT NOT NULL, body_json TEXT NOT NULL,
+            actor TEXT NOT NULL, at TEXT NOT NULL, UNIQUE (incident_id, idempotency_key));
+        CREATE TRIGGER forensic_incident_entries_no_update BEFORE UPDATE ON forensic_incident_entries
+            BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+        CREATE TRIGGER forensic_incident_entries_no_delete BEFORE DELETE ON forensic_incident_entries
+            BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+
+        -- Explicit, scoped, expiring pre-release investigator access (admin-granted, audited).
+        CREATE TABLE forensic_early_access (
+            grant_id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, incident_id TEXT NOT NULL,
+            scopes TEXT NOT NULL, reason TEXT NOT NULL, granted_by TEXT NOT NULL,
+            granted_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+        CREATE TRIGGER forensic_early_access_no_update BEFORE UPDATE ON forensic_early_access
+            BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+        """,
+    ),
 ]
 
 

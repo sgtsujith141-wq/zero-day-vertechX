@@ -884,10 +884,22 @@ class GhostPaperSystem:
             "approvals": {"valid": sorted(self._valid_approvers(exam_id)) if frozen else [], "required": 3},
             "releases": {"online": sum(r["channel"] == "online" for r in rel),
                          "offline": sum(r["channel"] == "offline" for r in rel)},
+            # 'releases' counts TOKEN ISSUANCE (unchanged for compatibility). Decryption is confirmed
+            # only by verified centre-signed PACKAGE_DECRYPTED events (backend/forensics/reader.py).
+            "release_evidence": self._release_evidence_counts(exam_id),
             "chain": {"configured": self.chain is not None, "anchors": anchors},
             "audit": {"chains": len(self.audit.chains()), "central_chain_ok": self.audit.verify("central-authority").ok},
             "incidents": incidents,
         }
+
+    def _release_evidence_counts(self, exam_id: str) -> dict | None:
+        from backend.forensics.reader import ForensicReader
+        try:
+            rep = ForensicReader.from_system(self).release_evidence(exam_id)
+        except ValueError:  # in-memory database: reader needs a file-backed DB
+            return None
+        return {**rep.counts, "basis": "token_issued counts issuance; decryption_confirmed requires a verified "
+                                      "centre-signed event (centre attestation)"}
 
     def forensic_view(self, exam_id: str) -> dict:
         """INVESTIGATOR-ONLY (M3): paper membership + selected/released/unselected status. No answer keys."""

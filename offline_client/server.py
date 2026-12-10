@@ -19,9 +19,11 @@ Central authority -> THIS server -> candidate terminals on an isolated LAN.
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
+import os
 import random
 import re
 import secrets
@@ -31,7 +33,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -39,6 +41,7 @@ from backend.core.system import centre_request_message, CENTRE_REQUEST_LABEL
 from backend.integrity.audit import ChainWriter
 from backend.schemas.models import AuditAction, AuditEvent, DistributedPaper, ReleaseToken
 from backend.schemas.token_codec import to_base64
+from backend.security.package import package_sha256
 from backend.security.primitives import b64e, ed25519_public_from_private, ed25519_sign
 
 from .edge import CentreCredential, EdgeError, release_locally, token_fingerprint, verify_bundle
@@ -89,6 +92,14 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(str(data_dir / "local.sqlite3"), check_same_thread=False)
+    # Operator credential for centre-staff functions (release, export, connectivity, audit, sync).
+    # Generated once, 0600, never logged; candidates authenticate with their own PIN/session.
+    op_path = data_dir / "operator_token"
+    if not op_path.exists():
+        fd = os.open(op_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(secrets.token_urlsafe(32))
+    operator_token = op_path.read_text().strip()
     db.executescript("""
         CREATE TABLE IF NOT EXISTS audit_local (sequence INTEGER PRIMARY KEY, event_sha256 TEXT NOT NULL,
             body_json TEXT NOT NULL, synced INTEGER NOT NULL DEFAULT 0);
@@ -153,6 +164,12 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         state["paper"] = None  # drop plaintext
 
     app = FastAPI(title=f"Ghost Paper local exam server {vb.centre_id}", lifespan=lifespan)
+    app.state.operator_token_path = op_path
+
+    def operator(x_operator_token: str | None = Header(default=None)) -> None:
+        if not x_operator_token or not hmac.compare_digest(x_operator_token, operator_token):
+            audit(AuditAction.AUTH_REJECTED, stage="local_operator")
+            raise HTTPException(401, "operator authentication required")
 
     @app.middleware("http")
     async def no_store(request: Request, call_next):
@@ -166,14 +183,21 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
             raise HTTPException(409, "paper not released at this centre yet")
         return state["paper"]
 
-    def _accept(paper: DistributedPaper, channel: str, fp: str) -> dict:
+    def _accept(paper: DistributedPaper, channel: str, fp: str, token_text: str) -> dict:
+        raw_sha = hashlib.sha256(base64.b64decode(token_text.strip(), validate=True)).hexdigest()
         state["paper"] = paper
         db.execute("INSERT INTO release_state VALUES (1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
                    "released_at=excluded.released_at, channel=excluded.channel, "
                    "token_fingerprint=excluded.token_fingerprint, paper_id=excluded.paper_id",
                    (_now(), channel, fp, paper.paper_id))
         db.commit()
-        audit(AuditAction.PACKAGE_DECRYPTED, channel=channel, paper_id=paper.paper_id, questions=len(paper.questions))
+        # Non-secret correlation fields (decrypt-evidence/v1, D031). token_raw_sha256 is a hash of a
+        # >=640-bit-entropy token; it lets central match the issued token without ever seeing it here.
+        ctx = vb.package.context
+        audit(AuditAction.PACKAGE_DECRYPTED, evidence_schema="decrypt-evidence/v1", channel=channel,
+              paper_id=paper.paper_id, questions=len(paper.questions), package_id=ctx.package_id,
+              package_sha256=package_sha256(vb.package), merkle_root=vb.commitment.merkle_root_sha256,
+              release_at=ctx.release_at, token_raw_sha256=raw_sha)
         return {"released": True, "paper_id": paper.paper_id, "questions": len(paper.questions), "channel": channel}
 
     @app.get("/local/v1/status")
@@ -187,7 +211,7 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
                 "merkle_root": vb.commitment.merkle_root_sha256,
                 "sessions": db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]}
 
-    @app.post("/local/v1/release")
+    @app.post("/local/v1/release", dependencies=[Depends(operator)])
     def release_offline(body: TokenIn):
         fp = token_fingerprint(body.token_b64)
         try:
@@ -195,9 +219,9 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         except EdgeError as exc:
             audit(AuditAction.INVALID_TOKEN, channel=body.channel, token_fingerprint=fp, reason=str(exc)[:80])
             return JSONResponse(status_code=403, content={"detail": str(exc), "code": "token_rejected"})
-        return _accept(paper, body.channel, fp)
+        return _accept(paper, body.channel, fp, body.token_b64)
 
-    @app.post("/local/v1/release/online")
+    @app.post("/local/v1/release/online", dependencies=[Depends(operator)])
     def release_online():
         if http is None or not state["online"]:
             raise HTTPException(503, "no connectivity to central authority; use the offline token")
@@ -216,7 +240,7 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         except EdgeError as exc:
             audit(AuditAction.INVALID_TOKEN, channel="online", reason=str(exc)[:80])
             return JSONResponse(status_code=403, content={"detail": str(exc), "code": "token_rejected"})
-        return _accept(paper, "online", token_fingerprint(token_b64))
+        return _accept(paper, "online", token_fingerprint(token_b64), token_b64)
 
     @app.post("/local/v1/sessions")
     def login(body: LoginIn):
@@ -300,7 +324,7 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
             audit(AuditAction.CANDIDATE_SESSION, event="submitted", candidate_id=cand, answered=n)
         return {"submitted": True}
 
-    @app.get("/local/v1/responses")
+    @app.get("/local/v1/responses", dependencies=[Depends(operator)])
     def responses_export():
         """Candidate responses only (original labels) — no paper content."""
         rows = db.execute("SELECT s.candidate_id, r.question_id, r.original_label FROM responses r "
@@ -308,17 +332,17 @@ def create_local_app(bundle_path: Path, credential_path: Path, data_dir: Path, *
         return {"exam_id": vb.exam_id, "centre_id": vb.centre_id,
                 "responses": [{"candidate_id": a, "question_id": b, "label": c} for a, b, c in rows]}
 
-    @app.post("/local/v1/connectivity")
+    @app.post("/local/v1/connectivity", dependencies=[Depends(operator)])
     def connectivity(body: ConnectivityIn):
         state["online"] = body.online and http is not None
         audit(AuditAction.CONNECTIVITY_CHANGED, online=state["online"])
         return {"online": state["online"]}
 
-    @app.get("/local/v1/audit")
+    @app.get("/local/v1/audit", dependencies=[Depends(operator)])
     def local_audit():
         return {"events": [json.loads(r[0]) for r in db.execute("SELECT body_json FROM audit_local ORDER BY sequence")]}
 
-    @app.post("/local/v1/sync")
+    @app.post("/local/v1/sync", dependencies=[Depends(operator)])
     def sync():
         return do_sync()
 

@@ -20,8 +20,12 @@
 - Passing the gate does **not** mark R03–R09 implemented. Those need M2's own tests.
 
 ## M3 (leak intelligence) → M1
-- Read central-only data through the investigator endpoints `/forensics/{papers,bank,assignments}`
-  and `/releases`. The audit trail is at `/audit` and is verifiable with `backend.integrity.audit.verify_chain`.
+The full contract is in **`docs/FORENSIC_INTEGRATION.md`**: exact imports, signatures, examples and limitations.
+- `make_investigator()` → `GhostTraceAdapter` → `POST /api/v1/exams/{exam}/leaks`. Returns 501 until M3 merges.
+- `make_ghostbrain()` → `load_ghostbrain(ForensicContext)`. Method signatures are not assumed.
+- Read-only evidence: `ForensicReader.release_evidence()` / `audit_snapshot()` / `checkpoint_verification()`.
+- Evidence storage: `EvidenceVault` (investigator) / `EvidencePort` (GhostBrain: derived artefacts only).
+- Question content is restricted before release; early access needs an admin-granted, incident-scoped grant.
 
 ## Frontend (M4)
 - Generate TypeScript types from `backend/schemas/json/*.v1.json` (schema 1.1.0).
