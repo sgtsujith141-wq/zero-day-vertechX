@@ -25,9 +25,12 @@ from backend.schemas.models import (
 
 from .fingerprints import FingerprintAssessment
 from .matching import DetailedItemMatch
+from .normalization import contradicts_bank
 from .uncertainty import (
+    PAPER_SCORE_METHOD,
+    SETTER_SCORE_METHOD,
     StatisticalModelConfig,
-    posterior_credible_interval,
+    heuristic,
     softmax_log_scores,
 )
 
@@ -59,8 +62,9 @@ class AttributionOutcome:
     supporting_evidence: tuple[str, ...]
     conflicting_evidence: tuple[str, ...]
     limitations: tuple[str, ...]
-    unknown_posterior: float
-    fabricated_posterior: float
+    # Uncalibrated heuristic ranking scores of the unknown / fabricated hypotheses (NOT probabilities).
+    unknown_source_score: float
+    fabricated_source_score: float
     weights: FrequencyWeights
 
 
@@ -163,12 +167,20 @@ class SourceAttributionEngine:
         ordered_leak_qids: list[str] = []
         decoy_or_unmatched = 0
         total_unique_items = 0
+        altered_items: list[str] = []
 
         for m in matches:
             if m.duplicate_of_index is not None:
                 continue
             total_unique_items += 1
-            if m.match_type in (LeakItemMatchType.EXACT, LeakItemMatchType.EDITED) and m.question_id:
+            if (m.match_type in (LeakItemMatchType.EXACT, LeakItemMatchType.EDITED) and m.question_id
+                    and contradicts_bank(m.meaningful_changes)):
+                # A value/negation/operator change makes it a DIFFERENT question (possible decoy): it is
+                # reported as conflicting evidence and never used as evidence for the original's paper (D048).
+                decoy_or_unmatched += 1
+                altered_items.append(f"item {m.item_index} resembles {m.question_id} but "
+                                     f"{', '.join(m.meaningful_changes)}")
+            elif m.match_type in (LeakItemMatchType.EXACT, LeakItemMatchType.EDITED) and m.question_id:
                 if m.question_id not in seen_qids:
                     seen_qids.add(m.question_id)
                     unique_matched.append(m)
@@ -189,10 +201,13 @@ class SourceAttributionEngine:
 
         supporting: list[str] = []
         conflicting: list[str] = list(fingerprints.conflicting_claims)
+        if altered_items:
+            conflicting.append(f"{len(altered_items)} item(s) resemble bank questions with meaningful changes "
+                               f"and were excluded from attribution: " + "; ".join(altered_items[:5]))
         competing: list[str] = []
         limitations: list[str] = [
             "Release records (actually decrypted/disseminated vs merely selected/assigned) are not in the Phase 1 contract; selected papers are treated as candidate exposure only.",
-            "Attribution posteriors are conditional on the supplied candidate papers and synthetic statistical priors, not calibrated real-world probabilities.",
+            "Attribution values are uncalibrated heuristic ranking scores (score_kind=heuristic_score), conditional on the supplied candidate papers and synthetic priors; they are not probabilities, carry no credible interval, and are not evidence of individual guilt.",
         ]
         if fingerprints.notes:
             limitations.extend(fingerprints.notes)
@@ -208,8 +223,9 @@ class SourceAttributionEngine:
                 supporting_evidence=(f"{num_matched}/{total_items} unique items matched the question bank.",),
                 conflicting_evidence=tuple(conflicting),
                 limitations=tuple(limitations),
-                unknown_posterior=0.15 if num_matched == 0 else 0.55,
-                fabricated_posterior=0.85 if num_matched == 0 else 0.45,
+                # fixed heuristic scores for the short-circuit (no hypothesis ranking was run)
+                unknown_source_score=0.15 if num_matched == 0 else 0.55,
+                fabricated_source_score=0.85 if num_matched == 0 else 0.45,
                 weights=weights,
             )
 
@@ -221,6 +237,10 @@ class SourceAttributionEngine:
             for qid in set(p.question_ids):
                 if qid in matched_qids:
                     qid_to_papers[qid].append(p)
+
+        mean_w = (sum(weights.candidate_weights.get(q, 1.0) for q in matched_qids) / len(matched_qids)
+                  if matched_qids else 1.0)
+        unexplained_cost = self.config.unexplained_penalty_scale * mean_w
 
         # Score every candidate paper with >= 1 matched question
         paper_qsets: dict[str, set[str]] = {}
@@ -241,7 +261,7 @@ class SourceAttributionEngine:
             fp_bonus = 1.5 if p.paper_id in fingerprints.verified_paper_ids else 0.0
             # Penalize unexplained matched items outside paper
             unexplained = num_matched - len(pset)
-            paper_scores[p.paper_id] = w_cov + order_bonus + sel_prior + fp_bonus - 0.85 * unexplained
+            paper_scores[p.paper_id] = w_cov + order_bonus + sel_prior + fp_bonus - unexplained_cost * unexplained
 
         # Shortlist top-K papers for mixed-source search (avoids 1500 choose 3)
         top_k_pids = [
@@ -271,7 +291,7 @@ class SourceAttributionEngine:
                 w_cov = sum(weights.candidate_weights.get(q, 1.0) for q in union_q)
                 unexplained = num_matched - len(union_q)
                 penalty = self.config.complexity_penalty_per_paper * (k - 1)
-                coalition_scores[comb] = w_cov - 0.85 * unexplained - penalty
+                coalition_scores[comb] = w_cov - unexplained_cost * unexplained - penalty
 
         # Setter-memory hypotheses
         setter_qids: dict[str, set[str]] = defaultdict(set)
@@ -288,7 +308,7 @@ class SourceAttributionEngine:
             w_cov = sum(weights.candidate_weights.get(q, 1.0) for q in sqids)
             unexplained = num_matched - len(sqids)
             enrichment_bonus = 2.0 if len(sqids) > MAX_QUESTIONS_PER_SETTER_PER_PAPER and len(sqids) > best_single_cov else -1.5
-            setter_scores[sid] = w_cov - 0.85 * unexplained + enrichment_bonus
+            setter_scores[sid] = w_cov - unexplained_cost * unexplained + enrichment_bonus
 
         # Combine all hypotheses into softmax posterior
         hyp_logs: dict[str, float] = {}
@@ -347,15 +367,13 @@ class SourceAttributionEngine:
             else:
                 p_post = posteriors.get(f"single:{pid}", 0.0)
             p_post = round(max(0.0, min(1.0, p_post)), 6)
-            ci = posterior_credible_interval(p_post, float(max(num_matched, 2)), z=self.config.credible_z)
             paper_attributions.append(
                 PaperAttribution(
                     paper_id=pid,
                     centre_ids=sorted(set(paper_to_centres.get(pid, []))),
                     matched_question_count=len(pset),
                     unique_evidence_count=unique_ev,
-                    posterior=p_post,
-                    credible_interval=ci,
+                    **heuristic(p_post, PAPER_SCORE_METHOD),
                 )
             )
 
@@ -367,7 +385,7 @@ class SourceAttributionEngine:
                 SetterAttribution(
                     setter_id=sid,
                     matched_question_count=len(sqids),
-                    posterior=s_post,
+                    **heuristic(s_post, SETTER_SCORE_METHOD),
                 )
             )
 
@@ -384,9 +402,22 @@ class SourceAttributionEngine:
         if decoy_or_unmatched > 0:
             conflicting.append(f"{decoy_or_unmatched}/{total_items} unique items were decoys or unmatched.")
 
-        for k, v in sorted(posteriors.items(), key=lambda kv: -kv[1])[:4]:
-            competing.append(f"{k}: posterior={v:.3f}")
+        # Competing explanations: the top 4 overall PLUS the best hypothesis of every family that was evaluated
+        # (single / mixed / setter / unknown / fabricated), so a reviewer always sees the alternatives (D048).
+        ranked = sorted(posteriors.items(), key=lambda kv: (-kv[1], kv[0]))
+        shown = [k for k, _ in ranked[:4]]
+        for family in ("single:", "mixed:", "setter:", "unknown", "fabricated"):
+            best_of_family = next((k for k, _ in ranked if k.startswith(family)), None)
+            if best_of_family is not None and best_of_family not in shown:
+                shown.append(best_of_family)
+        for k in shown:
+            competing.append(f"{k}: heuristic_score={posteriors[k]:.3f} (uncalibrated)")
 
+        if source_class == LeakSourceClass.SETTER_MEMORY:
+            limitations.append(
+                "Setter-memory hypothesis: the matched items share one setter's portfolio. Authorship is not proof "
+                "of disclosure; anyone with access to that portfolio (reviewers, moderators, co-setters, systems) is a "
+                "competing explanation, and no individual is identified as responsible.")
         if source_class == LeakSourceClass.INCONCLUSIVE:
             overall_conf = round(min(0.49, best_post), 4)
         else:
@@ -401,7 +432,7 @@ class SourceAttributionEngine:
             supporting_evidence=tuple(supporting),
             conflicting_evidence=tuple(conflicting),
             limitations=tuple(limitations),
-            unknown_posterior=round(posteriors.get("unknown", 0.0), 6),
-            fabricated_posterior=round(posteriors.get("fabricated", 0.0), 6),
+            unknown_source_score=round(posteriors.get("unknown", 0.0), 6),
+            fabricated_source_score=round(posteriors.get("fabricated", 0.0), 6),
             weights=weights,
         )

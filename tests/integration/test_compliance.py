@@ -23,6 +23,9 @@ def test_statuses_are_live_and_honest(tmp_path):
     # M2 requirements are implemented, but this exam uses SYNTHETIC fixtures -> live check FAILS (never passes)
     for rid in ("R03", "R04", "R05", "R06", "R07", "R08", "R09"):
         assert by[rid].status.value == "fail" and "not GhostForge" in by[rid].measured_value, rid
-    for rid in ("R19", "R24", "R28"):
-        assert by[rid].status.value == "pending"
+    # R19-R24: implemented on independent synthetic acceptance evidence (D048); labelled synthetic, never "real-world"
+    for rid in ("R19", "R20", "R21", "R22", "R23", "R24"):
+        assert by[rid].status.value == "pass" and "Synthetic only" in by[rid].evidence, rid
+        assert by[rid].test_ref.endswith("test_acceptance_r19_r24.py")
+    assert by["R28"].status.value == "pending"
     assert res.overall_status.value == "fail"

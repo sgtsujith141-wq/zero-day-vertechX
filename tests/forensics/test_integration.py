@@ -101,9 +101,9 @@ def test_ghostbrain_loader_refuses_synthetic_defaults(tmp_path, monkeypatch):
         load_ghostbrain(ctx)
 
 
-def test_real_ghostbrain_binds_to_m1_context_and_routes_stay_unavailable(tmp_path):
+def test_real_ghostbrain_binds_to_m1_context_and_refuses_synthetic(tmp_path):
     """M3 a9dd666: make_ghostbrain(context=...) returns the context-bound production service (no synthetic
-    data, no local store). HTTP routes stay 501 until M1 wires authenticated GhostBrain routes."""
+    data, no local store). HTTP routes are wired in D047 (tests/forensics/test_ghostbrain_api.py)."""
     import importlib
     mod = importlib.import_module("backend.leak_intelligence.brain.orchestrator")
     if not hasattr(mod, "make_ghostbrain"):

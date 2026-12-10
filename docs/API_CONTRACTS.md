@@ -156,3 +156,10 @@ Errors (`{detail, code}`):
 
 The new routes `assessments`, `hypotheses` and `security-events` need M4's agreement before frontend use.
 
+### Schema v1.2.0 in forensic responses (D046/D048)
+- `POST /leaks` → `report` and `POST /incidents/{id}/correlate` → `report` are `LeakReport` v1.2.0 with `score_kind: "heuristic_score"`. Every attribution carries `heuristic_score {value, method, calibration_status: "uncalibrated"}`; there is no posterior and no credible interval.
+- `ranked_hypotheses[].score_kind` is `"heuristic_score"`.
+- Items whose value, negation or operator differs from the nearest bank question are published as `match_type: "decoy"` with `question_id: null`.
+- `audit_verification` in GhostBrain responses is a bounded projection: per-event results become counts by status plus a sample of non-verified entries, and `snapshot_sha256` is kept for verification.
+- Frontend contract, workflow, error codes and visibility rules: docs/FRONTEND_INTEGRATION.md.
+

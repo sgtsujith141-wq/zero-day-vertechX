@@ -1,6 +1,6 @@
 # Shared schema v1.2.0 — uncertainty contract (D046)
 
-Approved by M3 (2026-12-10). Branch `m1/schema-v1.2.0`. **Breaking.** Every contract object now carries `schema_version: "1.2.0"`, and v1.1.0 payloads are rejected (strict, `extra="forbid"`).
+Approved by M3 (2026-12-10). Introduced on `m1/schema-v1.2.0`; merged into `m3/ghostbrain` (8acabde) and `m1/final-integration`. **Breaking.** Every contract object now carries `schema_version: "1.2.0"`, and v1.1.0 payloads are rejected (strict, `extra="forbid"`).
 
 ## What changed
 | Model | v1.1.0 | v1.2.0 |
@@ -19,7 +19,19 @@ Validation rules:
 
 Tests: `tests/test_uncertainty_contract.py`. Schemas: `backend/schemas/json/*.v1.json`; fixture `tests/fixtures/leak_report.json`.
 
-## M3 (GhostTrace / GhostBrain) — required before merging
+## Migration status (2026-12-10, `m1/final-integration`, D048): COMPLETE
+All five items below are done:
+- `attribution.py` and `reporting.py` emit `heuristic_score` only.
+- `LeakReport.score_kind = heuristic_score`.
+- The evidence bundle carries `score_kind`, `calibration_status` and `unknown_source_heuristic_score` / `fabricated_source_heuristic_score`. The old `*_posterior` fields are gone.
+- `benchmark.py` and `brain/production.py` read scores through `uncertainty.attribution_score()`.
+- GhostBrain hypotheses report `score_kind: "heuristic_score"`.
+- Tests assert the new contract in the report, the vaulted bundle, `/leaks` and `/incidents/{id}/correlate`.
+- The `adapter_mode` assertions were fixed in 3825eb2.
+
+The rest of this section is the original migration brief, kept for history.
+
+## M3 (GhostTrace / GhostBrain) — required before merging (original brief)
 With v1.2.0, 29 of 80 `tests/leak_intelligence` tests fail. All fail with the same cause: v1.1.0 attribution fields → `extra_forbidden`. Measured on this branch, without M3's code changed.
 1. `backend/leak_intelligence/attribution.py` (~L350–371):
    ```python

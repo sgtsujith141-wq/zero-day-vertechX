@@ -211,6 +211,10 @@ def test_leaks_endpoint_with_real_ghosttrace_when_merged(post):
     j = r.json()
     assert j["adapter_mode"] == "investigate_forensic_details"
     assert j["evidence_bundle_id"] and "detailed_matches" not in r.text  # bundle vaulted, not returned
+    assert report.score_kind.value == "heuristic_score" and report.paper_attributions  # schema v1.2.0 (D046)
+    assert all(a.heuristic_score.calibration_status == "uncalibrated" and a.calibrated_posterior is None
+               for a in [*report.paper_attributions, *report.setter_attributions])
+    assert '"posterior"' not in r.text and "credible_interval" not in r.text
     m = c.get(f"/api/v1/exams/{EXAM}/evidence/{j['evidence_bundle_id']}", headers=c.h["investigator"])
     assert m.status_code == 200 and items[0] not in m.text  # metadata only, no content
     # bundle preserved + encrypted: only the investigator may read content, with a stated purpose

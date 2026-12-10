@@ -151,3 +151,25 @@ def test_concurrent_index_cache_requests_keep_exam_content_isolated() -> None:
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         assert all(executor.map(match_exact, requests))
+
+
+def test_number_extraction_ignores_digits_inside_identifiers_and_missing_values_do_not_contradict() -> None:
+    from backend.leak_intelligence.normalization import build_normalized_item, contradicts_bank, detect_meaningful_changes
+
+    assert build_normalized_item("alt_63 units and x12, value 7", item_index=0).numbers == ("7",)
+    assert build_normalized_item("value -4 and 10% of 5kg", item_index=0).numbers == ("-4", "10%", "5kg")
+    bank = build_normalized_item("Given 63 units and a factor of 7, evaluate it", item_index=0)
+    garbled = build_normalized_item("Given alt_63 units and a factor of 7, evaluate it", item_index=0)
+    changed = build_normalized_item("Given 64 units and a factor of 7, evaluate it", item_index=0)
+    assert detect_meaningful_changes(garbled, bank) == ("numeric_value_missing",)
+    assert not contradicts_bank(detect_meaningful_changes(garbled, bank))
+    assert detect_meaningful_changes(changed, bank) == ("numeric_or_unit_changed",)
+    assert contradicts_bank(detect_meaningful_changes(changed, bank))
+
+
+def test_dotted_values_are_fully_extracted_so_changes_inside_them_are_detected() -> None:
+    from backend.leak_intelligence.normalization import build_normalized_item, contradicts_bank, detect_meaningful_changes
+
+    bank = build_normalized_item("What is the broadcast address of host 74.160.176.112/26 in this subnet?", item_index=0)
+    leak = build_normalized_item("What is the broadcast address of host 74.160.186.112/26 in this subnet?", item_index=0)
+    assert contradicts_bank(detect_meaningful_changes(leak, bank))

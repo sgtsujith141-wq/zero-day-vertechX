@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any, Sequence
 
 from backend.schemas.canonical import canonical_sha256
-from backend.schemas.models import LeakItemMatchType, LeakReport, LeakSubmission
+from backend.schemas.models import LeakItemMatch, LeakItemMatchType, LeakReport, LeakSubmission, ScoreKind
 
 from .attribution import AttributionOutcome
 from .exposure import ExposureReport
 from .fingerprints import FingerprintAssessment
 from .matching import DetailedItemMatch
+from .normalization import contradicts_bank
+from .uncertainty import SOURCE_SCORE_METHOD
 
 ALGORITHM_VERSION = "ghosttrace-v1.0.0"
 
@@ -27,8 +30,12 @@ class ForensicEvidenceBundle:
     original_evidence_sha256: str
     source_class: str
     overall_confidence: float
-    unknown_posterior: float
-    fabricated_posterior: float
+    # schema v1.2.0 (D046): every score in the bundle is an uncalibrated heuristic ranking score
+    score_kind: str
+    calibration_status: str
+    unknown_source_heuristic_score: float
+    fabricated_source_heuristic_score: float
+    source_score_method: str
     supporting_evidence: tuple[str, ...]
     conflicting_evidence: tuple[str, ...]
     competing_explanations: tuple[str, ...]
@@ -44,7 +51,8 @@ class ForensicEvidenceBundle:
         lines = [
             f"GhostTrace Forensic Report ({self.report_id}) | Exam: {self.exam_id} | Leak: {self.leak_id}",
             f"Algorithm: {self.algorithm_version} | Evidence SHA-256: {self.original_evidence_sha256}",
-            f"Classification: {self.source_class} (overall_confidence={self.overall_confidence:.3f})",
+            f"Classification: {self.source_class} (overall_confidence={self.overall_confidence:.3f}; "
+            f"scores are {self.score_kind}, {self.calibration_status})",
             f"Supporting: {'; '.join(self.supporting_evidence) or 'None'}",
             f"Conflicting: {'; '.join(self.conflicting_evidence) or 'None'}",
             f"Competing explanations: {'; '.join(self.competing_explanations) or 'None'}",
@@ -53,6 +61,29 @@ class ForensicEvidenceBundle:
             f"Limitations: {'; '.join(self.limitations)}",
         ]
         return "\n".join(lines)
+
+
+def _altered(m: DetailedItemMatch) -> bool:
+    return contradicts_bank(m.meaningful_changes) and m.match_type in (LeakItemMatchType.EXACT, LeakItemMatchType.EDITED)
+
+
+def _public_match(m: DetailedItemMatch) -> LeakItemMatch:
+    """Contract projection. An item whose value/negation/operator differs from its nearest bank question is NOT
+    that question: it is published as a likely decoy with no question id (D048). The nearest question and the
+    detected changes stay in the vaulted ForensicEvidenceBundle for authorised investigators."""
+    c = m.to_contract()
+    if _altered(m):
+        return c.model_copy(update={"match_type": LeakItemMatchType.DECOY, "question_id": None})
+    return c
+
+
+def report_id_for(leak_id: str) -> str:
+    """Deterministic, collision-resistant report id (<= 64 chars). Short ids stay readable; long ids are
+    hashed instead of truncated (truncation made distinct leaks sharing a 61-char prefix collide)."""
+    rid = f"LR-{leak_id}"
+    if len(rid) <= 64:
+        return rid
+    return "LR-H-" + hashlib.sha256(leak_id.encode("utf-8")).hexdigest()[:40]
 
 
 def build_leak_report(
@@ -66,13 +97,13 @@ def build_leak_report(
     generated_at: str | None = None,
 ) -> tuple[LeakReport, ForensicEvidenceBundle]:
     """Assemble a contract-valid LeakReport and internal ForensicEvidenceBundle."""
-    contract_matches = [m.to_contract() for m in detailed_matches]
+    contract_matches = [_public_match(m) for m in detailed_matches]
     unique_items = [m for m in detailed_matches if m.duplicate_of_index is None]
-    decoy_count = sum(1 for m in unique_items if m.match_type == LeakItemMatchType.DECOY)
+    decoy_count = sum(1 for m in unique_items if m.match_type == LeakItemMatchType.DECOY or _altered(m))
     decoy_frac = round(decoy_count / max(len(unique_items), 1), 6)
 
     ts = generated_at or leak.received_at
-    report_id = f"LR-{leak.leak_id}"[:64]
+    report_id = report_id_for(leak.leak_id)
 
     # Deterministic evidence hash over canonical summary + original evidence hash
     evidence_payload = {
@@ -98,6 +129,7 @@ def build_leak_report(
         setter_attributions=list(attribution.setter_attributions),
         overall_confidence=attribution.overall_confidence,
         method=ALGORITHM_VERSION,
+        score_kind=ScoreKind.HEURISTIC_SCORE,
         limitations=list(attribution.limitations),
         evidence_sha256=computed_evidence_sha,
     )
@@ -110,8 +142,11 @@ def build_leak_report(
         original_evidence_sha256=evidence_sha256,
         source_class=attribution.source_class.value,
         overall_confidence=attribution.overall_confidence,
-        unknown_posterior=attribution.unknown_posterior,
-        fabricated_posterior=attribution.fabricated_posterior,
+        score_kind=ScoreKind.HEURISTIC_SCORE.value,
+        calibration_status="uncalibrated",
+        unknown_source_heuristic_score=attribution.unknown_source_score,
+        fabricated_source_heuristic_score=attribution.fabricated_source_score,
+        source_score_method=SOURCE_SCORE_METHOD,
         supporting_evidence=attribution.supporting_evidence,
         conflicting_evidence=attribution.conflicting_evidence,
         competing_explanations=attribution.competing_explanations,

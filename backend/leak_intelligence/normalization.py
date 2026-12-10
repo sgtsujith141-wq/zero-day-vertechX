@@ -6,6 +6,8 @@ identifiers while stripping harmless numbering/formatting differences.
 
 from __future__ import annotations
 
+from collections import Counter
+
 import hashlib
 import re
 import unicodedata
@@ -23,7 +25,7 @@ _LEADING_NUM_RE = re.compile(
 )
 _OPTION_PREFIX_RE = re.compile(r"(?m)^\s*\(?([A-Da-d])\)?[\.\):]\s+")
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_]+(?:['’-][A-Za-z0-9_]+)?|<=|>=|!=|==|[+\-*/=<>^%]")
-_NUMBER_RE = re.compile(r"(?<![A-Za-z_])-?\d+(?:\.\d+)?(?:\s*(?:km|m|cm|mm|kg|g|mg|s|ms|hz|khz|mhz|v|a|w|j|k|c|%))?", re.IGNORECASE)
+_NUMBER_RE = re.compile(r"(?<![A-Za-z_0-9])-?\d+(?:\.\d+)?(?:\s*(?:km|m|cm|mm|kg|g|mg|s|ms|hz|khz|mhz|v|a|w|j|k|c|%)(?![A-Za-z]))?", re.IGNORECASE)
 _OPERATOR_RE = re.compile(r"<=|>=|!=|==|[+\-*/=<>^%]")
 
 NEGATION_WORDS = frozenset({
@@ -154,7 +156,18 @@ def detect_meaningful_changes(leak_item: NormalizedItem, bank_item: NormalizedIt
     if leak_item.negations != bank_item.negations:
         flags.append("negation_changed")
     if leak_item.numbers != bank_item.numbers:
-        flags.append("numeric_or_unit_changed")
+        # A value present in the leak but not in the bank item contradicts it (a different question / decoy).
+        # A value that is merely missing or garbled in transcription does not (D048).
+        extra = Counter(leak_item.numbers) - Counter(bank_item.numbers)
+        flags.append("numeric_or_unit_changed" if extra else "numeric_value_missing")
     if leak_item.operators != bank_item.operators:
         flags.append("operator_changed")
     return tuple(flags)
+
+
+CONTRADICTING_CHANGES = frozenset({"negation_changed", "numeric_or_unit_changed", "operator_changed"})
+
+
+def contradicts_bank(changes) -> bool:
+    """True if a detected change means the leaked item is a different question from its nearest bank item."""
+    return any(c in CONTRADICTING_CHANGES for c in changes)

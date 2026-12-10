@@ -10,7 +10,7 @@ from backend.schemas.models import LeakItemMatchType, LeakSourceClass
 
 from .investigator import GhostTraceInvestigator
 from .simulator import SyntheticExamWorld, generate_synthetic_case, generate_synthetic_world
-from .uncertainty import compute_ece_and_brier
+from .uncertainty import attribution_score, compute_ece_and_brier
 
 DEFAULT_BENCHMARK_SCENARIOS = (
     "clean_single_paper",
@@ -51,7 +51,7 @@ class BenchmarkReport:
     brier_score: float
     evaluation_scope: str = "synthetic_generated_cases_only"
     calibration_interpretation: str = (
-        "ECE/Brier are synthetic-set diagnostics; posterior-shaped scores are not calibrated probabilities."
+        "ECE/Brier are synthetic-set diagnostics of the heuristic top score; they do not calibrate it, and published scores stay heuristic_score."
     )
 
 
@@ -111,7 +111,7 @@ def run_benchmark(
                 single_top3 += 1
             if report.paper_attributions:
                 top_pa = report.paper_attributions[0]
-                cal_preds.append((top_pa.posterior, 1 if top_pa.paper_id in gt_pids else 0))
+                cal_preds.append((attribution_score(top_pa), 1 if top_pa.paper_id in gt_pids else 0))
 
         elif case.ground_truth.expected_source_class == "mixed_papers":
             mixed_count += 1

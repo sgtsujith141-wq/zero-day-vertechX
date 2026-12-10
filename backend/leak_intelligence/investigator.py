@@ -174,7 +174,7 @@ class GhostTraceInvestigator:
     def _forensic_context_limitations(inputs: ForensicInputs) -> tuple[str, ...]:
         limitations = [
             "Paper attributions and listed centre_ids are hypotheses about content overlap and assigned exposure, not proof that a centre or person disclosed content.",
-            "Heuristic ranking scores and posterior-shaped fields are not calibrated real-world probabilities; do not interpret them as guilt probabilities.",
+            "Attribution scores are uncalibrated heuristic ranking scores (score_kind=heuristic_score), not calibrated real-world probabilities; do not interpret them as guilt probabilities.",
             "A centre-signed decryption event is an authenticated attestation, not hardware-backed proof of disclosure.",
             "Actor-reported timestamps are untrusted; missing offline synchronization leaves release status uncertain.",
             GhostTraceInvestigator._assignment_verification_limitation(inputs),

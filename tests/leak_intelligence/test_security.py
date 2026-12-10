@@ -63,3 +63,13 @@ def test_malformed_assignments_and_missing_release_records_handled() -> None:
     )
     with pytest.raises(EvidenceIngestionError, match="unknown selected_paper_id"):
         inv.investigate(case.submission, world.bank, world.papers, [bad_assign])
+
+
+def test_report_ids_are_distinct_and_bounded_for_long_leak_ids() -> None:
+    from backend.leak_intelligence.reporting import report_id_for
+
+    a, b = "L" * 61 + "AAA", "L" * 61 + "BBB"          # 64-char ids sharing a 61-char prefix
+    ra, rb = report_id_for(a), report_id_for(b)
+    assert ra != rb and len(ra) <= 64 and len(rb) <= 64
+    assert report_id_for(a) == ra                       # deterministic
+    assert report_id_for("LK-1") == "LR-LK-1"           # short ids unchanged

@@ -82,6 +82,16 @@ def test_real_ghosttrace_adapter_uses_evidence_aware_contract(tmp_path):
     assert bundle["exam_id"] == EXAM
     assert bundle["leak_id"] == leak.leak_id
     assert assignment_limitation in bundle["limitations"]
+    # schema v1.2.0 (D046) in BOTH the returned report and the vaulted (encrypted) bundle
+    report = result["report"]
+    assert report["schema_version"] == "1.2.0" and report["score_kind"] == "heuristic_score"
+    for att in [*report["paper_attributions"], *report["setter_attributions"]]:
+        assert att["score_kind"] == "heuristic_score" and att["calibrated_posterior"] is None
+        assert att["heuristic_score"]["calibration_status"] == "uncalibrated"
+        assert "posterior" not in att and "credible_interval" not in att
+    assert report["paper_attributions"], "a clean 20-item leak must rank at least one source paper"
+    assert bundle["score_kind"] == "heuristic_score" and bundle["calibration_status"] == "uncalibrated"
+    assert not any(k.endswith("_posterior") for k in bundle)
     with pytest.raises(EvidenceForbidden):
         ctx.vault.retrieve(
             EXAM,

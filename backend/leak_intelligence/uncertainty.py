@@ -1,4 +1,10 @@
-"""Explicit statistical uncertainty, posterior, and credible-interval model.
+"""Explicit statistical uncertainty model (internal) and the public score representation (schema v1.2.0, D046).
+
+PUBLIC CONTRACT: every GhostTrace attribution is published as ``score_kind = heuristic_score`` with
+``heuristic_score = {value, method, calibration_status: "uncalibrated"}``. The softmax values below are
+probability-SHAPED internal ranking quantities; they have NOT been calibrated on held-out real data, so they are
+never published as posteriors, probabilities or credible intervals. ``posterior_credible_interval`` and
+``compute_ece_and_brier`` remain internal/benchmark diagnostics only.
 
 Model specification (documented per GhostTrace security & statistical rules):
 - Hypotheses:
@@ -26,6 +32,25 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from backend.schemas.models import HeuristicScore, ScoreKind
+
+PAPER_SCORE_METHOD = "GhostTrace tempered-softmax hypothesis ranking (paper marginal), uncalibrated"
+SETTER_SCORE_METHOD = "GhostTrace tempered-softmax hypothesis ranking (setter portfolio), uncalibrated"
+SOURCE_SCORE_METHOD = "GhostTrace tempered-softmax hypothesis ranking (unknown/fabricated source), uncalibrated"
+
+
+def heuristic(value: float, method: str) -> dict:
+    """Kwargs for a v1.2.0 attribution carrying an uncalibrated heuristic score."""
+    return {"score_kind": ScoreKind.HEURISTIC_SCORE,
+            "heuristic_score": HeuristicScore(value=round(max(0.0, min(1.0, value)), 6), method=method)}
+
+
+def attribution_score(attribution) -> float:
+    """Ranking value of a PaperAttribution/SetterAttribution under either v1.2.0 score kind."""
+    if attribution.score_kind == ScoreKind.CALIBRATED_POSTERIOR:
+        return attribution.calibrated_posterior.probability
+    return attribution.heuristic_score.value
+
 
 @dataclass(frozen=True)
 class StatisticalModelConfig:
@@ -33,7 +58,11 @@ class StatisticalModelConfig:
     complexity_penalty_per_paper: float = 3.2
     unknown_baseline_log_prior: float = -1.5
     fabricated_log_prior: float = -1.0
-    credible_z: float = 1.645  # ~90% credible interval
+    credible_z: float = 1.645  # ~90% credible interval (internal diagnostic only)
+    # Cost of a matched item a hypothesis leaves unexplained, as a multiple of the MEAN evidence weight of the
+    # matched items. Scale-aware (D048): a fixed constant let any coalition covering a few scattered items beat
+    # the unknown hypothesis once item weights grew with the number of papers (3,000 Q / 1,500 papers).
+    unexplained_penalty_scale: float = 1.0
 
 
 def softmax_log_scores(log_scores: dict[str, float], temperature: float = 1.0) -> dict[str, float]:

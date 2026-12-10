@@ -29,6 +29,7 @@ from backend.forensics.vault import (
     EvidenceRecord,
 )
 from backend.leak_intelligence.investigator import GhostTraceInvestigator
+from backend.leak_intelligence.uncertainty import attribution_score
 from backend.schemas.canonical import canonical_sha256
 from backend.schemas.models import AuditAction, LeakReport, LeakSubmission
 
@@ -176,6 +177,36 @@ class ForensicAuditVerificationStatus(AuditVerificationStatus):
             "synchronization_statuses": list(self.synchronization_statuses),
             "release_statuses": list(self.release_statuses),
         }
+
+    def to_bounded_dict(self, sample: int = 25) -> dict[str, Any]:
+        """Bounded projection for persistence and HTTP (D048). Per-event lists grow with the exam (thousands of
+        audit events at 500 centres) and exceeded M1's 64 KiB incident-entry limit. Every independent state is
+        kept; per-event results become counts by status plus a capped sample of the NON-verified ones. The full
+        snapshot stays verifiable through ``snapshot_sha256`` (M1 audit-snapshot route)."""
+        def summarise(entries: tuple[str, ...], ok: str) -> dict[str, Any]:
+            counts: dict[str, int] = {}
+            bad: list[str] = []
+            for e in entries:
+                status = e.rsplit(":", 1)[-1]
+                counts[status] = counts.get(status, 0) + 1
+                if status != ok:
+                    bad.append(e)
+            return {"total": len(entries), "by_status": dict(sorted(counts.items())),
+                    "not_verified_sample": bad[:sample], "not_verified_truncated": max(0, len(bad) - sample)}
+
+        out = self.to_dict()
+        out["event_statuses"] = summarise(self.event_statuses, "verified")
+        out["signature_statuses"] = summarise(self.signature_statuses, "verified")
+        if len(self.release_statuses) > sample:
+            combos: dict[str, int] = {}
+            for e in self.release_statuses:          # "<centre>:<confirmation>:<binding>:<signature>"
+                key = e.split(":", 1)[-1]
+                combos[key] = combos.get(key, 0) + 1
+            out["release_statuses"] = {"total": len(self.release_statuses), "by_status": dict(sorted(combos.items())),
+                                       "sample": list(self.release_statuses[:sample])}
+        out["notes"] = list(self.notes[:sample])
+        out["projection"] = "bounded"
+        return out
 
 
 class ForensicContextAuditAdapter:
@@ -561,7 +592,8 @@ class ProductionGhostBrainService:
         correlation_dict = self._correlation_dict(correlation)
         recommendations_dict = tuple(item.to_dict() for item in recommendations)
         assessment_dict = risk.to_dict()
-        audit_dict = audit_status.to_dict()
+        audit_dict = (audit_status.to_bounded_dict() if hasattr(audit_status, "to_bounded_dict")
+                      else audit_status.to_dict())
         snapshot_digest = canonical_sha256(
             {
                 "report": report.evidence_sha256,
@@ -768,9 +800,10 @@ class ProductionGhostBrainService:
         return tuple(
             {
                 "paper_id": attribution.paper_id,
-                "ranking_score": attribution.posterior,
-                "score_kind": "heuristic",
-                "calibration_status": "uncalibrated",
+                "ranking_score": attribution_score(attribution),
+                "score_kind": attribution.score_kind.value,
+                "calibration_status": (attribution.heuristic_score.calibration_status
+                                       if attribution.heuristic_score is not None else "calibrated"),
                 "supporting_evidence": list(bundle.supporting_evidence),
                 "conflicting_evidence": list(bundle.conflicting_evidence),
                 "competing_explanations": list(bundle.competing_explanations),
@@ -778,7 +811,7 @@ class ProductionGhostBrainService:
             }
             for attribution in sorted(
                 report.paper_attributions,
-                key=lambda item: (-item.posterior, item.paper_id),
+                key=lambda item: (-attribution_score(item), item.paper_id),
             )
         )
 

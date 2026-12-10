@@ -83,6 +83,14 @@ def test_full_workflow_persistence_replay_review_and_redaction(released):
     assert j["status"] == "accepted" and j["incident_id"] == iid and j["executed"] is False
     assert j["report"]["leak_id"] == leak["leak_id"] and j["source_evidence_id"] == ev and j["bundle_evidence_id"]
     assert not any(s in r.text for s in stems)  # matched content stays in the vaulted bundle
+    # schema v1.2.0 (D046) through the GhostBrain route: heuristic scores only, never posteriors
+    assert j["report"]["schema_version"] == "1.2.0" and j["report"]["score_kind"] == "heuristic_score"
+    assert j["report"]["paper_attributions"] and all(
+        a["score_kind"] == "heuristic_score" and a["heuristic_score"]["calibration_status"] == "uncalibrated"
+        for a in j["report"]["paper_attributions"] + j["report"]["setter_attributions"])
+    assert j["ranked_hypotheses"] and all(h["score_kind"] == "heuristic_score" and
+                                          h["individual_guilt_established"] is False for h in j["ranked_hypotheses"])
+    assert '"posterior"' not in r.text and "credible_interval" not in r.text
 
     full = c.get(url, headers=inv).json()
     n_entries = len(full["entries"])
@@ -108,6 +116,15 @@ def test_full_workflow_persistence_replay_review_and_redaction(released):
     assert a["created"] is True and b["created"] is False and a["sequence"] == b["sequence"] and a["executed"] is False
     assert c.post(url + "/reviews", json={**rv, "decision": "cancel_exam"}, headers=adm).status_code == 422
     assert c.post(url + "/reviews", json={**rv, "reviewer": "someone-else"}, headers=adm).status_code == 422
+
+    # restart: a fresh API process on the same data dir sees the same persisted incident and timeline
+    before = c.get(url + "/timeline", headers=inv).json()["timeline"]
+    c.__exit__(None, None, None)
+    c = _client(env)
+    inv, adm = c.h["investigator"], c.h["admin"]
+    assert c.app.state.ghostbrain_status == "available"
+    assert c.get(url + "/timeline", headers=inv).json()["timeline"] == before
+    assert c.post(url + "/reviews", json=rv, headers=adm).json()["created"] is False  # idempotent across restart
 
     # admin view is redacted: no correlation/assessment bodies, no question content
     red = c.get(url, headers=adm)

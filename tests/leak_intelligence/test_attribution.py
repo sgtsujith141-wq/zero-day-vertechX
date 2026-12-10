@@ -5,7 +5,7 @@ from __future__ import annotations
 from backend.core.interfaces import ForensicInvestigator
 from backend.leak_intelligence import make_investigator
 from backend.leak_intelligence.simulator import generate_synthetic_case, generate_synthetic_world
-from backend.schemas.models import LeakSourceClass
+from backend.schemas.models import LeakSourceClass, ScoreKind
 
 
 def test_protocol_conformance() -> None:
@@ -36,8 +36,9 @@ def test_r23_single_paper_leak_has_one_ranked_source() -> None:
     assert report.source_class == LeakSourceClass.SINGLE_PAPER
     expected_source = case.ground_truth.source_paper_ids[0]
     assert report.paper_attributions[0].paper_id == expected_source
+    assert report.score_kind == ScoreKind.HEURISTIC_SCORE
     assert sum(
-        attribution.posterior
+        attribution.heuristic_score.value
         for attribution in report.paper_attributions
         if attribution.paper_id != expected_source
     ) == 0.0
@@ -65,9 +66,18 @@ def test_r24_uncertainty_and_forged_paper_id_conflict() -> None:
         case.submission, world.bank, world.papers, world.assignments
     )
     assert report.paper_attributions[0].paper_id == case.ground_truth.source_paper_ids[0]
-    for pa in report.paper_attributions:
-        lo, hi = pa.credible_interval
-        assert 0.0 <= lo <= pa.posterior <= hi <= 1.0
+    # schema v1.2.0 (D046): uncalibrated heuristic scores only -- no probability, no credible interval
+    assert report.score_kind == ScoreKind.HEURISTIC_SCORE
+    for pa in [*report.paper_attributions, *report.setter_attributions]:
+        assert pa.score_kind == ScoreKind.HEURISTIC_SCORE and pa.calibrated_posterior is None
+        assert pa.heuristic_score.calibration_status == "uncalibrated" and pa.heuristic_score.method
+        assert 0.0 <= pa.heuristic_score.value <= 1.0
+        dumped = pa.model_dump(mode="json")
+        assert "posterior" not in dumped and "credible_interval" not in dumped
+    assert bundle.score_kind == "heuristic_score" and bundle.calibration_status == "uncalibrated"
+    assert "unknown_posterior" not in bundle.to_dict() and "fabricated_posterior" not in bundle.to_dict()
+    assert 0.0 <= bundle.unknown_source_heuristic_score <= 1.0
+    assert any("not probabilities" in lim for lim in report.limitations)
     assert any("Forged/conflicting" in c or "Weak/conflicting" in c for c in bundle.conflicting_evidence)
 
 

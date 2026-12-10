@@ -97,9 +97,68 @@ def load_ghostforge(out_dir: Path):
     return bank, papers, report, groups
 
 
+def _forensic_phase(system, cid: str, rng: random.Random, leak_id: str = "LK-SIM-001") -> dict:
+    """A leak of a RELEASED paper, investigated by the real GhostTrace and production GhostBrain (M3) through
+    M1's ForensicContext / EvidenceVault / IncidentStore. Advisory only: nothing is executed."""
+    from backend.forensics.integration import GhostTraceAdapter, build_forensic_context, load_ghostbrain, load_investigator
+    from backend.forensics.response_auth import authenticated_caller
+    from backend.forensics.vault import Actor
+    from backend.schemas.canonical import canonical_json
+    from backend.schemas.models import LeakSubmission
+
+    out: dict = {}
+    t = time.perf_counter()
+    selected = system._assignments(EXAM)[cid].selected_paper_id
+    bank = system._bank(EXAM)
+    qids = rng.sample(list(system._papers(EXAM)[selected].question_ids), 30)
+    items = [bank[q].content.stem for q in qids] + [
+        f"In the case study about a regional transit timetable, the manager recorded {rng.randint(11, 97)} anomalies. "
+        "Explain which governance control would most likely have prevented the first anomaly." for _ in range(3)]
+    leak = LeakSubmission(leak_id=leak_id, exam_id=EXAM, received_at=utc_now()[:19] + "Z", items=items,
+                          source_description="SYNTHETIC simulated leak: 30 released-paper items + 3 fabricated")
+    inv_actor = Actor("investigator", "sim-investigator")
+    ctx = build_forensic_context(system)
+    ev = ctx.vault.store(EXAM, canonical_json(leak.model_dump(mode="json")), inv_actor,
+                         declared_media_type="application/json", original_name="leak.json")
+    out["leak"] = {"items": len(items), "fabricated_items": 3, "source_centre": cid, "true_paper": selected,
+                   "evidence_id": ev.evidence_id}
+    # step 17: GhostTrace through M1's adapter (the /leaks path)
+    trace = GhostTraceAdapter(load_investigator(), ctx).investigate(EXAM, leak, inv_actor)
+    rep = trace["report"]
+    out["ghosttrace"] = {"adapter_mode": trace["adapter_mode"], "source_class": rep["source_class"],
+                         "score_kind": rep["score_kind"],
+                         "top_paper": rep["paper_attributions"][0]["paper_id"] if rep["paper_attributions"] else None,
+                         "top_paper_correct": bool(rep["paper_attributions"]) and rep["paper_attributions"][0]["paper_id"] == selected,
+                         "source_centre_listed": bool(rep["paper_attributions"]) and cid in rep["paper_attributions"][0]["centre_ids"],
+                         "decoys_published_as_matches": sum(1 for m_ in rep["item_matches"][30:] if m_["question_id"]),
+                         "evidence_bundle_vaulted": bool(trace["evidence_bundle_id"])}
+    # steps 18-20: production GhostBrain over M1 persistence
+    brain = load_ghostbrain(ctx)
+    res = brain.analyze_leak(leak, source_evidence_id=ev.evidence_id, caller=authenticated_caller("investigator", "sim-investigator"),
+                             actor=inv_actor)
+    iid = res.incident_id
+    recs = brain.get_recommendations(EXAM, iid, actor=inv_actor)
+    seq, created = brain.record_human_review(EXAM, iid, decision="needs_more_evidence", idempotency_key="sim-review-1",
+                                             reviewer=Actor("admin", "sim-admin"), comment="simulation review")
+    _, again = brain.record_human_review(EXAM, iid, decision="needs_more_evidence", idempotency_key="sim-review-1",
+                                         reviewer=Actor("admin", "sim-admin"), comment="simulation review")
+    replay = brain.analyze_leak(leak, source_evidence_id=ev.evidence_id,
+                                caller=authenticated_caller("investigator", "sim-investigator"), actor=inv_actor)
+    out["ghostbrain"] = {"service": type(brain).__name__, "status": res.status, "incident_id": iid,
+                         "ranked_hypotheses": len(res.ranked_hypotheses),
+                         "hypothesis_score_kinds": sorted({h["score_kind"] for h in res.ranked_hypotheses}),
+                         "timeline_entries": len(brain.get_timeline(EXAM, iid, actor=inv_actor)),
+                         "recommendations": len(recs), "recommendations_executed": any(r.get("executed") for r in recs
+                                                                                       if isinstance(r, dict)),
+                         "human_review_sequence": seq, "human_review_created": created,
+                         "human_review_replay_created": again, "replay_same_incident": replay.incident_id == iid}
+    out["forensic_s"] = round(time.perf_counter() - t, 2)
+    return out
+
+
 def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500, n_offline: int = 100,
                    superintendent_fraction: float = 0.9, chain=None, seed: int = 2027,
-                   ghostforge_dir: Path | None = None) -> dict:
+                   ghostforge_dir: Path | None = None, forensics: bool = True) -> dict:
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     rng = random.Random(seed)
@@ -317,6 +376,10 @@ def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500,
                         "subprocess_total_s": round(time.perf_counter() - t, 3),
                         "decrypt_ms_mean": round(sum(r.get("decrypt_ms", 0) for r in res["results"]) / max(1, len(res["results"])), 2)}
 
+        # --- steps 16-20: leak -> GhostTrace -> GhostBrain incident -> advisory recommendations -> human review
+        if forensics:
+            m["forensics"] = _forensic_phase(system, online_ids[0], rng)
+
         # --- integrity + audit
         m["assignment_verification"] = system.verify_assignments(EXAM)
         t = time.perf_counter()
@@ -327,6 +390,11 @@ def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500,
         m["checkpoint"] = system.anchor_checkpoint(EXAM, "central-authority")
         m["dashboard"] = {k: v for k, v in system.dashboard(EXAM).items() if k in ("centres", "selection", "releases")}
         m["state"] = system.state(EXAM).value
+        from backend.core.compliance import evaluate
+        comp = evaluate(system, EXAM)
+        m["compliance"] = {"overall": comp.overall_status.value,
+                           "by_status": {st: sorted(c.requirement_id for c in comp.checks if c.status.value == st)
+                                         for st in sorted({c.status.value for c in comp.checks})}}
     finally:
         if ts_proc.poll() is None:
             ts_proc.kill()
@@ -343,6 +411,7 @@ def main() -> int:
     ap.add_argument("--offline", type=int, default=100)
     ap.add_argument("--chain-rpc", help="deploy GhostLedger to this RPC and anchor the root")
     ap.add_argument("--ghostforge-dir", help=f"use a GhostForge export generated with --exam {EXAM}")
+    ap.add_argument("--no-forensics", action="store_true", help="skip steps 16-20 (leak, GhostTrace, GhostBrain)")
     a = ap.parse_args()
     wd = Path(a.workdir)
     if wd.exists() and any(wd.iterdir()):
@@ -353,7 +422,7 @@ def main() -> int:
         from backend.integrity.chain import GhostChain
         chain = GhostChain.deploy(a.chain_rpc, wd / "chain" / "deployment.json")
     m = run_simulation(wd, lead_s=a.lead, n_centres=a.centres, n_offline=a.offline, chain=chain,
-                       ghostforge_dir=a.ghostforge_dir)
+                       ghostforge_dir=a.ghostforge_dir, forensics=not a.no_forensics)
     print(json.dumps(m, indent=2, default=str))
     ok = m["online"]["success_rate"] == 1.0 and m["offline"]["success_rate"] == 1.0
     return 0 if ok else 1

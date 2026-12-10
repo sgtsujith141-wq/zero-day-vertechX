@@ -4,6 +4,82 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-FINAL — M3 takeover and backend consolidation · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+**Branch:** `m1/final-integration`, created from `m3/ghostbrain` @ `8acabde`.
+- That commit contains `3711c36` (GhostBrain HTTP), `28aac11` (schema v1.2.0), `3825eb2` (M3 hardening) and all M2 GhostForge content. Only M2's merge commit `cacf5ca` is not an ancestor, and it adds no files.
+- `m3/ghostbrain` and `m1/phase5-m3-integration` are unchanged as recovery baselines.
+- The uncommitted M1-F1 docs were preserved in `git stash` ("M1-F1 frontend inventory") and carried over.
+
+**What changed**
+- **Schema v1.2.0 migration complete (D046/D048):**
+  - GhostTrace attributions, `LeakReport.score_kind`, the evidence bundle and the GhostBrain hypotheses are all `heuristic_score`, uncalibrated.
+  - No posterior or interval is published anywhere.
+  - Readers use `uncertainty.attribution_score()`.
+- **GhostTrace defects found by a new independent acceptance harness and fixed (D048):** M3's own tests had passed on its simulator.
+  - Fabricated and scattered leaks were attributed to papers. Fixed with a scale-aware unexplained-item cost.
+  - Value-, negation- and operator-changed items counted as evidence. They are now excluded and published as `decoy`.
+  - Number-tokenizer bugs (`alt_63`→`3`, `-4 and`→`-4 a`).
+  - Competing explanations now cover every hypothesis family.
+  - Setter-memory reports carry an "authorship is not proof" caveat.
+  - Report-id truncation collisions.
+- **GhostBrain at exam scale:** the persisted `audit_verification` grew with the number of events (127 KB at 500 centres) and exceeded M1's 64 KiB incident limit. It is now a bounded projection: counts per status, a sample of non-verified entries, separate states kept, and the snapshot hash.
+- **R19–R24 set to implemented** with evidence in docs/GHOSTTRACE_ACCEPTANCE.md, covering development and held-out seeds. **Synthetic only.** R28 stays pending.
+- **`scripts/simulate_release.py`** now runs steps 16–21 in the same run: leak, GhostTrace, production GhostBrain incident, advisory recommendations, idempotent human review, and compliance.
+- **Docs:**
+  - new: FRONTEND_INTEGRATION (v1.2.0 types, incident workflow, error codes, visibility rules, factory signatures) and GHOSTTRACE_ACCEPTANCE;
+  - outdated "501/headless/pending" statements reconciled in INTEGRATION, FORENSIC_INTEGRATION §14, SCHEMA_V1_2_MIGRATION, TASKS, TESTING and API_CONTRACTS.
+
+**Tests (macOS 26.7.3 x86_64, Python 3.12)**
+- Full suite including slow tests: **453 passed, 1 skipped (R28 pending), 0 failed** (547.7 s).
+- `backend.schemas.export --check`: up to date. `tests.render_matrix --check`: in sync. `git diff --check`: clean.
+- Targeted (leak_intelligence + forensics + uncertainty contract): all pass. Before this work, 35 of 196 targeted tests failed on `8acabde`, all from the schema migration.
+- Acceptance: `pytest tests/leak_intelligence/test_acceptance_r19_r24.py`: 6 passed (slow, about 107 s).
+
+**GhostTrace benchmark (synthetic GhostForge world)**
+
+| | Development (66 cases) | Held-out (88 cases) |
+|---|---|---|
+| Matching precision / recall / F1 | 0.9996 / 0.9982 / 0.9989 | 0.9993 / 0.9970 / 0.9981 |
+| Top-1 single-source | 36/36 | 48/48 |
+| Mixed exact source set | 12/12 | 16/16 |
+| Setter attribution | 6/6 | 8/8 |
+| Fabricated with no definitive source | 6/6 | 8/8 |
+| Scattered no-source abstention | 5/6 | 8/8 |
+| False definitive attributions | 1 | 0 |
+| Latency median / p95 | 0.16 / 0.22 s | 0.15 / 0.22 s |
+
+**Full-scale integrated run:** one process, fresh v1.2.0 GhostForge export (`cli generate --exam EX-SIM500 --seed 2026`, 97.9 s), local Hardhat, `--lead 180`, 207.4 s total.
+- 500 centres registered.
+- 3,000 Q / 1,500 papers. Rasch spread 0.399 at −1/0/+1; 500 groups with 0 intra-centre overlap.
+- Selection: 450 by superintendent, 50 by fallback. 500 frozen.
+- Signed Merkle root re-verified; anchored on Hardhat and verified on-chain.
+- Packages distributed. Pre-T release blocked; full trustee+centre collusion before T blocked.
+- Approvals from trustees 1/3/5 (duplicate ignored).
+- Online 400/400 (token 15.6 ms mean, decrypt 5.3 ms). Offline 100/100 in a network-blocked subprocess with the time service stopped (99 B / 132 B tokens).
+- Leak of 30 released items + 3 fabricated:
+  - GhostTrace: `single_paper`, correct top paper and source centre, 0 decoys published as matches, bundle vaulted;
+  - production GhostBrain: incident accepted, 3 hypotheses (`heuristic_score`), 5 recommendations, `executed: false`;
+  - review created, then `created=false` on replay; analysis replay → same incident.
+- Audit: 1,399 events verified; checkpoint anchored.
+- Live compliance: **R01–R27 pass, R28 pending**.
+- The first attempt of this run failed on the 64 KiB limit above. It was fixed, a test was added, and the run was repeated from scratch.
+
+**Platform:** native macOS verified. **Windows ACL and Windows PDF limits are NOT verified** (no Windows machine). The code fails closed (`icacls` failure raises; no rlimits → `sandbox_unavailable` unless explicitly opted in), and simulated-Windows tests pass on macOS. Docker is still only the backend and unverified.
+
+**Not done / blockers**
+- R28: frontend integration (M4).
+- Frontend gaps G1–G11 (docs/FRONTEND_INTEGRATION.md §4), notably G3 (trustee signer) and G4 (superintendent signing route).
+- Windows verification.
+- GhostResponse stays advisory with no HTTP route.
+- Real-world GhostTrace accuracy and calibration are unmeasured.
+
+**Exact next action:** joint M1/M4 frontend session against `m1/final-integration`: agree G3/G4/G7/G8/G9, then implement R28's acceptance test. Do not merge to `main` until the frontend and full product are reviewed.
+
+## M1-F1 — Frontend integration inventory · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/phase5-m3-integration` (v1.1.0). Docs only; no backend, frontend or schema change.
+- `docs/FRONTEND_INTEGRATION.md`: auth mechanisms, all 78 routes (central 62, local 11, time 5; the frontend never calls time), page→endpoint map, gaps G1–G11, CORS/proxy guidance, startup, demo workflow, page test requirements.
+- Blocking for a browser-only demo: G3 (no trustee signer; keys are server-side), G4 (no local selection-signing route). Other gaps: G1/G2 (static role tokens, no sessions), G5 (synthetic rosters), G6 (no setter workflow), G7 (no exam list), G8 (no next-actions), G9 (no per-centre last-sync).
+
 ## M1-G2 — GhostBrain HTTP integration · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 Branch `m1/phase5-m3-integration` (v1.1.0 baseline; schema v1.2.0 was kept separate at that integration point pending M3 migration).
 - `backend/forensics/ghostbrain_api.py` wires M3's real `ProductionGhostBrainService` to 10 routes: the 7 documented ones plus `assessments`, `hypotheses` and `security-events`. Security model in D047; contract in API_CONTRACTS "GhostBrain". `ForensicContext.verify_grant_incident` added.

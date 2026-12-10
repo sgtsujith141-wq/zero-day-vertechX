@@ -12,7 +12,7 @@ from backend.leak_intelligence.brain.policy import (
     RecommendationStatus,
 )
 from backend.leak_intelligence.brain.risk import RiskAssessor, SeverityLevel
-from backend.schemas.models import LeakItemMatch, LeakItemMatchType, LeakReport, LeakSourceClass
+from backend.schemas.models import LeakItemMatch, LeakItemMatchType, LeakReport, LeakSourceClass, ScoreKind
 
 
 def _dummy_report(source_class: LeakSourceClass, conf: float = 0.85, n: int = 20) -> LeakReport:
@@ -39,6 +39,7 @@ def _dummy_report(source_class: LeakSourceClass, conf: float = 0.85, n: int = 20
         method="ghosttrace-v1.0.0",
         limitations=["Synthetic test"],
         evidence_sha256="c" * 64,
+        score_kind=ScoreKind.HEURISTIC_SCORE,
     )
 
 

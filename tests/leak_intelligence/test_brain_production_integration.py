@@ -94,8 +94,9 @@ def test_production_analysis_persists_idempotently_through_m1_after_service_rest
     assert first.report.exam_id == EXAM
     assert first.ranked_hypotheses
     assert all(
-        hypothesis["score_kind"] == "heuristic"
+        hypothesis["score_kind"] == "heuristic_score"  # schema v1.2.0 ScoreKind value (D046)
         and hypothesis["calibration_status"] == "uncalibrated"
+        and "posterior" not in hypothesis and "credible_interval" not in hypothesis
         and hypothesis["individual_guilt_established"] is False
         for hypothesis in first.ranked_hypotheses
     )
@@ -251,3 +252,26 @@ def test_cross_exam_incident_association_is_rejected(tmp_path) -> None:
         )
     assert context.incidents.get(EXAM, incident_id, actor)["exam_id"] == EXAM
     env.system.conn.close()
+
+
+def test_audit_verification_projection_is_bounded_at_exam_scale():
+    """D048: per-event audit statuses for a 500-centre exam exceeded M1's 64 KiB incident-entry limit."""
+    import json
+
+    from backend.forensics.incidents import MAX_BODY
+    from backend.leak_intelligence.brain.production import ForensicAuditVerificationStatus
+
+    events = tuple(f"EVT-{i:06d}:verified" for i in range(6000)) + ("EVT-BAD:invalid",)
+    sigs = tuple(f"EVT-{i:06d}:verified" for i in range(6000)) + ("EVT-BAD:invalid_or_unavailable",)
+    rel = tuple(f"C{i:03d}:confirmed:bound:verified" for i in range(500))
+    st = ForensicAuditVerificationStatus(chain_status="chain_verified", checkpoint_status="checkpoint_verified",
+                                         events_trusted=True, notes=("n",) * 100, snapshot_sha256="a" * 64,
+                                         event_statuses=events, signature_statuses=sigs, release_statuses=rel,
+                                         chain_statuses=("verified",), anchor_statuses=("anchored",))
+    d = st.to_bounded_dict()
+    assert len(json.dumps(d)) < MAX_BODY // 4
+    assert d["event_statuses"]["total"] == 6001 and d["event_statuses"]["by_status"]["invalid"] == 1
+    assert d["event_statuses"]["not_verified_sample"] == ["EVT-BAD:invalid"]      # failures are never dropped
+    assert d["signature_statuses"]["by_status"]["invalid_or_unavailable"] == 1
+    assert d["release_statuses"]["by_status"] == {"confirmed:bound:verified": 500}
+    assert d["snapshot_sha256"] == "a" * 64 and d["chain_statuses"] == ["verified"]  # states kept separate
