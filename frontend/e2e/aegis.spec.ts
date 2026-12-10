@@ -80,7 +80,7 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
 
     await otpInput.fill(otpCode)
     await page.getByRole('button', { name: /Verify OTP/i }).click()
-    await expect(page.getByRole('heading', { name: 'Examination Command Centre' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
     await assertNoHorizontalOverflow(page, 'command-1440')
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '05-exam-authority-command.png'),
@@ -118,23 +118,23 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
     const otpCode = (await page.locator('strong', { hasText: /^\d{6}$/ }).textContent()) ?? ''
     await page.getByPlaceholder('Enter 6-digit OTP').fill(otpCode)
     await page.getByRole('button', { name: /Verify OTP/i }).click()
-    await expect(page.getByRole('heading', { name: 'Examination Command Centre' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
 
     // Test premature release rejection as Exam Authority while quorum is 2/3
-    await page.getByRole('link', { name: 'Release & Packages' }).click()
+    await page.getByRole('link', { name: 'Release' }).click()
     await page.getByRole('button', { name: /Execute Online Release/i }).click()
     await expect(page.getByRole('main').getByText(/insufficient trustee quorum/i)).toBeVisible()
 
     // Capture GhostForge & Fairness Analytics
-    await page.getByRole('link', { name: 'GhostForge Bank & Gen' }).click()
+    await page.getByRole('link', { name: 'Generation' }).click()
     await expect(page.getByRole('heading', { name: 'GhostForge Paper Generation Workspace' })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05b-ghostforge.png'), fullPage: true })
-    await page.getByRole('link', { name: 'Fairness Analytics' }).click()
+    await page.getByRole('link', { name: 'Fairness' }).click()
     await expect(page.getByRole('heading', { name: /Fairness Analytics/i })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05c-fairness.png'), fullPage: true })
 
     // GhostOptics Lab & all 4 modes
-    await page.getByRole('link', { name: 'GhostOptics Lab' }).click()
+    await page.getByRole('link', { name: 'Optics Lab' }).click()
     await expect(page.getByRole('heading', { name: /GhostOptics Protected Rendering Laboratory/i })).toBeVisible()
     for (const mode of ['standard', 'watermarked', 'spatial', 'privacy'] as const) {
       await page.locator('select').selectOption(mode)
@@ -165,7 +165,7 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
     await expect(page.getByRole('heading', { name: 'Invigilator Command Console' })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '10-invigilator-console.png'), fullPage: true })
 
-    await page.getByRole('link', { name: 'GhostID Biometrics' }).click()
+    await page.getByRole('link', { name: 'Identity Verification' }).click()
     await expect(page.getByRole('heading', { name: /GhostID Biometric & Identity Verification/i })).toBeVisible()
     await page.getByRole('button', { name: /Run Simulated Match/i }).click()
     await expect(page.getByText(/Verification Passed \(Simulated\)/i)).toBeVisible()
@@ -195,7 +195,7 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
     await demoSwitchToRole(page, 'auditor.sec')
     await expect(page.getByRole('heading', { name: 'Security Audit Trail' })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '12-security-auditor-audit.png'), fullPage: true })
-    await page.getByRole('link', { name: 'Compliance Matrix' }).click()
+    await page.getByRole('link', { name: 'Compliance' }).click()
     await expect(page.getByText('R28', { exact: true })).toBeVisible()
 
     // Super Administrator
@@ -280,7 +280,7 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
 
     // Sign out -> Forensic Investigator sees propagated incident
     await loginViaDemoDirectory(page, 'f.bhattacharya')
-    await page.getByRole('link', { name: 'GhostSignal Incidents' }).click()
+    await page.getByRole('link', { name: 'Incidents' }).click()
     await expect(page.getByRole('main').getByText(/INC-2026-0092/i).first()).toBeVisible()
 
     expect(errors).toEqual([])

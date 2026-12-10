@@ -135,3 +135,15 @@ forensics, dashboard or compliance logic. All requirements pending.
   - Updated `Button.tsx`, `Badge.tsx`, and all workspace accents (`#2DD4BF` → `#FF6B2B`) across authentication, GhostID, Command Centre, GhostForge, Fairness, Trustees, Student Exam, GhostTrace, GhostMark, and GhostOptics.
   - Updated `e2e/aegis.spec.ts` to assert single dark theme enforcement (`data-theme="dark"`, 0 theme toggle buttons).
 - **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (7 files, 30 tests passed), `npm run build` passed, `npm run test:e2e` (3 Playwright tests passed).
+
+---
+- **Entry ID:** M4-STRUCTURAL-UI
+- **Author:** Member 4 (Frontend & Integration)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** Structural 3-Zone UI Refinement & Simplified Navigation
+- **Summary of Changes:**
+  - Simplified role-specific navigation labels in `AppShell.tsx` (`Overview`, `Generation`, `Fairness`, `Centres`, `Release`, `Pending Authorizations`, `My Questions`, `Hall`, `Examination`, `Identity Verification`, `Incidents`, `Investigations`, `Optics Lab`, `Watermarking`, `Audit Trail`, `Compliance`, `Users`, `System Health`, `Settings`).
+  - Structurally refactored `CommandCentrePage.tsx` from a card-heavy grid into a 3-zone AXIAL workspace: horizontally divided 4-metric summary strip, compact lifecycle strip, 7-stage Release Evidence pipeline, operational Centre Readiness table, and right-hand `ContextInspector`.
+  - Updated `e2eWorkflows.test.tsx` and `e2e/aegis.spec.ts` to match the simplified navigation and heading labels.
+- **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (7 files, 30 tests passed), `npm run build` passed, `npm run test:e2e` (3 Playwright tests passed).

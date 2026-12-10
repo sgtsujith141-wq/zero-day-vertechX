@@ -100,7 +100,7 @@ describe('End-to-End UI & Cross-Role Workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /verify otp/i }))
 
     await waitFor(() => {
-      expect(screen.getByText(/Examination Command Centre/i)).toBeInTheDocument()
+      expect(screen.getByText(/Release Evidence Pipeline/i)).toBeInTheDocument()
     })
   })
 
