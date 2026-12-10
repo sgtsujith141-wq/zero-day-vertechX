@@ -291,9 +291,9 @@ export function toBackendAuditEvent(ev: AuditEventView): BackendAuditEvent {
   const actorType =
     ev.actorRole === 'trustee'
       ? 'trustee'
-      : ev.actorRole === 'centre_admin' || ev.actorRole === 'invigilator'
+      : ev.actorRole === 'centre_admin'
         ? 'centre'
-        : ev.actorRole === 'forensic_investigator'
+        : ev.actorRole === 'security_ops'
           ? 'investigator'
           : 'central'
 

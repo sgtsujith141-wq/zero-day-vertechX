@@ -339,7 +339,7 @@ export function LoginPortalPage() {
                     onClick={() => setDirectoryOpen(true)}
                     className="text-xs text-[#38BDF8] hover:underline cursor-pointer"
                   >
-                    Browse 10-role Demo Account Directory →
+                    Browse 6-workspace Demo Account Directory →
                   </button>
                   <Button variant="primary" loading={loading} onClick={handleResolveIdentifier}>
                     Continue

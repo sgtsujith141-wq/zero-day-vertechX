@@ -772,7 +772,7 @@ export const mockServices: ServiceRegistry = {
         availableEvidence: `Session suspended by invigilator: ${reason}. Saved answers preserved (${Object.keys(target.answers).length}).`,
         externalDeviceId: 'Unavailable',
         gpsLocation: 'Unavailable',
-        assignedInvestigatorId: 'usr-forensic-01',
+        assignedInvestigatorId: 'usr-secops-01',
         status: 'open',
         custodyHistory: [
           {
@@ -874,7 +874,7 @@ export const mockServices: ServiceRegistry = {
 
     async reportIncident(session, input) {
       await delay()
-      if (!hasPermission(session.user.role, 'incident:create') && session.user.role !== 'student') {
+      if (!hasPermission(session.user.role, 'incident:create')) {
         throw new Error('Access denied: cannot report incident.')
       }
       const store = useAegisStore.getState()
@@ -894,7 +894,7 @@ export const mockServices: ServiceRegistry = {
         availableEvidence: input.availableEvidence,
         externalDeviceId: 'Unavailable',
         gpsLocation: 'Unavailable',
-        assignedInvestigatorId: 'usr-forensic-01',
+        assignedInvestigatorId: 'usr-secops-01',
         status: 'open',
         custodyHistory: [
           {

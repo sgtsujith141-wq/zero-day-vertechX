@@ -44,22 +44,27 @@ describe('Phase 4B integration readiness', () => {
     expect(useAegisStore.getState().operatorToken).toBeNull()
   })
 
-  it('preserves suspended exam session answers and incident state across sign-out', () => {
-    const student = DEMO_USERS.find((u) => u.role === 'student')!
+  it('preserves isolated external answer queue and suspended session state across sign-out', () => {
+    const centreAdmin = DEMO_USERS.find((u) => u.role === 'centre_admin')!
     useAegisStore.getState().setSession({
-      sessionId: 'sess-student-test',
-      user: student,
+      sessionId: 'sess-centre-test',
+      user: centreAdmin,
       issuedAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + 3600_000).toISOString(),
       verifiedFactors: ['password', 'otp'],
       isSimulated: true,
     })
 
-    const target = useAegisStore.getState().studentSessions.find((s) => s.studentUserId === student.id)!
+    const target = useAegisStore.getState().studentSessions[0]!
+    useAegisStore.getState().answerQueue.enqueue({
+      sessionId: target.sessionId,
+      questionId: 'Q001',
+      optionIndex: 2,
+    })
     useAegisStore.setState((s) => ({
       studentSessions: s.studentSessions.map((sess) =>
         sess.sessionId === target.sessionId
-          ? { ...sess, securityState: 'suspended', answers: { ...sess.answers, Q001: 2 }, suspensionReason: 'Simulated tab switch' }
+          ? { ...sess, securityState: 'suspended', answers: { ...sess.answers, Q001: 2 }, suspensionReason: 'Policy suspension' }
           : sess
       ),
     }))
@@ -70,6 +75,7 @@ describe('Phase 4B integration readiness', () => {
     const afterSignOut = useAegisStore.getState().studentSessions.find((s) => s.sessionId === target.sessionId)!
     expect(afterSignOut.securityState).toBe('suspended')
     expect(afterSignOut.answers['Q001']).toBe(2)
-    expect(afterSignOut.suspensionReason).toBe('Simulated tab switch')
+    expect(afterSignOut.suspensionReason).toBe('Policy suspension')
+    expect(useAegisStore.getState().answerQueue.getPendingCount(target.sessionId)).toBe(1)
   })
 })

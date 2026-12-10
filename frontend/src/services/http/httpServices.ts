@@ -186,7 +186,7 @@ export const httpServices: ServiceRegistry = {
         timestamp: ev.timestamp,
         examId: ev.exam_id,
         actorId: ev.actor_id,
-        actorRole: 'security_auditor',
+        actorRole: 'security_ops',
         action: ev.action,
         entityType: 'exam',
         entityId: ev.subject_ids?.[0] ?? ev.exam_id,

@@ -1,6 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/app/layouts/AppShell'
-import { ExamLayout } from '@/app/layouts/ExamLayout'
 import { UserManagementPage } from '@/features/administration/UserManagementPage'
 import { AuditTrailPage } from '@/features/audit/AuditTrailPage'
 import { LoginPortalPage } from '@/features/auth/LoginPortalPage'
@@ -16,10 +15,9 @@ import { GhostOpticsLabPage } from '@/features/ghostoptics/GhostOpticsLabPage'
 import { GhostTracePage } from '@/features/ghosttrace/GhostTracePage'
 import { GhostIdWorkspace } from '@/features/identity/GhostIdWorkspace'
 import { IncidentsPage } from '@/features/incidents/IncidentsPage'
-import { InvigilatorConsolePage } from '@/features/invigilator/InvigilatorConsolePage'
 import { SecureReleasePage } from '@/features/release/SecureReleasePage'
+import { SecurityOperationsPage } from '@/features/security/SecurityOperationsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
-import { StudentExamPage } from '@/features/student/StudentExamPage'
 import { TrusteeQuorumPage } from '@/features/trustees/TrusteeQuorumPage'
 import { RouteGuard } from '@/security/guards/RouteGuard'
 import { getLandingRoute } from '@/security/permissions/registry'
@@ -29,14 +27,6 @@ function ProtectedWorkspace({ children }: { children: React.ReactNode }) {
   return (
     <RouteGuard>
       <AppShell>{children}</AppShell>
-    </RouteGuard>
-  )
-}
-
-function ProtectedExamWorkspace({ children }: { children: React.ReactNode }) {
-  return (
-    <RouteGuard>
-      <ExamLayout>{children}</ExamLayout>
     </RouteGuard>
   )
 }
@@ -59,14 +49,13 @@ export function AppRouter() {
       <Route path="/login" element={<LoginPortalPage />} />
 
       <Route path="/command" element={<ProtectedWorkspace><CommandCentrePage /></ProtectedWorkspace>} />
+      <Route path="/security-ops" element={<ProtectedWorkspace><SecurityOperationsPage /></ProtectedWorkspace>} />
       <Route path="/ghostforge" element={<ProtectedWorkspace><GhostForgePage /></ProtectedWorkspace>} />
       <Route path="/fairness" element={<ProtectedWorkspace><FairnessAnalyticsPage /></ProtectedWorkspace>} />
       <Route path="/setter" element={<ProtectedWorkspace><PaperSetterPage /></ProtectedWorkspace>} />
       <Route path="/trustee" element={<ProtectedWorkspace><TrusteeQuorumPage /></ProtectedWorkspace>} />
       <Route path="/release" element={<ProtectedWorkspace><SecureReleasePage /></ProtectedWorkspace>} />
       <Route path="/centres" element={<ProtectedWorkspace><CentreMonitoringPage /></ProtectedWorkspace>} />
-      <Route path="/invigilator" element={<ProtectedWorkspace><InvigilatorConsolePage /></ProtectedWorkspace>} />
-      <Route path="/student/exam" element={<ProtectedExamWorkspace><StudentExamPage /></ProtectedExamWorkspace>} />
       <Route path="/identity" element={<ProtectedWorkspace><GhostIdWorkspace /></ProtectedWorkspace>} />
       <Route path="/incidents" element={<ProtectedWorkspace><IncidentsPage /></ProtectedWorkspace>} />
       <Route path="/ghosttrace" element={<ProtectedWorkspace><GhostTracePage /></ProtectedWorkspace>} />
@@ -77,6 +66,10 @@ export function AppRouter() {
       <Route path="/admin/users" element={<ProtectedWorkspace><UserManagementPage /></ProtectedWorkspace>} />
       <Route path="/diagnostics" element={<ProtectedWorkspace><DiagnosticsPage /></ProtectedWorkspace>} />
       <Route path="/settings" element={<ProtectedWorkspace><SettingsPage /></ProtectedWorkspace>} />
+
+      {/* Discontinued student & invigilator routes fail closed through RouteGuard without exposing exam content */}
+      <Route path="/student/*" element={<ProtectedWorkspace><CommandCentrePage /></ProtectedWorkspace>} />
+      <Route path="/invigilator/*" element={<ProtectedWorkspace><CommandCentrePage /></ProtectedWorkspace>} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

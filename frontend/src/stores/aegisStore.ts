@@ -184,7 +184,7 @@ export const useAegisStore = create<AegisState>((set) => ({
         .getState()
         .appendAuditEvent(
           ev.sessionId,
-          'student',
+          'security_ops',
           `security_${ev.sourceModule.toLowerCase()}_${ev.category}`,
           'security_event',
           ev.eventId,

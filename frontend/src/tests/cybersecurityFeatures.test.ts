@@ -7,6 +7,11 @@ import {
 import { evaluateTiledWatermarkSurvival } from '@/features/ghostmark/watermarkRobustness'
 import { DEMO_USERS } from '@/mocks/fixtures/seedData'
 import { RuntimeDeviceSecurityProvider } from '@/security/capabilities/deviceSecurityProvider'
+import {
+  DISCONTINUED_ROUTES,
+  hasSecurityCapability,
+  ROLE_REGISTRY,
+} from '@/security/permissions/registry'
 import { SecurityEventPipeline } from '@/security/pipeline/securityEventPipeline'
 import { mockServices } from '@/services/mock/mockServices'
 import { httpExamLifecycle, httpServices } from '@/services/http/httpServices'
@@ -17,8 +22,21 @@ import {
   isTrustedRendererOrigin,
 } from '../../electron/ipcSchema'
 
-describe('Cybersecurity scope cleanup, pipeline, native client & backend boundaries', () => {
-  it('ensures all 10 synthetic roles authenticate via non-biometric policies without webcam requests', async () => {
+describe('Cybersecurity scope cleanup, six-workspace consolidation & backend boundaries', () => {
+  it('enforces exactly 6 active roles, independent security capabilities, and zero Student/Invigilator demo accounts', async () => {
+    expect(Object.keys(ROLE_REGISTRY)).toEqual([
+      'super_admin',
+      'exam_authority',
+      'paper_setter',
+      'trustee',
+      'centre_admin',
+      'security_ops',
+    ])
+    expect(DISCONTINUED_ROUTES).toContain('/student')
+    expect(DISCONTINUED_ROUTES).toContain('/invigilator')
+    expect(hasSecurityCapability('security_ops', ['forensics'], 'forensics')).toBe(true)
+    expect(hasSecurityCapability('security_ops', ['forensics'], 'audit')).toBe(false)
+
     const getUserMediaSpy = vi.fn()
     Object.defineProperty(globalThis.navigator, 'mediaDevices', {
       configurable: true,
@@ -35,24 +53,40 @@ describe('Cybersecurity scope cleanup, pipeline, native client & backend boundar
     expect(getUserMediaSpy).not.toHaveBeenCalled()
   })
 
-  it('supports manual incident reporting without automated camera/GhostEye dependencies', async () => {
+  it('supports manual Centre Admin incident reporting and Security Operations triage without camera modules', async () => {
     useAegisStore.getState().resetDemoState()
     useAegisStore.getState().setMockLatencyMs(0)
 
-    const invig = DEMO_USERS.find((u) => u.role === 'invigilator')!
-    const invigSession = await mockServices.auth.completeLogin(invig.id, invig.authPolicy.requiredFactors)
+    const centreAdmin = DEMO_USERS.find((u) => u.role === 'centre_admin')!
+    const centreSession = await mockServices.auth.completeLogin(
+      centreAdmin.id,
+      centreAdmin.authPolicy.requiredFactors
+    )
 
-    const reported = await mockServices.incidents.reportIncident(invigSession, {
+    const reported = await mockServices.incidents.reportIncident(centreSession, {
       centreId: 'C001',
       hallId: 'HALL-A',
       terminalId: 'TERM-C001-01',
       sessionId: 'SES-C001-001',
       eventType: 'suspected_external_phone',
       detectionMethod: 'invigilator_report',
-      availableEvidence: 'Manual observation logged by invigilator.',
+      availableEvidence: 'Manual incident logged by centre administrator.',
     })
     expect(reported.detectionMethod).toBe('invigilator_report')
     expect(reported.status).toBe('open')
+
+    const secops = DEMO_USERS.find((u) => u.role === 'security_ops')!
+    const secSession = await mockServices.auth.completeLogin(
+      secops.id,
+      secops.authPolicy.requiredFactors
+    )
+    const updated = await mockServices.incidents.updateIncidentStatus(
+      secSession,
+      reported.incidentId,
+      'investigating',
+      'Triaged in Security Operations'
+    )
+    expect(updated.status).toBe('investigating')
   })
 
   it('validates, deduplicates, rate-limits, and retries security events', async () => {
@@ -205,7 +239,7 @@ describe('Cybersecurity scope cleanup, pipeline, native client & backend boundar
     vi.stubGlobal('fetch', fetchMock)
     await expect(httpExamLifecycle.getDashboard('EX-DEMO2026')).rejects.toThrow('HTTP 501')
 
-    const forensicUser = DEMO_USERS.find((u) => u.role === 'forensic_investigator')!
+    const forensicUser = DEMO_USERS.find((u) => u.role === 'security_ops')!
     const leakFetch = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({

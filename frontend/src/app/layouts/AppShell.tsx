@@ -2,15 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Activity,
   AlertTriangle,
-  Award,
   Bell,
   Building2,
   CheckSquare,
   Command,
   Cpu,
-  Eye,
   FileSearch,
-  FileText,
   FlaskConical,
   KeyRound,
   LayoutDashboard,
@@ -47,23 +44,27 @@ interface NavItem {
 
 const ALL_NAV_ITEMS: NavItem[] = [
   { label: 'Overview', path: '/command', icon: <LayoutDashboard className="h-4 w-4" />, group: 'Operations' },
+  { label: 'Overview', path: '/security-ops', icon: <LayoutDashboard className="h-4 w-4" />, group: 'Investigation' },
+  { label: 'GhostTrace', path: '/ghosttrace', icon: <FileSearch className="h-4 w-4" />, group: 'Investigation' },
+  { label: 'GhostBrain', path: '/incidents?view=ghostbrain', icon: <Cpu className="h-4 w-4" />, group: 'Investigation' },
+  { label: 'Evidence Vault', path: '/ghosttrace?tab=evidence', icon: <ShieldCheck className="h-4 w-4" />, group: 'Investigation' },
+  { label: 'Incidents', path: '/incidents', icon: <AlertTriangle className="h-4 w-4" />, group: 'Investigation' },
+
+  { label: 'Audit Trail', path: '/audit', icon: <CheckSquare className="h-4 w-4" />, group: 'Security Assurance' },
+  { label: 'Compliance', path: '/compliance', icon: <CheckSquare className="h-4 w-4" />, group: 'Security Assurance' },
+  { label: 'Integrity Verification', path: '/audit?view=integrity', icon: <Shield className="h-4 w-4" />, group: 'Security Assurance' },
+
+  { label: 'System Health', path: '/diagnostics', icon: <Activity className="h-4 w-4" />, group: 'Infrastructure' },
+  { label: 'Connectivity', path: '/centres', icon: <Building2 className="h-4 w-4" />, group: 'Infrastructure' },
+  { label: 'Integrations', path: '/diagnostics?view=integrations', icon: <Cpu className="h-4 w-4" />, group: 'Infrastructure' },
+
   { label: 'Generation', path: '/ghostforge', icon: <Cpu className="h-4 w-4" />, group: 'Operations' },
   { label: 'Fairness', path: '/fairness', icon: <Scale className="h-4 w-4" />, group: 'Operations' },
   { label: 'Centres', path: '/centres', icon: <Building2 className="h-4 w-4" />, group: 'Operations' },
   { label: 'Release', path: '/release', icon: <Lock className="h-4 w-4" />, group: 'Security' },
   { label: 'Pending Authorizations', path: '/trustee', icon: <KeyRound className="h-4 w-4" />, group: 'Security' },
   { label: 'My Questions', path: '/setter', icon: <PenTool className="h-4 w-4" />, group: 'Authoring' },
-  { label: 'Hall', path: '/invigilator', icon: <Eye className="h-4 w-4" />, group: 'Hall' },
-  { label: 'Examination', path: '/student/exam', icon: <FileText className="h-4 w-4" />, group: 'Candidate' },
-  { label: 'Identity Verification', path: '/identity', icon: <ShieldCheck className="h-4 w-4" />, group: 'Security' },
-  { label: 'Incidents', path: '/incidents', icon: <AlertTriangle className="h-4 w-4" />, group: 'Intelligence' },
-  { label: 'Investigations', path: '/ghosttrace', icon: <FileSearch className="h-4 w-4" />, group: 'Intelligence' },
-  { label: 'Optics Lab', path: '/ghostoptics', icon: <Award className="h-4 w-4" />, group: 'Security' },
-  { label: 'Watermarking', path: '/ghostmark', icon: <Shield className="h-4 w-4" />, group: 'Security' },
-  { label: 'Audit Trail', path: '/audit', icon: <CheckSquare className="h-4 w-4" />, group: 'Governance' },
-  { label: 'Compliance', path: '/compliance', icon: <CheckSquare className="h-4 w-4" />, group: 'Governance' },
   { label: 'Users', path: '/admin/users', icon: <Users className="h-4 w-4" />, group: 'Governance' },
-  { label: 'System Health', path: '/diagnostics', icon: <Activity className="h-4 w-4" />, group: 'Operations' },
   { label: 'Settings', path: '/settings', icon: <Settings className="h-4 w-4" />, group: 'System' },
 ]
 
@@ -89,7 +90,23 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const allowedNav = useMemo(() => {
     if (!session) return []
-    return ALL_NAV_ITEMS.filter((item) => canAccessRoute(session.user.role, item.path))
+    return ALL_NAV_ITEMS.filter((item) => {
+      const basePath = item.path.split('?')[0]!
+      if (!canAccessRoute(session.user.role, basePath)) return false
+      if (session.user.role === 'security_ops') {
+        return ['Investigation', 'Security Assurance', 'Infrastructure', 'System'].includes(item.group)
+      }
+      if (item.group === 'Investigation' || item.group === 'Security Assurance') {
+        if (session.user.role !== 'exam_authority' && session.user.role !== 'super_admin' && session.user.role !== 'centre_admin') {
+          return false
+        }
+        return !item.path.includes('?') && item.path !== '/security-ops'
+      }
+      if (item.group === 'Infrastructure') {
+        return !item.path.includes('?') && session.user.role === 'super_admin' && item.path === '/diagnostics'
+      }
+      return true
+    })
   }, [session])
 
   const groupedNav = useMemo(() => {

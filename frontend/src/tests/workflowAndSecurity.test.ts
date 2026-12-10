@@ -42,49 +42,18 @@ describe('Release Quorum, Student Exam, GhostKill, GhostTrace & Security Capabil
     expect(okRes.ok).toBe(true)
   })
 
-  it('preserves student answers across GhostKill suspension and authorized recovery, without exposing answer keys', async () => {
-    const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    const studentSession = await mockServices.auth.completeLogin(student.id, [
-      'password',
-      'aadhaar_sim',
-    ])
+  it('blocks unauthorized users from submitting GhostTrace leak investigations or generating papers', async () => {
+    const secops = await mockServices.auth.resolveAccount('sec.ops')
+    const secSession = await mockServices.auth.completeLogin(secops.id, ['password', 'otp'])
 
-    const examSess = await mockServices.exam.getStudentSession(studentSession)
-    await mockServices.exam.startExam(studentSession, examSess.sessionId)
-
-    const qs = await mockServices.exam.getExamQuestions(studentSession, examSess.sessionId)
-    expect(qs.length).toBe(18)
-    expect('correctOptionIndex' in qs[0]).toBe(false)
-    expect('setterId' in qs[0]).toBe(false)
-
-    await mockServices.exam.saveAnswer(studentSession, examSess.sessionId, qs[0].id, 2)
-
-    // Invigilator suspends session
-    const invig = await mockServices.auth.resolveAccount('invig.halla')
-    const invigSession = await mockServices.auth.completeLogin(invig.id, ['password', 'otp'])
-    const suspended = await mockServices.exam.suspendSession(
-      invigSession,
-      examSess.sessionId,
-      'Simulated focus loss'
-    )
-    expect(suspended.securityState).toBe('suspended')
-    expect(suspended.answers[qs[0].id]).toBe(2)
-
-    // Student cannot read questions while suspended
-    await expect(mockServices.exam.getExamQuestions(studentSession, examSess.sessionId)).rejects.toThrow(
-      /concealed/i
-    )
-
-    // Invigilator authorizes recovery -> student resumes with preserved answer
-    await mockServices.exam.authorizeRecovery(invigSession, examSess.sessionId, 'Desk cleared')
-    const resumed = await mockServices.exam.resumeAfterRecovery(studentSession, examSess.sessionId)
-    expect(resumed.securityState).toBe('resumed')
-    expect(resumed.answers[qs[0].id]).toBe(2)
+    // Security Operations cannot execute paper generation or trustee approval
+    await expect(mockServices.trustee.castDecision(secSession, 'approve', 'Invalid')).rejects.toThrow(/Access denied/i)
+    await expect(mockServices.generation.runGeneration(secSession, false)).rejects.toThrow(/Access denied/i)
   })
 
   it('validates GhostTrace 20-90 leaked item constraint and generates probabilistic report', async () => {
-    const forensic = await mockServices.auth.resolveAccount('f.bhattacharya')
-    const session = await mockServices.auth.completeLogin(forensic.id, ['password', 'otp'])
+    const secops = await mockServices.auth.resolveAccount('sec.ops')
+    const session = await mockServices.auth.completeLogin(secops.id, ['password', 'otp'])
 
     await expect(
       mockServices.forensic.submitLeakInvestigation(session, {

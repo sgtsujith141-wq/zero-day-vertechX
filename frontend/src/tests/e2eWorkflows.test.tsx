@@ -3,8 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppRouter } from '@/app/router/AppRouter'
-import { DEMO_USERS } from '@/mocks/fixtures/seedData'
-import { canAccessRoute, getLandingRoute } from '@/security/permissions/registry'
+import { DEMO_USERS, SEED_QUESTIONS } from '@/mocks/fixtures/seedData'
+import { canAccessRoute, getLandingRoute, ROLE_REGISTRY } from '@/security/permissions/registry'
 import { clearMockOtpChallenges, expireMockOtpForTest, mockServices } from '@/services/mock/mockServices'
 import { useAegisStore } from '@/stores/aegisStore'
 
@@ -21,15 +21,19 @@ function renderAt(initialPath: string) {
   )
 }
 
-describe('All 10 Roles Authentication, OTP Expiry, Biometric Failure & Session Expiry', () => {
+describe('Six-Workspace Authentication, OTP Expiry & Route Boundaries', () => {
   beforeEach(() => {
     clearMockOtpChallenges()
     useAegisStore.getState().resetDemoState()
     useAegisStore.getState().setMockLatencyMs(0)
   })
 
-  it('resolves every predefined synthetic account to its exact role and landing route', async () => {
-    expect(DEMO_USERS.length).toBeGreaterThanOrEqual(14)
+  it('exposes exactly 6 active workspaces and authenticates all demo accounts including 5 trustees', async () => {
+    expect(Object.keys(ROLE_REGISTRY)).toHaveLength(6)
+    expect(DEMO_USERS.length).toBe(11)
+    expect(DEMO_USERS.filter((u) => u.role === 'trustee')).toHaveLength(5)
+    expect(DEMO_USERS.filter((u) => u.role === 'security_ops')).toHaveLength(1)
+
     for (const demoUser of DEMO_USERS) {
       const resolved = await mockServices.auth.resolveAccount(demoUser.username)
       expect(resolved.role).toBe(demoUser.role)
@@ -53,15 +57,14 @@ describe('All 10 Roles Authentication, OTP Expiry, Biometric Failure & Session E
     expect(expiredRes.reason).toMatch(/expired/i)
 
     await expect(
-      mockServices.biometric.verifySimulatedAadhaar('usr-student-01', 'REAL-1234', '123456')
+      mockServices.biometric.verifySimulatedAadhaar('usr-centre-01', 'REAL-1234', '123456')
     ).rejects.toThrow(/DEMO-AADHAAR-/i)
 
-    // Student cannot access admin/forensic routes
-    expect(canAccessRoute('student', '/admin/users')).toBe(false)
-    expect(canAccessRoute('student', '/ghosttrace')).toBe(false)
-    expect(canAccessRoute('student', '/audit')).toBe(false)
+    expect(canAccessRoute('paper_setter', '/admin/users')).toBe(false)
+    expect(canAccessRoute('centre_admin', '/ghosttrace')).toBe(false)
+    expect(canAccessRoute('security_ops', '/student/exam')).toBe(false)
+    expect(canAccessRoute('security_ops', '/invigilator')).toBe(false)
 
-    // Session expiration flags store cleanly
     useAegisStore.getState().markSessionExpired()
     expect(useAegisStore.getState().session).toBeNull()
     expect(useAegisStore.getState().sessionExpiredFlag).toBe(true)
@@ -75,19 +78,16 @@ describe('End-to-End UI & Cross-Role Workflows', () => {
     useAegisStore.getState().setMockLatencyMs(0)
   })
 
-  it('authenticates Exam Authority through LoginPortalPage UI (identifier -> credential -> OTP -> Command Centre)', async () => {
+  it('authenticates Exam Authority through LoginPortalPage UI (identifier -> credential -> OTP -> Overview)', async () => {
     renderAt('/login')
 
-    // Step 1: Identifier (default m.kulkarni)
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
-    // Step 2: Credential
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /verify credential/i })).toBeInTheDocument()
     })
     fireEvent.click(screen.getByRole('button', { name: /verify credential/i }))
 
-    // Step 3: OTP displayed in dev banner
     await waitFor(() => {
       expect(screen.getByText(/Development-only OTP:/i)).toBeInTheDocument()
     })
@@ -102,113 +102,56 @@ describe('End-to-End UI & Cross-Role Workflows', () => {
     })
   })
 
-  it('blocks Student from accessing /command via RouteGuard UI and renders UnauthorizedPage', async () => {
-    const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
+  it('blocks Paper Setter from accessing /command via RouteGuard UI and renders UnauthorizedPage', async () => {
+    const setter = await mockServices.auth.resolveAccount('r.iyer')
+    await mockServices.auth.completeLogin(setter.id, ['password', 'otp'])
 
     renderAt('/command')
     expect(screen.getByText(/Access Denied — Least-Privilege Boundary/i)).toBeInTheDocument()
   })
 
-  it('executes full Student onboarding -> start -> save answer -> GhostKill suspend -> preserve -> Invigilator recover -> submit -> Incident/Forensic/Audit propagation', async () => {
-    // 1. Student completes identity, device check, declaration, starts exam, saves answer
-    const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    const studentSession = await mockServices.auth.completeLogin(student.id, [
-      'password',
-      'aadhaar_sim',
-    ])
+  it('executes Centre Admin manual incident report -> Security Operations overview, GhostTrace & Audit propagation', async () => {
+    const centreAdmin = await mockServices.auth.resolveAccount('c001.admin')
+    const centreSession = await mockServices.auth.completeLogin(centreAdmin.id, ['password', 'otp'])
 
-    const view = renderAt('/student/exam')
-    expect(screen.getByText(/1\. Candidate Identity Verification/i)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Supervised Verification/i }))
-    await waitFor(() => expect(screen.getByText(/Identity verified/i)).toBeInTheDocument())
-
-    fireEvent.click(screen.getByRole('button', { name: /Run System Check/i }))
-    await waitFor(() => expect(screen.getByText(/Checks Completed/i)).toBeInTheDocument())
-
-    fireEvent.click(screen.getByRole('button', { name: /I Accept Examination Rules/i }))
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Start Authorized Examination/i })).not.toBeDisabled()
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Start Authorized Examination/i }))
-
-    await waitFor(() => expect(screen.getByText(/Question 1 of 18/i)).toBeInTheDocument())
-
-    // Answer Q1 (option B) and Save & Next
-    const radios = screen.getAllByRole('radio')
-    fireEvent.click(radios[1])
-    fireEvent.click(screen.getByRole('button', { name: /Save & Next/i }))
-
-    await waitFor(() => expect(screen.getByText(/Question 2 of 18/i)).toBeInTheDocument())
-    expect(useAegisStore.getState().studentSessions[0].answers['Q0001']).toBe(1)
-
-    // 2. Transition to Invigilator in same app instance -> suspend student session
-    view.unmount()
-    const invig = await mockServices.auth.resolveAccount('invig.halla')
-    await mockServices.auth.completeLogin(invig.id, ['password', 'otp'])
-
-    const invigView = renderAt('/invigilator')
-    expect(screen.getByText(/Invigilator Command Console/i)).toBeInTheDocument()
-    const suspendButtons = screen.getAllByRole('button', { name: /Suspend Session/i })
-    fireEvent.click(suspendButtons[0])
-
-    await waitFor(() => {
-      const target = useAegisStore.getState().studentSessions.find((s) => s.sessionId === 'SES-C001-001')
-      expect(target?.securityState).toBe('suspended')
-      expect(target?.answers['Q0001']).toBe(1)
+    const created = await mockServices.incidents.reportIncident(centreSession, {
+      centreId: 'C001',
+      hallId: 'HALL-A',
+      terminalId: 'TERM-C001-01',
+      sessionId: 'SES-C001-001',
+      eventType: 'unauthorized_application',
+      detectionMethod: 'invigilator_report',
+      availableEvidence: 'Manual centre incident report escalated to Security Operations.',
     })
+    expect(created.incidentId).toBeTruthy()
 
-    // Authorize recovery from Invigilator console
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: /Authorize Recovery/i }).length).toBeGreaterThan(0)
-    )
-    const recoverBtns = screen.getAllByRole('button', { name: /Authorize Recovery/i })
-    fireEvent.click(recoverBtns[0])
+    const secops = await mockServices.auth.resolveAccount('sec.ops')
+    const secopsSession = await mockServices.auth.completeLogin(secops.id, ['password', 'otp'])
 
-    await waitFor(() => {
-      const target = useAegisStore.getState().studentSessions.find((s) => s.sessionId === 'SES-C001-001')
-      expect(target?.securityState).toBe('recovery_authorized')
-    })
-    invigView.unmount()
-
-    // 3. Student resumes with preserved answer and submits
-    await mockServices.auth.completeLogin(studentSession.user.id, studentSession.user.authPolicy.requiredFactors)
-    const studentView2 = renderAt('/student/exam')
-    expect(screen.getByText(/Session Recovery Authorized/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Resume Examination/i }))
-
-    await waitFor(() => expect(screen.getByText(/Question 1 of 18/i)).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: /Submit Examination/i }))
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Confirm Submit/i })).toBeInTheDocument()
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Submit/i }))
-    await waitFor(() =>
-      expect(screen.getByText(/Examination Submitted Successfully/i)).toBeInTheDocument()
-    )
-    studentView2.unmount()
-
-    // 4. Forensic Investigator sees propagated incident & can inspect GhostTrace + Audit trail
-    const forensic = await mockServices.auth.resolveAccount('f.bhattacharya')
-    await mockServices.auth.completeLogin(forensic.id, ['password', 'otp'])
+    const secOpsView = renderAt('/security-ops')
+    expect(screen.getByText(/Security Operations Overview/i)).toBeInTheDocument()
+    expect(screen.getAllByText('Investigation').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Security Assurance').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Infrastructure').length).toBeGreaterThan(0)
+    secOpsView.unmount()
 
     const incView = renderAt('/incidents')
     expect(screen.getByText(/GhostSignal Incident Operations/i)).toBeInTheDocument()
-    expect(useAegisStore.getState().incidents.length).toBeGreaterThanOrEqual(2)
     incView.unmount()
 
     const traceView = renderAt('/ghosttrace')
     expect(screen.getByText(/GhostTrace Forensic Intelligence/i)).toBeInTheDocument()
+    await mockServices.forensic.submitLeakInvestigation(secopsSession, {
+      title: 'Post-incident trace',
+      sourceDocumentName: 'trace.txt',
+      rawText: SEED_QUESTIONS.slice(0, 20).map((q) => q.stem).join('\n'),
+      isSimulatedExtraction: true,
+    })
     traceView.unmount()
 
-    // 5. Security Auditor verifies audit events were generated across all steps
-    const auditor = await mockServices.auth.resolveAccount('auditor.sec')
-    await mockServices.auth.completeLogin(auditor.id, ['password', 'otp'])
     const auditView = renderAt('/audit')
     expect(screen.getByText(/Security Audit Trail/i)).toBeInTheDocument()
-    expect(useAegisStore.getState().auditEvents.some((e) => e.action === 'exam_submitted')).toBe(true)
-    expect(useAegisStore.getState().auditEvents.some((e) => e.action === 'session_suspended')).toBe(true)
+    expect(useAegisStore.getState().auditEvents.some((e) => e.action === 'leak_investigated')).toBe(true)
     auditView.unmount()
   })
 

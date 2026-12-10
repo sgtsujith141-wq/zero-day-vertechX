@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppRouter } from '@/app/router/AppRouter'
 import { GhostOpticsSurface } from '@/components/security/GhostOpticsSurface'
+import { FullScreenLockdown } from '@/features/student/FullScreenLockdown'
 import { mockServices } from '@/services/mock/mockServices'
 import { useAegisStore } from '@/stores/aegisStore'
 
@@ -18,48 +19,52 @@ function renderAt(path: string) {
   )
 }
 
-describe('Phase 4 Refinements: Role Isolation, ExamLayout, Full-Screen Lockdown & GhostOptics', () => {
+describe('Phase 4–7 Refinements: Six-Role Isolation, GhostKill Containment & GhostOptics', () => {
   beforeEach(() => {
     useAegisStore.getState().resetDemoState()
     useAegisStore.getState().setMockLatencyMs(0)
   })
 
   it('clears previous-role notifications, toasts, and operatorToken on logout and role switch', async () => {
-    const ops = await mockServices.auth.resolveAccount('ops.telemetry')
-    const opsSession = await mockServices.auth.completeLogin(ops.id, ['password'])
+    const secops = await mockServices.auth.resolveAccount('sec.ops')
+    const secopsSession = await mockServices.auth.completeLogin(secops.id, ['password', 'otp'])
     useAegisStore.getState().setOperatorToken('secret-local-op-token')
-    useAegisStore.getState().pushToast({ title: 'Ops Diagnostic', tone: 'info' })
+    useAegisStore.getState().pushToast({ title: 'SecOps Diagnostic', tone: 'info' })
 
     expect(useAegisStore.getState().notifications.length).toBe(1)
     expect(useAegisStore.getState().operatorToken).toBe('secret-local-op-token')
 
-    await mockServices.auth.logout(opsSession)
+    await mockServices.auth.logout(secopsSession)
     expect(useAegisStore.getState().notifications).toHaveLength(0)
     expect(useAegisStore.getState().toasts).toHaveLength(0)
     expect(useAegisStore.getState().operatorToken).toBeNull()
   })
 
-  it('renders Student inside dedicated ExamLayout without AppShell sidebar, search, or Demo Panel', async () => {
-    const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
+  it('rejects discontinued /student/exam and /invigilator routes without exposing exam content', async () => {
+    const secops = await mockServices.auth.resolveAccount('sec.ops')
+    await mockServices.auth.completeLogin(secops.id, ['password', 'otp'])
 
     renderAt('/student/exam')
-    expect(screen.getByTestId('exam-layout')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Demo Panel/i })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Role navigation')).not.toBeInTheDocument()
+    expect(screen.getByText(/Access Denied — Least-Privilege Boundary/i)).toBeInTheDocument()
+
+    renderAt('/invigilator')
+    expect(screen.getAllByText(/Access Denied — Least-Privilege Boundary/i).length).toBeGreaterThan(0)
   })
 
-  it('renders full-screen GhostKill containment layout when student session is suspended', async () => {
-    const student = await mockServices.auth.resolveAccount('CAND-2026-0042')
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
-    const invig = await mockServices.auth.resolveAccount('invig.halla')
-    const invigSess = await mockServices.auth.completeLogin(invig.id, ['password', 'otp'])
-    await mockServices.exam.suspendSession(invigSess, 'SES-C001-001', 'Policy check')
-
-    await mockServices.auth.completeLogin(student.id, ['password', 'aadhaar_sim'])
-    renderAt('/student/exam')
+  it('renders full-screen GhostKill confidential containment layout cleanly', () => {
+    render(
+      <FullScreenLockdown
+        sessionRef="PAP-VIEW-2026-001"
+        answeredCount={2}
+        incidentId="INC-2026-0091"
+        reason="Policy check"
+        onRequestAssistance={() => {}}
+        onSignOut={() => {}}
+      />
+    )
     expect(screen.getByTestId('ghostkill-lockdown')).toBeInTheDocument()
     expect(screen.getByText(/Concealed During Review/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 Operation\(s\) Preserved/i)).toBeInTheDocument()
   })
 
   it('supports parameterized GhostOpticsSurface pattern scaling and density', () => {

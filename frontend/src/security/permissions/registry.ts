@@ -1,12 +1,15 @@
-import type { Permission, RoleId } from '@/types/generated/contracts'
+import type { Permission, RoleId, SecurityCapability } from '@/types/generated/contracts'
 
 /**
- * CENTRALIZED PERMISSION REGISTRY
+ * CENTRALIZED PERMISSION REGISTRY — SIX PRIMARY WORKSPACES
  *
  * SECURITY NOTICE: Client-side route guards and permission checks are strictly
  * demonstrative for the offline/mock development phase. Production authorization
- * MUST be enforced server-side on every API endpoint and data projection.
+ * MUST be enforced server-side on every API endpoint, with backend investigator,
+ * auditor, and operator bearer tokens kept independently isolated.
  */
+
+export const DISCONTINUED_ROUTES = ['/student', '/invigilator'] as const
 
 export interface RoleDefinition {
   role: RoleId
@@ -24,7 +27,7 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     role: 'super_admin',
     label: 'Super Administrator',
     shortLabel: 'Super Admin',
-    description: 'Platform configuration, synthetic user & role governance, security policies, and audit.',
+    description: 'Platform governance, synthetic account administration, roles, and security policies.',
     landingRoute: '/admin/users',
     permissions: [
       'platform:configure',
@@ -103,9 +106,9 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
   },
   trustee: {
     role: 'trustee',
-    label: 'Key Trustee',
+    label: 'Trustee',
     shortLabel: 'Trustee',
-    description: 'Review release commitments and cast 3-of-5 cryptographic release quorum approvals.',
+    description: 'Review release commitments and cast 3-of-5 release quorum approvals.',
     landingRoute: '/trustee',
     permissions: ['trustee:review', 'trustee:approve', 'release:monitor'],
     allowedRoutePrefixes: ['/trustee', '/release', '/settings'],
@@ -113,9 +116,9 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
   },
   centre_admin: {
     role: 'centre_admin',
-    label: 'Examination Centre Administrator',
+    label: 'Centre Administrator',
     shortLabel: 'Centre Admin',
-    description: 'Manage assigned centre terminals, readiness, authorized release packages, and local incidents.',
+    description: 'Manage assigned centre terminals, readiness, blind selection, authorized release, and manual incidents.',
     landingRoute: '/centres',
     permissions: [
       'centre:read_own',
@@ -124,84 +127,69 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       'release:execute',
       'incident:read_centre',
       'incident:create',
+      'incident:manage',
+      'ghostmark:verify',
     ],
-    allowedRoutePrefixes: ['/centres', '/release', '/incidents', '/settings'],
+    allowedRoutePrefixes: ['/centres', '/release', '/incidents', '/ghostmark', '/settings'],
     scopeNote: 'Strictly scoped to assigned centre; cannot inspect unselected papers or answer keys.',
   },
-  invigilator: {
-    role: 'invigilator',
-    label: 'Invigilator',
-    shortLabel: 'Invigilator',
-    description: 'Monitor assigned hall terminals, verify candidate identity, suspend and recover sessions.',
-    landingRoute: '/invigilator',
-    permissions: [
-      'hall:monitor',
-      'session:verify_identity',
-      'session:suspend',
-      'session:recover',
-      'incident:read_centre',
-      'incident:create',
-      'incident:manage',
-    ],
-    allowedRoutePrefixes: ['/invigilator', '/identity', '/incidents', '/settings'],
-    scopeNote: 'Scoped to assigned examination hall and centre.',
-  },
-  student: {
-    role: 'student',
-    label: 'Candidate (Student)',
-    shortLabel: 'Student',
-    description: 'Complete identity verification, system checks, examination, and submission.',
-    landingRoute: '/student/exam',
-    permissions: ['exam:take'],
-    allowedRoutePrefixes: ['/student/exam', '/identity', '/settings'],
-    scopeNote: 'Strictly isolated to own active session; no access to answer keys or admin routes.',
-  },
-  forensic_investigator: {
-    role: 'forensic_investigator',
-    label: 'Forensic Investigator',
-    shortLabel: 'Forensics',
-    description: 'Investigate security incidents, run GhostTrace leak attribution, and export evidence.',
-    landingRoute: '/ghosttrace',
+  security_ops: {
+    role: 'security_ops',
+    label: 'Security Operations',
+    shortLabel: 'Security Ops',
+    description: 'Unified Security Operations console spanning investigation, security assurance, and infrastructure monitoring.',
+    landingRoute: '/security-ops',
     permissions: [
       'incident:read_all',
       'incident:manage',
       'forensic:investigate',
       'forensic:export',
-      'ghostmark:verify',
       'audit:read',
+      'audit:export',
+      'compliance:read',
+      'roles:inspect',
+      'system:health',
+      'system:diagnostics',
+      'centre:read_all',
+      'ghostmark:verify',
+      'ghostoptics:lab',
     ],
-    allowedRoutePrefixes: ['/ghosttrace', '/incidents', '/ghostmark', '/audit', '/settings'],
-    scopeNote: 'Probabilistic source attribution only; never represents inferred sources as proven guilt.',
-  },
-  security_auditor: {
-    role: 'security_auditor',
-    label: 'Security Auditor',
-    shortLabel: 'Auditor',
-    description: 'Read-only inspection of audit trails, compliance checks, and policy changes.',
-    landingRoute: '/audit',
-    permissions: ['audit:read', 'audit:export', 'compliance:read', 'roles:inspect'],
-    allowedRoutePrefixes: ['/audit', '/compliance', '/settings'],
-    scopeNote: 'Read-only permissions by default.',
-  },
-  technical_operator: {
-    role: 'technical_operator',
-    label: 'Technical Operator',
-    shortLabel: 'Tech Ops',
-    description: 'Monitor service health, terminal connectivity, integration adapters, and diagnostics.',
-    landingRoute: '/diagnostics',
-    permissions: ['system:health', 'system:diagnostics', 'centre:read_all'],
-    allowedRoutePrefixes: ['/diagnostics', '/centres', '/settings'],
-    scopeNote: 'No access to protected examination content or candidate answers.',
+    allowedRoutePrefixes: [
+      '/security-ops',
+      '/ghosttrace',
+      '/incidents',
+      '/audit',
+      '/compliance',
+      '/diagnostics',
+      '/centres',
+      '/ghostmark',
+      '/ghostoptics',
+      '/settings',
+    ],
+    scopeNote:
+      'Combines UI navigation only; backend enforces independent investigator, auditor, and operator capabilities separately.',
   },
 }
 
 export function hasPermission(role: RoleId | undefined, permission: Permission): boolean {
-  if (!role) return false
+  if (!role || !(role in ROLE_REGISTRY)) return false
   return ROLE_REGISTRY[role].permissions.includes(permission)
 }
 
+export function hasSecurityCapability(
+  role: RoleId | undefined,
+  capabilities: SecurityCapability[] | undefined,
+  required: SecurityCapability
+): boolean {
+  if (role !== 'security_ops') return false
+  return Boolean(capabilities?.includes(required))
+}
+
 export function canAccessRoute(role: RoleId | undefined, pathname: string): boolean {
-  if (!role) return false
+  if (!role || !(role in ROLE_REGISTRY)) return false
+  if (DISCONTINUED_ROUTES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+    return false
+  }
   const def = ROLE_REGISTRY[role]
   return def.allowedRoutePrefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)

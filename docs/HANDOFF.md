@@ -190,3 +190,17 @@ forensics, dashboard or compliance logic. All requirements pending.
   - Removed `'GhostEye'` from `SecuritySourceModule` (`securityEventPipeline.ts`), updated `IncidentsPage.tsx` to manual/policy reporting, and removed webcam/WebAuthn capability flags from `captureProtection.ts`.
   - Preserved Electron native client (`GhostShield`), `AnswerOperationQueue`, `GhostKill`, `GhostSignal`, `GhostOptics`, `GhostMark`, `GhostTrace`, `GhostEvidence`, and all M1/M2/M3 backend adapters.
 - **Verification:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run electron:compile`, and `npm run electron:smoke`.
+
+---
+- **Entry ID:** M4-PHASE7-SIX-ROLES
+- **Author:** Member 4 (Frontend, Exam Client & Security)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** Phase 7 Final Role Consolidation (Six Primary Workspaces)
+- **Summary of Changes:**
+  - Consolidated `ROLE_REGISTRY` and `RoleId` (`frontendProposals.ts`, `registry.ts`) into 6 primary workspaces: `super_admin`, `exam_authority`, `paper_setter`, `trustee`, `centre_admin`, and `security_ops`.
+  - Combined Forensic Investigator, Security Auditor, and Technical Operator into `SecurityOperationsPage.tsx` (`/security-ops`) with 3 sidebar sections in `AppShell.tsx` (`Investigation`, `Security Assurance`, `Infrastructure`), maintaining independent capability checks (`securityCapabilities`) without aggregating backend bearer tokens.
+  - Simplified `DEMO_USERS` (`seedData.ts`): removed separate Forensics/Auditor/Tech Ops accounts plus Student & Invigilator accounts; replaced them with `sec.ops` (`Arjun Nair (Security Operations)`) while retaining all 5 independent trustees.
+  - Deleted `ExamLayout.tsx`, `StudentExamPage.tsx`, and `InvigilatorConsolePage.tsx`; blocked discontinued `/student/*` and `/invigilator/*` routes cleanly via `RouteGuard`; relocated manual incident reporting to `centre_admin`; preserved `GhostKill` (`FullScreenLockdown.tsx`), `GhostShield` (`electron/`), `GhostOptics`, `GhostMark`, `ExamConsoleAdapter`, `AnswerOperationQueue`, and `SecurityEventPipeline`.
+  - Updated all unit/component tests and `e2e/aegis.spec.ts` to validate all 6 workspaces, Security Operations 3-section nav, discontinued route rejection, and screenshot capture.
+- **Verification:** `npm run lint`, `npm run typecheck`, `npm test` (8 files, 38 tests passed), `npm run build` (`1,580.43 kB`), `npm run electron:compile`, `npm run electron:smoke`, and `npm run test:e2e`.

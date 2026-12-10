@@ -22,11 +22,9 @@ export type RoleId =
   | 'paper_setter'
   | 'trustee'
   | 'centre_admin'
-  | 'invigilator'
-  | 'student'
-  | 'forensic_investigator'
-  | 'security_auditor'
-  | 'technical_operator'
+  | 'security_ops'
+
+export type SecurityCapability = 'forensics' | 'audit' | 'operations'
 
 export type Permission =
   | 'platform:configure'
@@ -95,6 +93,7 @@ export interface AuthUser {
   mobile: string
   displayName: string
   role: RoleId
+  securityCapabilities?: SecurityCapability[]
   status: AccountStatus
   assignedCentreId?: string
   assignedHallId?: string

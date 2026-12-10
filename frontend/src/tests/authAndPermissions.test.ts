@@ -33,12 +33,15 @@ describe('Authentication, OTP, and Role/Scope Isolation', () => {
     expect(good.ok).toBe(true)
   })
 
-  it('enforces centralized route and permission boundaries', () => {
-    expect(canAccessRoute('student', '/student/exam')).toBe(true)
-    expect(canAccessRoute('student', '/command')).toBe(false)
-    expect(canAccessRoute('student', '/ghosttrace')).toBe(false)
-    expect(hasPermission('super_admin', 'exam:take')).toBe(false)
-    expect(hasPermission('security_auditor', 'users:manage')).toBe(false)
+  it('enforces centralized six-role and capability boundaries and blocks discontinued routes', () => {
+    expect(canAccessRoute('paper_setter', '/setter')).toBe(true)
+    expect(canAccessRoute('paper_setter', '/command')).toBe(false)
+    expect(canAccessRoute('security_ops', '/security-ops')).toBe(true)
+    expect(canAccessRoute('security_ops', '/student/exam')).toBe(false)
+    expect(canAccessRoute('security_ops', '/invigilator')).toBe(false)
+    expect(hasPermission('super_admin', 'paper:generate')).toBe(false)
+    expect(hasPermission('security_ops', 'trustee:approve')).toBe(false)
+    expect(hasPermission('security_ops', 'release:execute')).toBe(false)
   })
 
   it('isolates centre_admin to assigned centre and strips assignedPaperIds', async () => {

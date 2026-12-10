@@ -104,14 +104,14 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
               variant="outline"
               className="justify-start"
               onClick={() =>
-                triggerScenario('Unauthorized Route Access (Student -> /command)', async () => {
-                  const student = users.find((u) => u.role === 'student')!
-                  await impersonateDemoUser(student, '/command')
+                triggerScenario('Unauthorized Route Access (Setter -> /command)', async () => {
+                  const setter = users.find((u) => u.role === 'paper_setter')!
+                  await impersonateDemoUser(setter, '/command')
                 })
               }
             >
               <Play className="h-3 w-3 text-[#F59E0B]" />
-              4. Test Unauthorized Route (Student → /command)
+              4. Test Unauthorized Route (Setter → /command)
             </Button>
 
             <Button
@@ -176,21 +176,14 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
               variant="outline"
               className="justify-start"
               onClick={() =>
-                triggerScenario('Suspend Student Session + Propagate Incident', async () => {
-                  const invig = users.find((u) => u.role === 'invigilator')!
-                  const sess = await getServices().auth.completeLogin(invig.id, invig.authPolicy.requiredFactors)
-                  await getServices().exam.suspendSession(
-                    sess,
-                    'SES-C001-001',
-                    'Demo scenario: suspected external phone near terminal TERM-C001-01.'
-                  )
-                  navigate('/invigilator')
-                  onClose()
+                triggerScenario('Centre Incident Report -> Security Ops Review', async () => {
+                  const secops = users.find((u) => u.role === 'security_ops')!
+                  await impersonateDemoUser(secops, '/incidents')
                 })
               }
             >
               <Play className="h-3 w-3 text-[#EF4444]" />
-              13–14. Suspend Student Session (GhostKill + GhostSignal)
+              13–14. Inspect Centre Incident in Security Operations
             </Button>
           </div>
         </div>
