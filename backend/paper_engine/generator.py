@@ -51,7 +51,7 @@ class CpSatPaperGenerator:
         half_band: float = FAIRNESS_HALF_BAND,
         candidates_per_cell: int = CANDIDATES_PER_CELL,
         group_size: int = CANDIDATES_PER_CENTRE,
-        time_limit_s: float = 10.0,
+        time_limit_s: float = 600.0,  # wall-clock safety net only; deterministic_time is the real cut-off
         deterministic_time: float = 0.5,
     ) -> None:
         if not 0 < half_band < 0.25:

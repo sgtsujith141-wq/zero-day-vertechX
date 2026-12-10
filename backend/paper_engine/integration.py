@@ -45,18 +45,24 @@ def run_m1_gate(papers: Sequence[Paper], bank: Sequence[Question], report: Fairn
     return validate_papers(list(papers), list(bank), report, exam_id=exam_id, expected_count=expected_count)
 
 
-def ingest(system: Any, exam_id: str, bank: Sequence[Question], papers: Sequence[Paper], report: FairnessReport) -> dict:
-    """Persist through M1's GhostPaperSystem.ingest (gate + SQLite + audit). Never writes SQL directly."""
-    return system.ingest(exam_id, list(bank), list(papers), report, expected_papers=len(papers))
+def ingest(system: Any, exam_id: str, bank: Sequence[Question], papers: Sequence[Paper], report: FairnessReport,
+           candidate_groups: Sequence[Sequence[str]] | None = None) -> dict:
+    """Persist through M1's GhostPaperSystem.ingest (gate + SQLite + audit). Never writes SQL directly.
+    candidate_groups (M1 D036): GhostForge's overlap-minimised triples; M1 keeps each triple at one centre."""
+    groups = [list(g) for g in candidate_groups] if candidate_groups is not None else None
+    return system.ingest(exam_id, list(bank), list(papers), report, expected_papers=len(papers),
+                         candidate_groups=groups)
 
 
-def ingest_request(exam_id: str, bank: Sequence[Question], papers: Sequence[Paper], report: FairnessReport) -> dict:
-    """JSON body for POST /api/v1/exams/{exam_id}/papers:ingest (M1 `IngestIn`: bank, papers, fairness_report;
+def ingest_request(exam_id: str, bank: Sequence[Question], papers: Sequence[Paper], report: FairnessReport,
+                   candidate_groups: Sequence[Sequence[str]] | None = None) -> dict:
+    """JSON body for POST /api/v1/exams/{exam_id}/papers:ingest (M1 `IngestIn`: bank, papers, fairness_report, optional candidate_groups;
     requires the `admin` role). exam_id travels in the URL, not the body."""
     return {
         "bank": [q.model_dump(mode="json") for q in bank],
         "papers": [p.model_dump(mode="json") for p in papers],
         "fairness_report": report.model_dump(mode="json"),
+        **({"candidate_groups": [list(g) for g in candidate_groups]} if candidate_groups is not None else {}),
     }
 
 

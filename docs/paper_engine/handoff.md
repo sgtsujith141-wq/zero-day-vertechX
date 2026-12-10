@@ -55,23 +55,24 @@ reports/ (aggregate, no text/answers): `fairness_report.json`, `candidate_groups
 | Independent validator | 29/29 checks passed (re-run from exported files: passed) |
 | M1 gate (`validate_papers`) | PASSED on all 1,500 (gate spreads 0.3990 / 0.3980 / 0.3987) |
 | Isolated SQLite ingest (temp DB, M1 harness, 500 centres) | 3000 questions / 1500 papers / 1 report, state GENERATED, re-read after reopen; production DB untouched |
-| ACTUAL M1 allocation (reshuffled) within-centre overlap | mean 2.64, max 8 (vs 0 for GhostForge proposed groups) |
-| ACTUAL 500 selected papers (M1 fallback selection, test exam) | valid; spreads 0.3976 / 0.3960 / 0.3983; overlap mean 2.65, max 12 |
+| ACTUAL M1 allocation with `candidate_groups` (d622dd9, `mode=precomputed_groups`) | 500/500 GhostForge groups intact; within-centre overlap mean 0, max 0 (1,500 pairs); cross-centre mean 2.65, max 13 |
+| Actual HTTP ingestion (`POST …/papers:ingest`, admin token, temp DB) | 200; 1,500 papers through M1 gate, 500 groups; unauthenticated request rejected |
+| ACTUAL 500 selected papers (M1 fallback selection, test exam) | valid; spreads 0.3942 / 0.3967 / 0.3987; overlap mean 2.64, max 12 |
 
-## M1 allocation incompatibility
-At 68bd00c `GhostPaperSystem.allocate()` shuffles all paper ids into triples, discarding the overlap-free
-groups. Until changed, do not claim centre triples are overlap-free; measure real within-centre overlap with
-`integration.allocation_overlap({centre: [3 ids]}, papers)`. Proposed fix: see `proposed_shared_changes.md`.
+## Allocation groups (resolved by M1 d622dd9, D036)
+Pass `candidate_groups=gen.last_groups` to `integration.ingest(...)`; the HTTP body from `ingest_request(...)` includes it.
+M1 then keeps each triple at one centre (which centre and A/B/C labels stay random). Verified in
+`tests/paper_engine/test_sqlite_ingest.py` (service + HTTP). Without groups M1 falls back to `mode=random`.
 
 ## SQLite procedure (verified)
 `tests/paper_engine/test_sqlite_ingest.py`: M1 `tests/harness.build(tmp, 500, 100)` → `create_exam(exam, T)` (DRAFT) →
-`integration.ingest(system, exam, bank, papers, report)` (= `GhostPaperSystem.ingest`, runs M1 gate) → `allocate` →
+`integration.ingest(system, exam, bank, papers, report, candidate_groups=groups)` (= `GhostPaperSystem.ingest`, runs M1 gate) → `allocate` →
 `finalize_selection` → `validate_selection(real CentreAssignments)` → close + `connect()` reopen → row counts + model round-trip.
 HTTP: `POST /api/v1/exams/{exam_id}/papers:ingest`, role `admin`, body = `restricted/ingest_request.json`
-(`{"bank": [...], "papers": [...], "fairness_report": {...}}`, M1 `IngestIn`).
+(`{"bank": [...], "papers": [...], "fairness_report": {...}, "candidate_groups": [[3 ids] x 500]}`, M1 `IngestIn`).
 
 ## Instructions
-- **M1:** replace `synthetic_papers`/`synthetic_fairness_report` inputs with `cli generate` outputs (or call `integration.ingest`); consider the grouping fix so centres get the overlap-free triples.
+- **M1:** replace `synthetic_papers`/`synthetic_fairness_report` inputs with `cli generate` outputs (or call `integration.ingest`); grouping is now preserved (d622dd9).
 - **M3:** use `restricted/forensic_index.json` (questions/stems, setter_portfolios, ordered papers, fingerprints, question_to_papers, exposure). Candidate-scope only; selected-paper scope comes from M1 assignments.
 - **M4:** read `reports/analytics.json` + `fairness_report.json` (no protected content).
 
@@ -88,3 +89,15 @@ M2-P1 · 2026-12-10 · Member 2 (Claude Code) · m2/paper-engine (uncommitted) �
 verifier, validator, exports, CLI · files: backend/paper_engine/*, tests/paper_engine/*, docs/paper_engine/* ·
 `.venv\Scripts\python -m pytest -q` · result: see progress.md · pending: M1 gate + SQLite ingestion after merging 68bd00c ·
 next: merge M1, run `cli generate`, finish test_sqlite_ingest.py.
+
+## Handoff to Sujith (M1 integration lead)
+- Branch `m2/paper-engine` (contains M1 d622dd9). M2 changed only `backend/paper_engine/`, `tests/paper_engine/`, `docs/paper_engine/`.
+- Ingest with groups: `integration.ingest(system, exam, bank, papers, report, candidate_groups=gen.last_groups)`, or the HTTP body
+  `restricted/ingest_request.json` (now includes `candidate_groups`).
+- Verified (M2 suite, 22 passed): real HTTP ingestion (200 with admin token, 401/403 without); 1,500 papers pass `validate_papers`;
+  500/500 groups intact (`mode=precomputed_groups`); within-centre overlap max 0; spreads 0.3990 / 0.3980 / 0.3987.
+  Actual 500-paper selection gave 0.3942 / 0.3967 / 0.3987.
+- R03–R09: M2 acceptance tests pass. The shared matrix is still `pending`; flip it per `proposed_shared_changes.md` (M1-owned files).
+- **Unverified:** the generator wall-clock limit fix (see progress.md). Run the M2 suite once on your machine before merging.
+- Windows: two M1 POSIX-permission tests fail on Windows (see progress.md). Please decide on a platform-aware assertion.
+- Not done by M2: consolidation into `m1/phase5-m3-integration` and the M3 takeover (outside M2 ownership).
