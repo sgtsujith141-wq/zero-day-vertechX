@@ -33,7 +33,7 @@ import {
 const officialQ = officialQuestionJson as unknown as BackendQuestion
 const officialFairness = officialFairnessJson as unknown as BackendFairnessReport
 
-describe('Shared Backend Contract v1.0.0 Alignment & Mappers', () => {
+describe('Shared Backend Contract v1.2.0 Alignment & Mappers', () => {
   it('enforces exact shared ID patterns and R02 offline centre count (100/500)', () => {
     expect(SEED_CENTRES).toHaveLength(500)
     expect(SEED_CENTRES.filter((c) => c.connectivity === 'offline')).toHaveLength(100)
@@ -60,7 +60,7 @@ describe('Shared Backend Contract v1.0.0 Alignment & Mappers', () => {
     expect(STUDENT_EXAM_QUESTIONS[0].id).toMatch(SHARED_ID_PATTERNS.questionId)
 
     const roundTrip = toBackendQuestion(mapped)
-    expect(roundTrip.schema_version).toBe('1.0.0')
+    expect(roundTrip.schema_version).toBe('1.2.0')
     expect(roundTrip.content.question_id).toBe(roundTrip.protected.question_id)
   })
 
@@ -71,7 +71,7 @@ describe('Shared Backend Contract v1.0.0 Alignment & Mappers', () => {
     expect(uiView.observedMaxSpread).toBeLessThanOrEqual(0.5)
 
     const mappedOut = toBackendFairnessReport(SEED_FAIRNESS_REPORT, ['P0001', 'P0002', 'P0003'])
-    expect(mappedOut.schema_version).toBe('1.0.0')
+    expect(mappedOut.schema_version).toBe('1.2.0')
     expect(mappedOut.ability_levels).toEqual([-1.0, 0.0, 1.0])
     expect(mappedOut.spreads).toHaveLength(3)
   })
@@ -97,8 +97,17 @@ describe('Shared Backend Contract v1.0.0 Alignment & Mappers', () => {
     expect(leakSub.items).toHaveLength(20)
 
     const leakRep = toBackendLeakReport(SEED_FORENSIC_REPORTS[0], 'EX-DEMO2026')
-    expect(leakRep.schema_version).toBe('1.0.0')
+    expect(leakRep.schema_version).toBe('1.2.0')
+    expect(leakRep.score_kind).toBe('heuristic_score')
     expect(leakRep.paper_attributions.length).toBeLessThanOrEqual(3)
+    for (const a of [...leakRep.paper_attributions, ...(leakRep.setter_attributions ?? [])]) {
+      // v1.2.0: uncalibrated ranking scores only; no probability or credible interval is published
+      expect(a.score_kind).toBe('heuristic_score')
+      expect(a.heuristic_score?.calibration_status).toBe('uncalibrated')
+      expect(a).not.toHaveProperty('posterior')
+      expect(a).not.toHaveProperty('credible_interval')
+      expect(a.calibrated_posterior ?? null).toBeNull()
+    }
 
     const compliance = toBackendComplianceResult(SEED_COMPLIANCE_CHECKS, 'EX-DEMO2026')
     expect(compliance.checks).toHaveLength(28)

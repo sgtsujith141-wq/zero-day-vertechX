@@ -46,7 +46,7 @@ from independent acceptance evidence (docs/GHOSTTRACE_ACCEPTANCE.md, D048), whic
 | R25 | Protected answer metadata separated from distributed paper data | M1 | tests/security/test_package.py | **implemented** | DistributedPaper schema has no answer/difficulty/setter; package contains only ciphertext + public commitments (checked) |
 | R26 | Only established crypto libraries; AES-256-GCM, X25519, HKDF, Shamir 3-of-5, SHA-256, Ed25519 | M1 | tests/security/test_primitives.py | **implemented** | cryptography + PyCryptodome wrappers; low-order X25519, malformed signatures, bad tags rejected |
 | R27 | Time release does not rely on a local clock check alone | M1 | tests/security/test_time_lock.py | **implemented** | decryption needs time_priv_T from separate service; centre clock +10y cannot unlock; no clock override surface |
-| R28 | Dashboard and compliance report reflect every requirement | M1+M4 | tests/integration/test_compliance.py | **pending** |  |
+| R28 | Dashboard and compliance report reflect every requirement | M1+M4 | frontend/e2e-live/live.spec.ts | **implemented** | Live-backend Playwright acceptance (playwright.live.config.ts, no mock services, production build served by the running central backend over TLS): the compliance dashboard renders all 28 rows and every row's status and description equal GET /compliance for exam EX-LIVE01, generated during the run (4/4 live tests passed 2026-12-10). Backend half: tests/integration/test_compliance.py. Run on one machine emulating main + centre hosts; physical two-device rehearsal is a separate manual step |
 <!-- MATRIX:END -->
 
 ## Test suites

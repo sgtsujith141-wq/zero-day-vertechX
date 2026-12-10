@@ -29,6 +29,8 @@ import {
 } from '@/security/permissions/registry'
 import { getRuntimeConfig } from '@/services/config'
 import { getServices } from '@/services/factory'
+import { liveCandidateLogin, liveInstitutionalLogin } from '@/services/live/auth'
+import { describeError, localApiConfigured } from '@/services/live/liveApi'
 import { expireMockOtpForTest } from '@/services/mock/mockServices'
 import { useAegisStore } from '@/stores/aegisStore'
 import type { AuthMethod, AuthUser, OtpChallenge, RoleId } from '@/types/generated/contracts'
@@ -61,19 +63,21 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
   const appendAuditEvent = useAegisStore((s) => s.appendAuditEvent)
   const sessionExpiredFlag = useAegisStore((s) => s.sessionExpiredFlag)
   const runtime = getRuntimeConfig()
-  const showDemoControls = import.meta.env.DEV || runtime.dataMode === 'mock'
+  const isLive = runtime.dataMode === 'live'
+  // Demo directory, demo secrets and recovery codes exist only in mock mode; never in a live deployment.
+  const showDemoControls = !isLive
 
   const [selectedRole, setSelectedRole] = useState<RoleId>(
     maintenanceOnly ? 'super_admin' : 'exam_authority'
   )
   const [step, setStep] = useState<AuthStep>(maintenanceOnly ? 'credentials' : 'role_select')
   const [identifier, setIdentifier] = useState(
-    maintenanceOnly ? 's.deshmukh' : 'm.kulkarni'
+    runtime.dataMode === 'live' ? '' : maintenanceOnly ? 's.deshmukh' : 'm.kulkarni'
   )
-  const [centreCode, setCentreCode] = useState('C001')
+  const [centreCode, setCentreCode] = useState(runtime.centreId ?? (runtime.dataMode === 'live' ? '' : 'C001'))
   const [examCode, setExamCode] = useState('EX-DEMO2026')
   const [resolvedUser, setResolvedUser] = useState<AuthUser | null>(null)
-  const [secret, setSecret] = useState('aegis-demo')
+  const [secret, setSecret] = useState(runtime.dataMode === 'live' ? '' : 'aegis-demo')
   const [verifiedFactors, setVerifiedFactors] = useState<AuthMethod[]>([])
   const [otpChallenge, setOtpChallenge] = useState<OtpChallenge | null>(null)
   const [otpInput, setOtpInput] = useState('')
@@ -115,8 +119,8 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
 
   function handleSelectRoleCard(role: RoleId) {
     setSelectedRole(role)
-    setIdentifier(ROLE_DEFAULT_IDENTIFIER[role])
-    setSecret(role === 'candidate' ? '4829' : 'aegis-demo')
+    setIdentifier(isLive ? '' : ROLE_DEFAULT_IDENTIFIER[role])
+    setSecret(isLive ? '' : role === 'candidate' ? '4829' : 'aegis-demo')
     setResolvedUser(null)
     setError(null)
   }
@@ -126,7 +130,47 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
     setStep('credentials')
   }
 
+  async function handleLiveLogin() {
+    if (loading) return // no duplicate submissions
+    setLoading(true)
+    setError(null)
+    try {
+      if (!identifier.trim() || !secret) {
+        setError('Enter your identifier and secret.')
+        return
+      }
+      if (selectedRole === 'super_admin') {
+        setError('The maintenance interface is not provisioned in this deployment.')
+        return
+      }
+      const session =
+        selectedRole === 'candidate'
+          ? await liveCandidateLogin(identifier, secret, runtime.centreId ?? centreCode)
+          : await liveInstitutionalLogin(identifier, secret, selectedRole, centreCode)
+      navigate(getLandingRoute(session.user.role), { replace: true })
+    } catch (err) {
+      const code = (err as { backendCode?: string; status?: number }).backendCode
+      const status = (err as { status?: number }).status
+      setError(
+        code === 'role_mismatch'
+          ? 'Role mismatch rejected: this credential does not belong to the selected user type or centre.'
+          : code === 'account_locked'
+            ? 'Account temporarily locked after repeated failed attempts. Try again later or contact the Central Authority.'
+            : code === 'invalid_credentials'
+              ? 'Invalid credentials.'
+              : selectedRole === 'candidate' && status === 403
+                ? 'Invalid candidate ID or PIN for this centre.'
+                : selectedRole === 'candidate' && status === 409
+                  ? 'This centre has not staged its examination package yet. Ask the superintendent.'
+                  : describeError(err)
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function handleValidateCredentials() {
+    if (isLive) return handleLiveLogin()
     setLoading(true)
     setError(null)
     try {
@@ -438,10 +482,10 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
                 <div className="space-y-3">
                   <ConnectionIndicator
                     label="Local Examination Server"
-                    status={runtime.dataMode === 'live' ? 'online' : 'simulated'}
-                    detail={runtime.apiBaseUrl}
+                    status={isLive ? (localApiConfigured() ? 'online' : 'unavailable') : 'simulated'}
+                    detail={isLive ? (localApiConfigured() ? `centre ${runtime.centreId ?? ''} (this host)` : 'not on this host') : runtime.apiBaseUrl}
                   />
-                  <div>
+                  {!isLive && (<div>
                     <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
                       Examination Identifier
                     </label>
@@ -451,7 +495,7 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
                       placeholder="e.g. EX-DEMO2026"
                       className="font-mono-tech"
                     />
-                  </div>
+                  </div>)}
                 </div>
               )}
 
@@ -464,7 +508,7 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
                 <Input
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={ROLE_DEFAULT_IDENTIFIER[selectedRole]}
+                  placeholder={isLive ? (selectedRole === 'candidate' ? 'Candidate ID' : 'username') : ROLE_DEFAULT_IDENTIFIER[selectedRole]}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleValidateCredentials()
                   }}
@@ -474,8 +518,8 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
                   {selectedRole === 'candidate'
-                    ? 'Candidate PIN (demo: 4829)'
-                    : 'Password / Passphrase (demo: aegis-demo)'}
+                    ? isLive ? 'Candidate PIN (from admit card)' : 'Candidate PIN (demo: 4829)'
+                    : isLive ? 'Password' : 'Password / Passphrase (demo: aegis-demo)'}
                 </label>
                 <Input
                   type="password"
@@ -488,7 +532,13 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                {selectedRole !== 'candidate' ? (
+                {isLive ? (
+                  <span className="text-[11px] text-[#A1A1AA]">
+                    {selectedRole === 'candidate'
+                      ? 'Verified by this centre\'s examination server'
+                      : 'Verified by the central authority (password only; no second factor configured)'}
+                  </span>
+                ) : selectedRole !== 'candidate' ? (
                   <button
                     type="button"
                     onClick={() => {

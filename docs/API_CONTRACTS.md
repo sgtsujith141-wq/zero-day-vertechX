@@ -58,7 +58,8 @@ Structural validation ≠ requirement satisfaction: e.g. `Paper` checks its *cla
 | Kind | How | Used by |
 |---|---|---|
 | public | none | read-only views with no central-only data |
-| `admin` / `operator` / `investigator` | `Authorization: Bearer <token>` from `data/central/api_tokens.json` (generated, 0600) | lifecycle / offline tokens / forensics |
+| session (live) | `Authorization: Bearer gps_…` from `POST /api/v1/auth/login`; capabilities map roles: exam_authority→admin+operator, security_ops→investigator, plus trustee / centre_admin / paper_setter principals | every staff action in a live deployment |
+| `admin` / `operator` / `investigator` (static) | `Authorization: Bearer <token>` from `data/central/api_tokens.json` (generated, 0600). **Disabled** when `GHOST_STATIC_ROLE_TOKENS=false` (live deployment) | tests, simulation, scripts |
 | centre | `X-Centre-Id`, `X-Centre-Nonce`, `X-Centre-Issued-At`, `X-Centre-Signature` = Ed25519 over canonical `{action, exam, centre, nonce, issued_at}` (single-use nonce, ±300 s) | centre actions; helper `offline_client.server.signed_centre_headers` |
 | self-signed | the body carries the actor's signature | trustee approvals, superintendent selection |
 
@@ -115,11 +116,27 @@ before RELEASED unless an `X-Forensic-Grant` is supplied. `forensics/papers` add
 `decryption_confirmation`. The dashboard adds `release_evidence` counts; `releases` is unchanged and counts token issuance.
 Forensic response models are versioned `forensic-1.0.0` (M1-owned); shared contracts are **v1.2.0**.
 
-### Not implemented (owned by teammates)
-| Path | Owner |
-|---|---|
-| `/api/v1/exams/{exam}/papers:generate`, `/fairness` (GhostForge) | M2. M1 wires it once `make_paper_generator()` exists |
-| `/api/v1/exams/{exam}/leaks` (leak attribution) | M3. Route and adapter exist; **501 `ghosttrace_not_integrated`** until `make_investigator()` is merged |
+### Live deployment endpoints (D050; `backend/api/workspace_routes.py`, tests in `tests/integration/test_workspaces_api.py`)
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` | public | `{identifier, password, selected_role_hint, centre_id_hint?}` → session + principal. 401 `invalid_credentials`, 403 `role_mismatch`, 423 `account_locked` (5 failures / 15 min) |
+| GET | `/api/v1/auth/session` · POST `/auth/refresh` · `/auth/logout` · `/auth/reauthenticate` | session | 8 h absolute, 30 min idle; refresh rotates; logout revokes (later calls 401 `session_expired`) |
+| POST | `/api/v1/auth/otp/challenge`, `/otp/verify` | — | **501 `otp_not_enabled`** (not implemented) |
+| GET | `/api/v1/exams` | public | exam list (id, state, release_at) |
+| GET/POST/PUT | `/api/v1/exams/{exam}/setter/portfolio`, `/setter/questions[/{qid}]`, `/setter/questions/{qid}:submit`, `/setter/review`, `POST /setter:finalize {confirm:true}` | paper_setter (own questions only; own topic) | quota 75; min submissions `GHOST_SETTER_MIN_SUBMISSIONS` |
+| GET/POST | `/api/v1/exams/{exam}/centres/{c}/candidates` | centre_admin (own centre, else 403 `cross_centre_forbidden`) or exam_authority | POST returns the admit-card PIN **once**; scrypt hash signed into the bundle roster |
+| POST | `/api/v1/trustees/{n}/key` `{public_key_b64}` | admin | enrol a trustee device key (immutable; 409 `trustee_key_exists` / `trustee_key_reused`) |
+| GET | `/api/v1/trustees` | public | key mode + per-trustee key source/id |
+| GET | `/api/v1/exams/{exam}/approvals/status` | public | statement, per-trustee decision + signature `verified/absent/invalid:*` (re-verified server-side), quorum, time-lock (display; enforced by the time service) |
+| POST | `/api/v1/exams/{exam}/papers:generate` `{seed, scale: full\|registered_centres}` | admin | M2 GhostForge; returns `scale`, `question_sources` (setter-contributed vs template) |
+| POST | `/api/v1/exams/{exam}/leaks` | investigator | M3 GhostTrace (integrated) |
+| GET | `/runtime-config.json` (central and centre hosts, when serving the frontend) | public | `{data_mode:"live", central_api_url, local_api_url, host_role, centre_id}` |
+
+Centre server (`offline_client/server.py`) additions: `GET/POST /local/v1/selection` (operator; signs the blind
+choice with the centre key), `POST /local/v1/bundle:fetch` (centre-signed GET of its package) and
+`/local/v1/bundle:import`, `status.stage` = `awaiting_bundle|staged|released`. `GET /local/v1/sessions/{sid}/paper`
+now returns `selected_display_label` per question, `duration_minutes`, `deadline_at`, `server_time` and
+`submitted_at`. `PUT …/responses` answers 409 after the deadline (+30 s grace).
 
 ### GhostBrain (M3 `ProductionGhostBrainService`, M1 routes; D047) — for M4
 All routes need `Authorization: Bearer <role token>`. Identity, role and provenance come ONLY from the token; bodies are strict (unknown fields → 422). No route executes any operational action (`executed: false`); recommendations are advisory.

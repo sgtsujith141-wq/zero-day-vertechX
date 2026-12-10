@@ -5,7 +5,7 @@ export type Description = string
 export type Evidence = string
 export type MeasuredValue = string | null
 export type RequirementId = string
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type CheckStatus = 'pass' | 'fail' | 'pending' | 'not_applicable'
 export type TestRef = string | null
 export type Threshold = string | null
@@ -16,7 +16,7 @@ export type Checks = ComplianceCheck[]
 export type ExamId = string
 export type GeneratedAt = string
 export type RunId = string
-export type SchemaVersion1 = '1.0.0'
+export type SchemaVersion1 = '1.2.0'
 
 export interface ComplianceResult {
   checks: Checks

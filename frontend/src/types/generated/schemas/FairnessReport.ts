@@ -7,7 +7,7 @@ export type ExamId = string
 export type Ability = number
 export type ExpectedScore1 = number
 export type PaperId = string
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 /**
  * Optional per-paper detail; may be omitted for size
  */
@@ -31,11 +31,11 @@ export type Notes = string[]
 export type PaperIds = string[]
 export type Passed = boolean
 export type ReportId = string
-export type SchemaVersion1 = '1.0.0'
+export type SchemaVersion1 = '1.2.0'
 export type Ability1 = number
 export type MaxExpectedScore = number
 export type MinExpectedScore = number
-export type SchemaVersion2 = '1.0.0'
+export type SchemaVersion2 = '1.2.0'
 export type Spread = number
 export type Spreads = AbilitySpread[]
 

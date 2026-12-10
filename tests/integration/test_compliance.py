@@ -1,5 +1,5 @@
 """Backend half of R28: compliance statuses come from the matrix AND live measurements.
-R28 stays pending until Member 4's dashboard integration passes its own acceptance test."""
+The frontend half is frontend/e2e-live/live.spec.ts (runs against a live backend)."""
 
 from backend.core.compliance import evaluate
 from tests.harness import EXAM, build, to_state
@@ -27,5 +27,5 @@ def test_statuses_are_live_and_honest(tmp_path):
     for rid in ("R19", "R20", "R21", "R22", "R23", "R24"):
         assert by[rid].status.value == "pass" and "Synthetic only" in by[rid].evidence, rid
         assert by[rid].test_ref.endswith("test_acceptance_r19_r24.py")
-    assert by["R28"].status.value == "pending"
+    assert by["R28"].status.value == "pass"  # frontend live acceptance recorded in the matrix
     assert res.overall_status.value == "fail"

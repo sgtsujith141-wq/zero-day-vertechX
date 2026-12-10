@@ -12,7 +12,7 @@ export type ExamId = string
 export type PackageId = string
 export type PaperId = string
 export type ReleaseAt = string
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type CreatedAt = string
 /**
  * Encryptor's ephemeral X25519 public key; DH with centre credential and time-epoch key
@@ -24,7 +24,7 @@ export type Kdf = 'HKDF-SHA256'
  * 96-bit GCM nonce
  */
 export type NonceB64 = string
-export type SchemaVersion1 = '1.0.0'
+export type SchemaVersion1 = '1.2.0'
 /**
  * Ed25519 over canonical package minus signature
  */

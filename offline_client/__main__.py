@@ -71,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--cors-origin", action="append", default=[])
     s.add_argument("--static-dir", help="serve the built frontend (frontend/dist) on the same origin")
     s.add_argument("--sync-interval", type=float, default=60.0)
+    s.add_argument("--duration-min", type=int, default=180, help="examination duration enforced by this server")
     a = ap.parse_args(argv)
 
     if a.cmd == "keygen":
@@ -124,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                                central_url=a.central_url, exam_id=a.exam, authority_public_b64=a.authority_pub,
                                ca_file=a.ca, cors_origins=a.cors_origin or None,
                                static_dir=Path(a.static_dir) if a.static_dir else None,
-                               sync_interval_s=a.sync_interval)
+                               sync_interval_s=a.sync_interval, duration_minutes=a.duration_min)
         print(f"operator token file (0600): {app.state.operator_token_path}", file=sys.stderr)
         uvicorn.run(app, host=a.host, port=a.port, log_level="warning",
                     ssl_certfile=a.tls_cert, ssl_keyfile=a.tls_key)

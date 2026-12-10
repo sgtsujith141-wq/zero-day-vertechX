@@ -3,6 +3,8 @@ import { Bell, ChevronDown, FlaskConical, LogOut, Search, Settings } from 'lucid
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Modal } from '@/components/ui/Modal'
 import { DemoControlDrawer } from '@/features/demo/DemoControlDrawer'
+import { LiveConnectionStatus } from '@/components/shared/LiveConnectionStatus'
+import { liveLogout } from '@/services/live/auth'
 import { cn } from '@/lib/cn'
 import { canAccessRoute, ROLE_REGISTRY } from '@/security/permissions/registry'
 import { getRuntimeConfig } from '@/services/config'
@@ -124,7 +126,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function handleLogout() {
     setAccountMenuOpen(false)
-    await getServices().auth.logout(session)
+    if (runtime.dataMode === 'live') {
+      await liveLogout()
+      useAegisStore.getState().setSession(null)
+    } else {
+      await getServices().auth.logout(session)
+    }
     navigate('/login', { replace: true })
   }
 
@@ -165,14 +172,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               <kbd className="font-mono-tech text-[10px]">⌘K</kbd>
             </button>
 
-            <button
+            {runtime.dataMode === 'live' && (
+              <span className="hidden lg:inline-flex">
+                <LiveConnectionStatus />
+              </span>
+            )}
+            {runtime.dataMode !== 'live' && (<button
               type="button"
               onClick={() => setDemoOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 bg-[#080809] px-2.5 py-1 text-xs text-[#E3E5E8] hover:border-white/40 hover:text-white cursor-pointer"
             >
               <FlaskConical className="h-3.5 w-3.5 text-[#FFD60A]" />
               <span className="hidden sm:inline">Demo Panel</span>
-            </button>
+            </button>)}
 
             <button
               type="button"
@@ -358,7 +370,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </Modal>
 
-      <DemoControlDrawer open={demoOpen} onClose={() => setDemoOpen(false)} />
+      {runtime.dataMode !== 'live' && <DemoControlDrawer open={demoOpen} onClose={() => setDemoOpen(false)} />}
     </div>
   )
 }

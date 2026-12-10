@@ -1,0 +1,120 @@
+/**
+ * Live authentication.
+ * - Institutional users: POST /api/v1/auth/login on the central API. The backend resolves the role; the
+ *   selected user type is only a hint and a mismatch is rejected server-side (role_mismatch).
+ * - Candidates: POST /local/v1/sessions on THIS centre's examination server with candidate id + PIN
+ *   (verified against the signed roster in the centre bundle). Works with the central link disconnected.
+ * Tokens live only in memory (zustand store, not persisted); logout revokes the central session.
+ */
+import { centralFetch, localFetch } from '@/services/live/liveApi'
+import { useAegisStore } from '@/stores/aegisStore'
+import type { AuthPolicy, AuthSession, AuthUser, RoleId } from '@/types/generated/contracts'
+
+interface LoginResponse {
+  status: 'authenticated'
+  user_id: string
+  username: string
+  display_name: string
+  role: Exclude<RoleId, 'candidate' | 'super_admin'>
+  assigned_exam_id: string | null
+  assigned_centre_id: string | null
+  assigned_setter_id: string | null
+  assigned_trustee_number: 1 | 2 | 3 | 4 | 5 | null
+  security_capabilities: string[]
+  required_factors: string[]
+  session: { session_id: string; access_token: string; issued_at: string; expires_at: string }
+}
+
+const LIVE_POLICY: AuthPolicy = {
+  requiredFactors: ['password'],
+  allowRecoveryCode: false,
+  maxOtpAttempts: 0,
+  otpTtlSeconds: 0,
+  resendCooldownSeconds: 0,
+  sessionTtlMinutes: 480,
+  requireReauthForSensitive: true,
+}
+
+export async function liveInstitutionalLogin(
+  identifier: string,
+  password: string,
+  roleHint: RoleId,
+  centreHint?: string
+): Promise<AuthSession> {
+  const r = await centralFetch<LoginResponse>('/api/v1/auth/login', {
+    method: 'POST',
+    auth: false,
+    body: {
+      identifier: identifier.trim().toLowerCase(),
+      password,
+      selected_role_hint: roleHint,
+      ...(roleHint === 'centre_admin' && centreHint ? { centre_id_hint: centreHint.trim().toUpperCase() } : {}),
+    },
+  })
+  const user: AuthUser = {
+    id: r.user_id,
+    username: r.username,
+    email: '',
+    mobile: '',
+    displayName: r.display_name,
+    role: r.role,
+    securityCapabilities: r.role === 'security_ops' ? ['forensics', 'audit'] : undefined,
+    status: 'active',
+    assignedCentreId: r.assigned_centre_id ?? undefined,
+    assignedExamId: r.assigned_exam_id ?? undefined,
+    assignedSetterId: r.assigned_setter_id ?? undefined,
+    assignedTrusteeNumber: r.assigned_trustee_number ?? undefined,
+    authPolicy: LIVE_POLICY,
+    failedAttempts: 0,
+  }
+  const session: AuthSession = {
+    sessionId: r.session.access_token, // bearer for every central call; memory only
+    user,
+    issuedAt: r.session.issued_at,
+    expiresAt: r.session.expires_at,
+    verifiedFactors: ['password'],
+    isSimulated: false,
+  }
+  useAegisStore.getState().setSession(session)
+  return session
+}
+
+export async function liveCandidateLogin(candidateId: string, pin: string, centreId: string): Promise<AuthSession> {
+  const r = await localFetch<{ session_id: string; resumed: boolean }>('/local/v1/sessions', {
+    method: 'POST',
+    body: { candidate_id: candidateId.trim().toUpperCase(), pin: pin.trim() },
+  })
+  const now = new Date()
+  const session: AuthSession = {
+    sessionId: r.session_id, // local examination session id (centre server only)
+    user: {
+      id: candidateId.trim().toUpperCase(),
+      username: candidateId.trim().toUpperCase(),
+      email: '',
+      mobile: '',
+      displayName: `Candidate ${candidateId.trim().toUpperCase()}`,
+      role: 'candidate',
+      status: 'active',
+      assignedCentreId: centreId,
+      authPolicy: { ...LIVE_POLICY, requiredFactors: ['pin'], requireReauthForSensitive: false },
+      failedAttempts: 0,
+    },
+    issuedAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + 6 * 3600_000).toISOString(),
+    verifiedFactors: ['pin'],
+    isSimulated: false,
+  }
+  useAegisStore.getState().setSession(session)
+  return session
+}
+
+export async function liveLogout(): Promise<void> {
+  const session = useAegisStore.getState().session
+  if (session && !session.isSimulated && session.user.role !== 'candidate') {
+    try {
+      await centralFetch('/api/v1/auth/logout', { method: 'POST' })
+    } catch {
+      /* the client clears its state regardless; the server session also expires on its own */
+    }
+  }
+}

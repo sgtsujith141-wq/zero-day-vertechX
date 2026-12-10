@@ -13,8 +13,8 @@ export type PaperIndex = number
  * Unix seconds of T
  */
 export type ReleaseEpoch = number
-export type SchemaVersion = '1.0.0'
-export type SchemaVersion1 = '1.0.0'
+export type SchemaVersion = '1.2.0'
+export type SchemaVersion1 = '1.2.0'
 /**
  * 16-byte Shamir share
  */

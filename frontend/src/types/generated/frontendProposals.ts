@@ -117,7 +117,8 @@ export interface AuthSession {
   expiresAt: string
   verifiedFactors: AuthMethod[]
   reauthenticatedAt?: string
-  isSimulated: true
+  /** false for sessions issued by the live backend (/api/v1/auth/login or a centre server). */
+  isSimulated: boolean
 }
 
 export interface OtpChallenge {
@@ -232,7 +233,7 @@ export interface FairnessReportView {
   reportId: string
   examId: string
   generatedAt: string
-  isDemonstrationData: true
+  isDemonstrationData: boolean
   maxPermittedSpread: number
   observedMaxSpread: number
   passed: boolean

@@ -2,7 +2,7 @@
 /** AUTO-GENERATED from backend/schemas/json/Question.v1.json */
 
 export type OptionLabel = 'A' | 'B' | 'C' | 'D'
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type Text = string
 /**
  * @minItems 4
@@ -10,7 +10,7 @@ export type Text = string
  */
 export type Options = QuestionOption[]
 export type QuestionId = string
-export type SchemaVersion1 = '1.0.0'
+export type SchemaVersion1 = '1.2.0'
 export type Stem = string
 export type TopicId = string
 /**
@@ -22,9 +22,9 @@ export type ContentSha256 = string
  */
 export type Difficulty = number
 export type QuestionId1 = string
-export type SchemaVersion2 = '1.0.0'
+export type SchemaVersion2 = '1.2.0'
 export type SetterId = string
-export type SchemaVersion3 = '1.0.0'
+export type SchemaVersion3 = '1.2.0'
 
 /**
  * CENTRAL-ONLY bank record = public content + protected metadata.

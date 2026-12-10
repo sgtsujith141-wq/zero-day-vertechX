@@ -115,3 +115,14 @@ npm run electron:smoke      # Automated headless-style macOS WindowServer protec
 18. Verify GhostLedger commitment root, Merkle proof verification, audit chain verification, and honest blockchain unavailability handling.
 19. Verify Compliance R01–R28 backend measurements and complete coordinated R28 acceptance.
 20. Log regressions in `FRONTEND_COMPLETION_CHECKLIST.md` before final polish.
+
+## Live deployment integration (M1, 2026-12-10, D050)
+
+M1 wired the live mode under the integration mandate. Rahul: please review.
+- **Real-API views:** `src/features/live/*`, built only from the existing shared components.
+- **Client code:** `src/services/live/*` (fetch, hooks, auth).
+- **Routing:** `AppRouter` picks the live view when `/runtime-config.json` says `data_mode: live`. The mock pages are untouched for the design build.
+- **Disabled in live mode:** the demo panel, drawer and account directory. The legacy service registry throws.
+- **Shown as not implemented:** GhostID, GhostOptics, GhostMark, user management and diagnostics.
+- **Acceptance:** `playwright.live.config.ts` + `e2e-live/` (R28) run against a live backend.
+- **Deployment and the rehearsal:** docs/DEPLOYMENT.md.

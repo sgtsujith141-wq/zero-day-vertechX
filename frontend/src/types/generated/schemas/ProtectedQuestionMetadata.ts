@@ -11,7 +11,7 @@ export type OptionLabel = 'A' | 'B' | 'C' | 'D'
  */
 export type Difficulty = number
 export type QuestionId = string
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type SetterId = string
 
 /**

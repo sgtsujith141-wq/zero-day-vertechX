@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { LogOut } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ConnectionIndicator } from '@/components/shared/ConnectionIndicator'
+import { LiveConnectionStatus } from '@/components/shared/LiveConnectionStatus'
 import { Button } from '@/components/ui/Button'
 import { getRuntimeConfig } from '@/services/config'
 import { getServices } from '@/services/factory'
@@ -21,7 +22,12 @@ export function ExamLayout({ children }: { children: ReactNode }) {
   if (!session) return null
 
   async function handleLogout() {
-    await getServices().auth.logout(session)
+    if (runtime.dataMode === 'live') {
+      // Candidate session lives on the centre server; signing out only clears this browser.
+      useAegisStore.getState().setSession(null)
+    } else {
+      await getServices().auth.logout(session)
+    }
     navigate('/login', { replace: true })
   }
 
@@ -37,15 +43,16 @@ export function ExamLayout({ children }: { children: ReactNode }) {
             </span>
             <span className="hidden h-4 w-px bg-white/20 sm:inline-block" aria-hidden="true" />
             <span className="hidden truncate font-mono-tech text-xs text-[#A1A1AA] md:inline">
-              {examConfig.examId} · {examConfig.title}
+              {runtime.dataMode === 'live' ? `Centre ${runtime.centreId ?? ''} · local examination` : `${examConfig.examId} · ${examConfig.title}`}
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
-            <ConnectionIndicator
-              label="Local Exam Server"
-              status={runtime.dataMode === 'live' ? 'online' : 'simulated'}
-            />
+            {runtime.dataMode === 'live' ? (
+              <LiveConnectionStatus showCentral={false} />
+            ) : (
+              <ConnectionIndicator label="Local Exam Server" status="simulated" />
+            )}
             <span className="hidden font-mono-tech text-xs text-[#E3E5E8] sm:inline">
               {session.user.username}
             </span>

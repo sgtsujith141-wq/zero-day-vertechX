@@ -13,7 +13,7 @@ export type CredentialCommitment = string
 export type Ed25519VerifyKeyB64 = string
 export type Name = string
 export type Region = string
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 /**
  * 32-byte X25519 public key
  */

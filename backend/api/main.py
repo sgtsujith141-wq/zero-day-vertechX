@@ -712,7 +712,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
     dist = (settings or get_settings()).frontend_dist
     if dist:  # registered last: never shadows an API route
         from backend.api.spa import mount_spa
-        mount_spa(app, dist, api_prefixes=("/api/",))
+        mount_spa(app, dist, api_prefixes=("/api/",), runtime_config={
+            "central_api_url": "", "local_api_url": None, "host_role": "central", "centre_id": None})
 
     return app
 

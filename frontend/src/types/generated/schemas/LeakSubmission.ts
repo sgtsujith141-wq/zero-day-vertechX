@@ -9,7 +9,7 @@ export type ExamId = string
 export type Items = string[]
 export type LeakId = string
 export type ReceivedAt = string
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type SourceDescription = string
 
 /**

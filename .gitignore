@@ -26,3 +26,8 @@ blockchain/cache/
 .vscode/
 # Hardhat
 blockchain/node_modules/
+# Deployment: real env files, LAN certificates, credential sheets
+*.env
+!*.env.example
+*.crt
+credentials*.txt

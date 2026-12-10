@@ -35,7 +35,7 @@ import re
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -84,6 +84,10 @@ class BundleImportIn(BaseModel):
     bundle: dict
 
 
+def _parse(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
@@ -101,7 +105,8 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
                      central_url: str | None = None, central_client: httpx.Client | None = None,
                      sync_interval_s: float = 600.0, exam_id: str | None = None,
                      authority_public_b64: str | None = None, ca_file: str | None = None,
-                     cors_origins: list[str] | None = None, static_dir: Path | None = None) -> FastAPI:
+                     cors_origins: list[str] | None = None, static_dir: Path | None = None,
+                     duration_minutes: int = 180) -> FastAPI:
     cred = CentreCredential.load(credential_path)
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -402,6 +407,15 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
         audit(AuditAction.CANDIDATE_SESSION, event="started", candidate_id=body.candidate_id)
         return {"session_id": sid, "resumed": False}
 
+    def _deadline(sid: str) -> str | None:
+        """Server-authoritative end time: duration counted from the later of local release and session start."""
+        rs = db.execute("SELECT released_at FROM release_state WHERE id=1").fetchone()
+        row = db.execute("SELECT * FROM sessions WHERE session_id=?", (sid,)).fetchone()
+        if not rs or not rs[0] or row is None:
+            return None
+        start = max(_parse(rs[0]), _parse(row[3]))
+        return (start + timedelta(minutes=duration_minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
     def _session(sid: str):
         row = db.execute("SELECT candidate_id, seed_hex, submitted_at FROM sessions WHERE session_id=?", (sid,)).fetchone()
         if row is None:
@@ -426,18 +440,28 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
     def paper_view(sid: str):
         cand, seed, _ = _session(sid)
         view = _view(seed, _paper())
-        answered = {r[0] for r in db.execute("SELECT question_id FROM responses WHERE session_id=?", (sid,))}
+        saved = {r[0]: r[1] for r in db.execute("SELECT question_id, original_label FROM responses WHERE session_id=?",
+                                                (sid,))}
         for q in view:
-            q["answered"] = q["question_id"] in answered
+            orig = saved.get(q["question_id"])
+            q["answered"] = orig is not None
+            q["selected_display_label"] = next((o["display_label"] for o in q["options"] if o["_orig"] == orig), None)
             for o in q["options"]:
                 o.pop("_orig")
-        return {"candidate_id": cand, "questions": view, "marks_per_question": 1}
+        submitted = db.execute("SELECT submitted_at FROM sessions WHERE session_id=?", (sid,)).fetchone()[0]
+        return {"candidate_id": cand, "questions": view, "marks_per_question": 1,
+                "duration_minutes": duration_minutes, "deadline_at": _deadline(sid), "server_time": _now(),
+                "submitted_at": submitted}
 
     @app.put("/local/v1/sessions/{sid}/responses")
     def save_answer(sid: str, body: AnswerIn):
         cand, seed, submitted = _session(sid)
         if submitted:
             raise HTTPException(409, "already submitted")
+        dl = _deadline(sid)
+        if dl is not None and datetime.now(timezone.utc) > _parse(dl) + timedelta(seconds=30):
+            audit(AuditAction.AUTH_REJECTED, stage="response_after_deadline", candidate_id=cand)
+            raise HTTPException(409, "examination time is over; responses are closed")
         view = {q["question_id"]: q for q in _view(seed, _paper())}
         q = view.get(body.question_id)
         if q is None:
@@ -491,5 +515,7 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
     app.state.ctx = ctx
     if static_dir is not None:
         from backend.api.spa import mount_spa
-        mount_spa(app, Path(static_dir), api_prefixes=("/local/",))
+        mount_spa(app, Path(static_dir), api_prefixes=("/local/",), runtime_config={
+            "central_api_url": (central_url or "").rstrip("/"), "local_api_url": "", "host_role": "centre",
+            "centre_id": cred.centre_id})
     return app

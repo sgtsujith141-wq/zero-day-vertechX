@@ -9,7 +9,7 @@ export type ExamId = string
 export type FrozenAt = string
 export type MerkleRootSha256 = string
 export type NumAssignments = number
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 /**
  * Ed25519 signature by the central authority
  */

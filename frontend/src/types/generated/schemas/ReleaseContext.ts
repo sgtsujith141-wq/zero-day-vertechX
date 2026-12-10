@@ -6,7 +6,7 @@ export type ExamId = string
 export type PackageId = string
 export type PaperId = string
 export type ReleaseAt = string
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 
 /**
  * Binding context. Used as AES-GCM associated data and HKDF info.

@@ -2,7 +2,7 @@
 /** AUTO-GENERATED from backend/schemas/json/QuestionContent.v1.json */
 
 export type OptionLabel = 'A' | 'B' | 'C' | 'D'
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type Text = string
 /**
  * @minItems 4
@@ -10,7 +10,7 @@ export type Text = string
  */
 export type Options = QuestionOption[]
 export type QuestionId = string
-export type SchemaVersion1 = '1.0.0'
+export type SchemaVersion1 = '1.2.0'
 export type Stem = string
 export type TopicId = string
 

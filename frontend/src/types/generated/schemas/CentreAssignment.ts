@@ -12,7 +12,7 @@ export type ExamId = string
 export type Frozen = boolean
 export type FrozenAt = string | null
 export type MerkleLeafSha256 = string | null
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type SelectedPaperId = string
 /**
  * Commitment published before selection is revealed

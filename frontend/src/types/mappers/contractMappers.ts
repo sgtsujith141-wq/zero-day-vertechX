@@ -28,6 +28,9 @@ import type {
   TrusteeApprovalView,
 } from '@/types/generated/frontendProposals'
 
+/** Must equal backend SCHEMA_VERSION (backend/schemas/common.py); regenerate types on change. */
+export const CONTRACT_SCHEMA_VERSION = '1.2.0' as const
+
 const LABELS: OptionLabel[] = ['A', 'B', 'C', 'D']
 
 const TOPIC_NAMES: Record<TopicId, string> = {
@@ -69,20 +72,20 @@ export function toSha256Hex(seed: string): string {
 
 export function toBackendQuestion(item: QuestionItem): BackendQuestion {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     content: {
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       question_id: item.id,
       topic_id: item.topicId,
       stem: item.stem,
       options: item.options.map((text, idx) => ({
-        schema_version: '1.0.0',
+        schema_version: CONTRACT_SCHEMA_VERSION,
         label: LABELS[idx] ?? 'A',
         text,
       })),
     },
     protected: {
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       question_id: item.id,
       setter_id: item.setterId,
       correct_option: LABELS[item.correctOptionIndex] ?? 'A',
@@ -148,7 +151,7 @@ export function toBackendPaper(
   seed = 42
 ): BackendPaper {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     paper_id: paper.paperId,
     exam_id: paper.examId,
     status: paper.status,
@@ -166,7 +169,7 @@ export function toBackendFairnessReport(
   paperIds: string[]
 ): BackendFairnessReport {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     report_id: view.reportId,
     exam_id: view.examId,
     generated_at: view.generatedAt,
@@ -174,7 +177,7 @@ export function toBackendFairnessReport(
     ability_levels: view.abilityLevels,
     max_allowed_spread: view.maxPermittedSpread,
     spreads: view.curves.map((c) => ({
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       ability: c.theta,
       min_expected_score: c.minExpectedScore,
       max_expected_score: c.maxExpectedScore,
@@ -236,7 +239,7 @@ export function fromBackendFairnessReport(report: BackendFairnessReport): Fairne
 
 export function toBackendCentre(centre: ExamCentre): BackendCentre {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     centre_id: centre.centreId,
     name: centre.name,
     region: centre.region,
@@ -252,7 +255,7 @@ export function toBackendTrusteeApproval(
   examId: string
 ): BackendTrusteeApproval {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     approval_id: `TA-${approval.trusteeId}`,
     exam_id: examId,
     trustee_id: approval.trusteeId,
@@ -298,7 +301,7 @@ export function toBackendAuditEvent(ev: AuditEventView): BackendAuditEvent {
           : 'central'
 
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     event_id: ev.eventId,
     sequence: ev.sequence,
     timestamp: ev.timestamp,
@@ -321,7 +324,7 @@ export function toBackendLeakSubmission(
   sourceDescription = ''
 ): BackendLeakSubmission {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     leak_id: leakId,
     exam_id: examId,
     received_at: new Date().toISOString(),
@@ -332,14 +335,14 @@ export function toBackendLeakSubmission(
 
 export function toBackendLeakReport(report: ForensicInvestigationReport, examId: string): BackendLeakReport {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     report_id: report.investigationId,
     leak_id: report.leakId,
     exam_id: examId,
     generated_at: report.createdAt,
     num_items: report.extractedCount,
     item_matches: report.items.map((item) => ({
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       item_index: item.itemIndex - 1,
       match_type: item.matchType,
       question_id: item.matchedQuestionId ?? null,
@@ -349,20 +352,31 @@ export function toBackendLeakReport(report: ForensicInvestigationReport, examId:
     estimated_decoy_fraction: report.estimatedDecoyFraction,
     source_class: report.sourceClassification,
     paper_attributions: report.paperHypotheses.slice(0, 3).map((h) => ({
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       paper_id: h.paperId,
       centre_ids: h.centreIds,
       matched_question_count: h.matchedCount,
       unique_evidence_count: h.uniqueEvidenceCount,
-      posterior: h.posteriorProbability,
-      credible_interval: h.credibleInterval ?? [h.posteriorProbability, h.posteriorProbability],
+      // Schema v1.2.0 (D046): GhostTrace scores are uncalibrated heuristic rankings, never posteriors.
+      score_kind: 'heuristic_score' as const,
+      heuristic_score: {
+        value: h.posteriorProbability,
+        method: 'GhostTrace tempered-softmax ranking (uncalibrated)',
+        calibration_status: 'uncalibrated' as const,
+      },
     })),
     setter_attributions: report.setterHypotheses.map((s) => ({
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       setter_id: s.setterId,
       matched_question_count: s.matchedQuestionCount,
-      posterior: s.posteriorProbability,
+      score_kind: 'heuristic_score' as const,
+      heuristic_score: {
+        value: s.posteriorProbability,
+        method: 'GhostTrace setter ranking (uncalibrated)',
+        calibration_status: 'uncalibrated' as const,
+      },
     })),
+    score_kind: 'heuristic_score',
     overall_confidence: report.overallConfidence,
     method: 'SYNTHETIC GhostTrace frontend mock',
     limitations: report.evidenceLimitations,
@@ -383,12 +397,12 @@ export function toBackendComplianceResult(
       : 'pass'
 
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     run_id: runId,
     exam_id: examId,
     generated_at: new Date().toISOString(),
     checks: checks.map((c) => ({
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       requirement_id: c.checkId,
       description: c.requirement,
       status: c.status,
@@ -413,9 +427,9 @@ export function toBackendEncryptedPackage(
   }
 ): BackendEncryptedPackage {
   return {
-    schema_version: '1.0.0',
+    schema_version: CONTRACT_SCHEMA_VERSION,
     context: {
-      schema_version: '1.0.0',
+      schema_version: CONTRACT_SCHEMA_VERSION,
       exam_id: pkg.examId,
       centre_id: pkg.centreId,
       paper_id: pkg.paperId,

@@ -4,6 +4,83 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-FULLSTACK — live full-stack integration and multi-device deployment · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+**Branch:** `m1/final-fullstack`. Built from `m1/final-integration` @ `9190d02` with these merges:
+- M2 `m2/paper-engine` @ `8eb3142` (`7b9aed3`);
+- M3 `m3/ghostbrain` @ `25c4f9b` (`51f5852`): compared, not blindly merged. The verified GhostTrace acceptance fixes were kept; M3's fail-closed constructor checks and the GhostForge-export world were added; M3's D048 became D049;
+- M4 `m4/aegis-frontend` @ `32451e6` (`efa976d`).
+
+**Frontend edits made under the integration mandate.** `frontend/` is M4-owned (AGENTS.md). All new live code is in `src/features/live/*` and `src/services/live/*`, plus small switches in the router, AppShell, ExamLayout, LoginPortalPage, the store and the config. The mock/design build is unchanged and its E2E suite still passes.
+
+**What changed (D050)**
+- **Backend:**
+  - password sessions and lockout (migration 5);
+  - setter authoring wired into GhostForge;
+  - candidate roster with one-time PINs signed into bundles;
+  - external trustee keys;
+  - `approvals/status`;
+  - `papers:generate scale=registered_centres`;
+  - `/runtime-config.json`;
+  - SPA serving.
+- **Centre server:**
+  - starts before distribution;
+  - signs blind selection locally;
+  - fetches or imports its bundle;
+  - pins the authority key;
+  - requires TLS off loopback;
+  - **server-enforced exam duration/deadline**;
+  - resumable answers.
+- **Trustee signer:** `python -m trustee_signer` (encrypted local keystore; checks the commitment and optionally the chain; interactive confirmation; online or air-gapped).
+- **Frontend live mode:**
+  - explicit host config forces live and clears every fixture;
+  - all six workspaces call real APIs with real loading, error and empty states;
+  - single-flight actions prevent duplicate submissions;
+  - real Central and Centre connection indicators;
+  - session-expiry handling;
+  - demo panel and directory removed;
+  - GhostID, GhostOptics, GhostMark, web user management and diagnostics are shown as not implemented;
+  - the legacy service registry throws in live mode;
+  - attribution is shown only as uncalibrated heuristic scores;
+  - GhostResponse shows `executed: false`.
+- **Deployment (`deploy/`):**
+  - LAN PKI tool (refuses in-repo paths);
+  - `start_main.sh` and `start_centre.sh`;
+  - env examples without secrets;
+  - health check;
+  - reset (moves data aside, never deletes).
+- **Runbook:** `docs/DEPLOYMENT.md`.
+- **R28 implemented:** live-backend Playwright acceptance (`frontend/e2e-live`), checked row by row against `GET /compliance`. Matrix regenerated.
+
+**Tests (macOS 26 x86_64, Python 3.12, Node 22)**
+- Backend, full suite including slow tests and the 500-centre simulation: **463 passed, 1 skipped (Windows-only), 0 failed** (618.7 s).
+- `backend.schemas.export --check` up to date; `tests.render_matrix --check` in sync; `git diff --check` clean.
+- Frontend:
+  - typecheck clean;
+  - lint 0 errors (warnings only);
+  - vitest 41/41;
+  - build OK;
+  - Playwright mock-mode E2E 2/2;
+  - **live-backend Playwright 4/4**;
+  - Electron smoke OK (content protection applied).
+- **Single-machine two-host emulation** (all services over TLS on 127.0.0.1, started with the real `deploy/*.sh` scripts; main + 2 centre servers):
+  - `scripts/live_rehearsal.py` ran **105/105 steps**, then stopped at a driver bug (bank-question shape). It was fixed and resumed on the same exam: **28/28 investigation and compliance steps**.
+  - Covered: auth, invalid credentials, role mismatch, RBAC denials, setter authoring used by GhostForge, fairness pass, signed blind selection on both centres, freeze, GhostLedger anchor verified on-chain, distribution, bundle fetch, paper unavailable before decryption, wrong PIN, `no_quorum`, rogue centre key, 3 device-key approvals, `before_release_time`, online release, candidate save/submit/locked-after-submit, offline token (99 B / 132 B), tampered token rejected, offline release and exam, sync after reconnect, GhostTrace attributing the leak to the released paper, GhostBrain incident, advisory recommendations, human review, 28-row compliance, all audit chains valid, logout revocation.
+- **Not established:** physical two-device operation over a real LAN, an unplugged cable, QR scanning by camera, and the centre/candidate portals driven in a browser (they were exercised through their APIs). The user must run docs/DEPLOYMENT.md §8 on the real devices.
+
+**R01–R28:** all 28 `implemented` in the matrix. The live compliance for a 2-centre demonstration exam correctly shows R01/R02/R07/R10 as `fail`: those are 500-centre scale requirements, evidenced by the separate simulation and never by the devices.
+
+**Limitations / unavailable:**
+- OTP (501).
+- Trustee decryption shares are still in central custody (released only on a device-signed approval).
+- Hardhat is loopback and ephemeral (redeployed on every start).
+- Docker and Windows are unverified.
+- The LAN CA must be installed on each device.
+- Deferred: GhostShield, GhostWatch, automated GhostResponse execution, GhostID, GhostOptics, GhostMark.
+
+**Next:** review, then the physical rehearsal. Do not merge into `main` until the final application is reviewed.
+
+---
+
 ## M1-FINAL — M3 takeover and backend consolidation · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 **Branch:** `m1/final-integration`, created from `m3/ghostbrain` @ `8acabde`.
 - That commit contains `3711c36` (GhostBrain HTTP), `28aac11` (schema v1.2.0), `3825eb2` (M3 hardening) and all M2 GhostForge content. Only M2's merge commit `cacf5ca` is not an ancestor, and it adds no files.

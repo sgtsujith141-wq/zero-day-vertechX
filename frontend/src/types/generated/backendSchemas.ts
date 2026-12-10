@@ -5,6 +5,8 @@
  */
 
 export type { AssignmentCommitment } from './schemas/AssignmentCommitment'
+export type { AssignmentLeaf } from './schemas/AssignmentLeaf'
+export type { AssignmentProof } from './schemas/AssignmentProof'
 export type { AuditEvent } from './schemas/AuditEvent'
 export type { Centre } from './schemas/Centre'
 export type { CentreAssignment } from './schemas/CentreAssignment'

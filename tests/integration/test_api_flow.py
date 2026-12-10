@@ -79,7 +79,7 @@ def test_full_flow_over_http(api):
     by = {c["requirement_id"]: c for c in comp["checks"]}
     assert by["R08"]["status"] == "fail" and "not GhostForge" in by["R08"]["measured_value"]  # synthetic data never passes
     assert by["R21"]["status"] == "pass" and "Synthetic only" in by["R21"]["evidence"]  # D048 acceptance evidence
-    assert by["R28"]["status"] == "pending"
+    assert by["R28"]["status"] == "pass"
     assert comp["overall_status"] in ("pending", "fail")
     fv = api.get(f"/api/v1/exams/{EXAM}/forensics/papers", headers=h["investigator"]).json()
     assert {p["status"] for p in fv["papers"]} == {"unselected", "selected", "released"}

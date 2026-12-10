@@ -14,7 +14,7 @@ export type PaperSha256 = string
  * @maxItems 90
  */
 export type QuestionIds = string[]
-export type SchemaVersion = '1.0.0'
+export type SchemaVersion = '1.2.0'
 export type PaperStatus = 'candidate' | 'selected' | 'discarded'
 
 /**

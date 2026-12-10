@@ -103,6 +103,67 @@ export interface AegisState {
     detail: string
   ) => void
   resetDemoState: () => void
+  /** Live deployment: drop every fixture-seeded field. Live pages read backend data only. */
+  enterLiveMode: () => void
+  liveMode: boolean
+}
+
+/** Official requirement constants (problem statement), not measured data. */
+export const LIVE_EXAM_PLACEHOLDER: ExamConfig = {
+  examId: '',
+  title: 'No examination selected',
+  code: '',
+  scheduledReleaseAt: '',
+  examStartAt: '',
+  durationMinutes: 180,
+  targetQuestions: 3000,
+  targetSetters: 40,
+  targetTopics: 10,
+  targetCandidatePapers: 1500,
+  targetCentres: 500,
+  papersPerCentre: 3,
+  questionsPerPaper: 90,
+  questionsPerTopic: 9,
+  maxQuestionsPerSetter: 6,
+  trusteeCount: 5,
+  trusteeQuorum: 3,
+  maxExpectedScoreSpread: 0.5,
+}
+
+const EMPTY_FAIRNESS: FairnessReportView = {
+  reportId: '',
+  examId: '',
+  generatedAt: '',
+  isDemonstrationData: false,
+  maxPermittedSpread: 0.5,
+  observedMaxSpread: 0,
+  passed: false,
+  abilityLevels: [-1.0, 0.0, 1.0],
+  curves: [],
+  outlierPaperIds: [],
+  meanPairwiseOverlap: 0,
+  maxPairwiseOverlap: 0,
+  maxQuestionReuse: 0,
+  maxSetterQuestions: 0,
+  constraintViolations: [],
+}
+
+const EMPTY_RELEASE: ReleaseState = {
+  examId: '',
+  scheduledReleaseAt: '',
+  quorumRequired: 3,
+  approvals: [],
+  released: false,
+  offlineTokensIssued: 0,
+  releaseEvidence: {
+    assigned: 0,
+    distributed: 0,
+    tokensIssued: 0,
+    decryptionConfirmed: 0,
+    decryptionUnconfirmed: 0,
+    decryptionRejected: 0,
+    candidateSessionStarted: 0,
+  },
 }
 
 if (typeof window !== 'undefined') {
@@ -110,7 +171,7 @@ if (typeof window !== 'undefined') {
   document.documentElement.setAttribute('data-theme', 'dark')
 }
 
-export const useAegisStore = create<AegisState>((set) => ({
+export const useAegisStore = create<AegisState>((set, get) => ({
   theme: 'dark',
   reducedMotion: false,
   sidebarCollapsed: false,
@@ -193,6 +254,29 @@ export const useAegisStore = create<AegisState>((set) => ({
         )
     },
   }),
+
+  liveMode: false,
+  enterLiveMode: () =>
+    set({
+      liveMode: true,
+      users: [],
+      examConfig: structuredClone(LIVE_EXAM_PLACEHOLDER),
+      topicRequirements: [],
+      questions: [],
+      papers: [],
+      fairnessReport: structuredClone(EMPTY_FAIRNESS),
+      centres: [],
+      packages: [],
+      terminals: [],
+      releaseState: structuredClone(EMPTY_RELEASE),
+      studentSessions: [],
+      incidents: [],
+      forensicReports: [],
+      auditEvents: [],
+      complianceChecks: [],
+      evidenceRecords: [],
+      forensicGrants: [],
+    }),
 
   setReducedMotion: (reducedMotion) => {
     if (typeof document !== 'undefined') {
@@ -295,6 +379,7 @@ export const useAegisStore = create<AegisState>((set) => ({
     }),
 
   resetDemoState: () => {
+    if (get().liveMode) return // never reseed fixtures into a live deployment
     set({
       session: null,
       sessionExpiredFlag: false,
