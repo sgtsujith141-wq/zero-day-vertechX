@@ -17,7 +17,25 @@
         "package_decrypted",
         "decrypt_rejected",
         "leak_investigated",
-        "compliance_run"
+        "compliance_run",
+        "exam_created",
+        "centre_registered",
+        "papers_allocated",
+        "selection_confirmed",
+        "selection_fallback",
+        "state_changed",
+        "time_epoch_registered",
+        "centre_authenticated",
+        "auth_rejected",
+        "invalid_token",
+        "integrity_failure",
+        "candidate_session",
+        "candidate_response",
+        "connectivity_changed",
+        "audit_synced",
+        "chain_anchored",
+        "checkpoint_created",
+        "forensic_evidence"
       ],
       "title": "AuditAction",
       "type": "string"
@@ -25,7 +43,7 @@
   },
   "$id": "ghost-paper/AuditEvent.v1.json",
   "additionalProperties": false,
-  "description": "PUBLIC hash-chained audit record. event_sha256 = H(prev || canonical body).",
+  "description": "PUBLIC signed, hash-chained audit record (one chain per actor_id).\n\nevent_sha256 = SHA-256(domain || canonical body), where body is every field\nexcept event_sha256, signature_b64 and received_at. signature_b64 is the\nactor's Ed25519 signature over event_sha256. `timestamp` is the actor's\nlocal clock; `received_at` is assigned by the central authority on receipt\nand is NOT covered by the actor's signature.",
   "properties": {
     "action": {
       "$ref": "#/$defs/AuditAction"
@@ -47,6 +65,46 @@
       ],
       "title": "Actor Type",
       "type": "string"
+    },
+    "centre_id": {
+      "anyOf": [
+        {
+          "examples": [
+            "C001"
+          ],
+          "pattern": "^C[0-9]{3}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Centre Id"
+    },
+    "details": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "description": "Non-sensitive summary; never keys, shares, tokens or paper content",
+      "title": "Details",
+      "type": "object"
     },
     "event_id": {
       "maxLength": 64,
@@ -77,9 +135,25 @@
       "title": "Prev Event Sha256",
       "type": "string"
     },
+    "received_at": {
+      "anyOf": [
+        {
+          "examples": [
+            "2026-12-10T09:00:00Z"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Received At"
+    },
     "schema_version": {
-      "const": "1.0.0",
-      "default": "1.0.0",
+      "const": "1.1.0",
+      "default": "1.1.0",
       "title": "Schema Version",
       "type": "string"
     },
@@ -100,6 +174,18 @@
       ],
       "default": null,
       "title": "Signature B64"
+    },
+    "signer_key_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Signer Key Id"
     },
     "subject_ids": {
       "items": {
@@ -131,5 +217,5 @@
   ],
   "title": "AuditEvent",
   "type": "object",
-  "x-schema-version": "1.0.0"
+  "x-schema-version": "1.1.0"
 }

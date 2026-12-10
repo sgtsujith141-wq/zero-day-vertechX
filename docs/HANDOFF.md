@@ -93,7 +93,106 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 **Blockers:** None for M3 Phase 1.
 
 **Exact next action:** Phase 2 — wire `make_investigator()` into `backend/api` (M1) and build GhostBrain incident orchestration on top of `GhostTraceInvestigator`.
+## M1-F1 — Forensic integration support for M3 · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 
+**Branch:** `m1/forensic-integration` (from `68bd00c`). M3's GhostTrace/GhostBrain code is on a teammate's
+machine and is **not** in the repository. Nothing of M3's was implemented or modified.
+
+**Implemented (M1-owned)**
+- `pypdf==7.3.1` approved (D032); `backend/forensics/pdf_intake.py` + `_pdf_worker.py` sandboxed extraction.
+- `backend/forensics/reader.py`: read-only (`mode=ro`) release evidence (issuance vs. confirmed decryption, D031) and
+  verified, exam-scoped audit snapshots with checkpoint and blockchain statuses.
+- `offline_client/server.py`: `PACKAGE_DECRYPTED` events now carry decrypt-evidence/v1 context (non-secret).
+  Operator token required for release/export/connectivity/audit/sync (D035).
+- `backend/forensics/vault.py` (GhostEvidence, D033), `incidents.py`, `integration.py` (ForensicContext,
+  ForensicInputs, EvidencePort, GhostTraceAdapter, load_investigator/load_ghostbrain).
+- API: forensic reads, early-access grants, evidence routes, `/leaks` (501 until M3), GhostBrain routes (501).
+  Pre-release gating on `/forensics/{bank,papers,assignments}`. Dashboard adds `release_evidence`.
+- Migration 3 (evidence, custody, incidents, early-access tables; append-only triggers).
+- Docs: new `docs/FORENSIC_INTEGRATION.md`; DECISIONS D031–D035; INTEGRATION, API_CONTRACTS, THREAT_MODEL, TASKS, TESTING.
+
+**Compatibility:** shared contracts unchanged (v1.1.0; schema export check passes). The token stays 99 B raw / 132 B Base64.
+Existing API fields are preserved. Breaking for callers: local-server operator routes now need
+`X-Operator-Token`, and pre-release investigator reads of question content now need a grant.
+
+**Tests:** `.venv/bin/pytest -q` → 249 passed, 14 skipped, 0 failed (60 new in `tests/forensics/`, plus one
+local-server auth test). Requirement statuses are unchanged: R19–R24 stay pending (M3).
+
+**Deferred / blocked:** M3 factory wiring and the R19–R24 acceptance review need M3's branch. GhostBrain method
+signatures need M3's interface. `LeakReport.score_kind` proposal is pending M3 agreement.
+
+---
+
+## M1-P4 — GhostChain, audit acceptance, docs · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+
+**Branch:** `m1/security-release-integrity`. Commit: "Phase 4: GhostLedger contract, chain adapter, audit checkpoints".
+
+**Implemented**
+- `blockchain/contracts/GhostLedger.sol`, `hardhat.config.js`, `scripts/export_artifact.js`, `build/GhostLedger.json` (D030).
+- `backend/integrity/chain.py` (web3 deploy/anchor/read; custom-error decoding); `GhostPaperSystem.verify_checkpoints`.
+- Tests: `tests/integrity/test_chain.py` (real Hardhat node, 7), `tests/integrity/test_audit.py` (11),
+  `tests/integration/test_compliance.py` (backend half of R28).
+- Docs updated: ARCHITECTURE, THREAT_MODEL, API_CONTRACTS, TASKS, INTEGRATION, README, DECISIONS.
+- `docs/evidence_simulation_report.json` contains measured output of a 500-centre run with a live Hardhat chain.
+
+**Measured (500 centres, live Hardhat):** root anchored (tx status 1) and verified on chain; checkpoint
+anchored (gas 49,533); online 400/400; offline 100/100; tokens 99/132 B; total 78.7 s.
+
+**Verified natively:** uvicorn backend + `python -m time_service` from `trust_anchors.json`; exam
+creation registers the epoch over HTTP. **Docker is not verified** beyond the Phase 1 backend image.
+
+**Tests:** `.venv/bin/pytest -q` → 188 passed, 14 skipped (pending requirements of teammates + R28), 0 failed.
+Implemented: R01 R02 R10–R18 R25–R27. Pending: R03–R09 (M2), R19–R24 (M3), R28 (M1+M4).
+
+**Next (Phase 5):** wire M2/M3 factories, M4 frontend against the live API, R28 acceptance test,
+docker compose with time_service and hardhat.
+
+---
+
+## M1-P3 — Selection, freeze, online/offline release, local exam server · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+
+**Branch:** `m1/security-release-integrity`. Commit: "Phase 3: selection, signed freeze, online/offline release, local exam server".
+
+**Implemented**
+- `backend/core/lifecycle.py`, `backend/core/system.py` (GhostPaperSystem orchestrator), migration 2 (append-only tables).
+- `backend/integrity/selection.py` (blind A/B/C + committed fallback, D013), `paper_gate.py` (D023), `synthetic.py` (D024),
+  `audit.py` (signed hash chains, sync, checkpoints), Merkle freeze with immutable signed root.
+- `backend/api/main.py` — full /api/v1 surface with roles and centre-signed requests; `backend/core/compliance.py`.
+- `offline_client/` — `edge.py` (offline bundle/token verification + decryption), `sms.py` (simulated SMS, QR),
+  `server.py` (local exam server: sessions, safe shuffling, no-store, recovery, audit sync), CLI `python -m offline_client`.
+- `scripts/simulate_release.py` (500-centre run), `scripts/run_disconnected.py` (socket-blocked runner).
+
+**Measured (full simulation, synthetic papers):** 500 centres / 1,500 candidates / 500 frozen / 500 packages; freeze 10.5 s;
+online 400/400; offline 100/100 in a network-blocked subprocess after the time service was stopped; tokens 99 B raw / 132 B Base64.
+
+**Tests:** `.venv/bin/pytest -q` → 162 passed, 21 skipped, 0 failed (includes the ~100 s full-scale simulation).
+Newly implemented: R01, R02, R10, R14, R15.
+
+**Next:** Phase 4 — GhostChain (Hardhat + Solidity + web3 adapter), audit checkpoint anchoring, R17/R18 acceptance, docs.
+
+---
+
+## M1-P2 — Cryptographic security core · 2026-12-10 · Member 1 (agent: Claude Code, Opus 5.5)
+
+**Branch:** `m1/security-release-integrity` (from `main` @ `9c89fa3`). Commit: "Phase 2: cryptographic security core".
+
+**Implemented**
+- `backend/security/primitives.py` — AES-256-GCM, X25519 (low-order rejection), HKDF-SHA256, Ed25519 with domain
+  separation, length-prefixed SHA-256 commitments, PyCryptodome Shamir 3-of-5, sealing, strict Base64.
+- `backend/security/keystore.py` — per-identity 0600 key files.
+- `backend/security/package.py` — D008 provisioning (`provision_package`), verification, token assembly and
+  authenticated decryption (`decrypt_package`, `decrypt_with_token`). See D015.
+- `backend/release/trustee.py` — five independent trustees, sealed share storage, signed approvals bound to
+  exam/root/T, coordinator-authenticated, approval- and Merkle-gated share release (D017).
+- `backend/integrity/merkle.py` — domain-separated Merkle tree + proofs (used by trustees; full GhostLedger in Phase 4).
+- `time_service/` — separate FastAPI process (`python -m time_service`), own storage + Ed25519 identity, immutable
+  epochs, signed publish/reveal, own clock; `client.py` verifies against pinned key and fails closed (D016).
+- Contract v1.1.0 (D014), matrix rendered from `tests/requirements_matrix.py` (`python -m tests.render_matrix`).
+
+**Tests:** `.venv/bin/pytest -q` → 97 passed, 21 skipped, 0 failed. Requirements now implemented: R11, R12, R13,
+R16, R25, R26, R27.
+
+**Next:** Phase 3 — selection, lifecycle, signed Merkle freeze, online/offline release, local exam server, 500-centre simulation.
 ---
 
 ## M1-P1 — Foundation and shared contracts · 2026-12-10 · Member 1 (agent: Claude Code, Opus 5.5)

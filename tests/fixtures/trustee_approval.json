@@ -2,7 +2,7 @@
   "approval_id": "TA-1",
   "decision": "approve",
   "exam_id": "EX-DEMO2026",
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "scope_centre_ids": "ALL",
   "signature_b64": "PRszcwZxyXnEYKBqZduQmLKtcmb7iqhsjuOcRLx0g6+CYjJXu1jG9nz8tNzLwR1pXMu+V2njy+7dKD4XqwfsKg==",
   "signed_at": "2026-12-10T12:00:00Z",

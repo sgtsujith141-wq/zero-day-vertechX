@@ -1,10 +1,10 @@
-# API and data contracts — v1.0.0
+# API and data contracts — v1.1.0
 
 Owner: Member 1. Source of truth: `backend/schemas/models.py` (Pydantic) →
 generated `backend/schemas/json/<Name>.v1.json` (JSON Schema) and `tests/fixtures/*.json`.
 
 ## Versioning
-- Every object carries `schema_version: "1.0.0"`; unknown fields are rejected (`extra=forbid`).
+- Every object carries `schema_version: "1.1.0"` (D014: additive AuditEvent fields, AssignmentLeaf/Proof); unknown fields are rejected (`extra=forbid`).
 - Patch: docs only. Minor: new optional field. Major: anything else → new `vN` schema files.
 - After any change: `python -m backend.schemas.export`; `pytest` fails if generated files are stale.
 - Hash/sign only via `backend/schemas/canonical.py` (sorted keys, no whitespace, UTF-8).
@@ -54,29 +54,68 @@ Structural validation ≠ requirement satisfaction: e.g. `Paper` checks its *cla
 
 ## HTTP endpoints
 
-### Implemented (Phase 1)
-| Method | Path | Response |
+### Authentication
+| Kind | How | Used by |
 |---|---|---|
-| GET | `/health` | `{status, api_version, schema_version, database, db_migration}` |
-| GET | `/api/v1/schemas` | `{schema_version, schemas: [names]}` |
-| GET | `/api/v1/schemas/{name}` | JSON Schema; 404 if unknown |
+| public | none | read-only views with no central-only data |
+| `admin` / `operator` / `investigator` | `Authorization: Bearer <token>` from `data/central/api_tokens.json` (generated, 0600) | lifecycle / offline tokens / forensics |
+| centre | `X-Centre-Id`, `X-Centre-Nonce`, `X-Centre-Issued-At`, `X-Centre-Signature` = Ed25519 over canonical `{action, exam, centre, nonce, issued_at}` (single-use nonce, ±300 s) | centre actions; helper `offline_client.server.signed_centre_headers` |
+| self-signed | the body carries the actor's signature | trustee approvals, superintendent selection |
 
-### Planned (NOT implemented — contract for M4 to mock with fixtures)
-| Method | Path | Body → Response | Owner |
-|---|---|---|---|
-| POST | `/api/v1/exams/{exam}/papers:generate` | `{seed}` → `{count, report: FairnessReport}` | M1 wiring M2 |
-| GET | `/api/v1/exams/{exam}/fairness` | → `FairnessReport` | M1 wiring M2 |
-| POST | `/api/v1/exams/{exam}/assignments:freeze` | → `AssignmentCommitment` | M1 |
-| GET | `/api/v1/exams/{exam}/assignments/{centre}/proof` | → `{leaf, proof[], root}` | M1 |
-| GET | `/api/v1/centres` | → `Centre[]` | M1 |
-| GET | `/api/v1/exams/{exam}/packages/{centre}` | → `EncryptedPackage` | M1 |
-| POST | `/api/v1/exams/{exam}/approvals` | `TrusteeApproval` → `{quorum_reached}` | M1 |
-| GET | `/api/v1/exams/{exam}/approvals` | → `TrusteeApproval[]` | M1 |
-| POST | `/api/v1/exams/{exam}/release/{centre}` | → `ReleaseToken` (409 before T / no quorum) | M1 |
-| GET | `/api/v1/exams/{exam}/release/{centre}/offline-token` | → `{token_b64, bytes}` | M1 |
-| GET | `/api/v1/exams/{exam}/audit` | → `AuditEvent[]` | M1 |
-| POST | `/api/v1/exams/{exam}/leaks` | `LeakSubmission` → `LeakReport` | M1 wiring M3 |
-| GET | `/api/v1/exams/{exam}/dashboard` | → summary dict | M1 |
-| GET | `/api/v1/exams/{exam}/compliance` | → `ComplianceResult` | M1 |
+Errors: `{detail, code}`. Status codes: 401 unauthenticated, 403 forbidden/invalid signature/replay,
+404 unknown, 409 lifecycle conflict (e.g. `before_release_time`), 422 invalid input,
+503 time service unavailable.
 
-Errors: FastAPI default `{detail}`; 422 validation, 404 unknown, 409 state conflict (e.g. before T).
+### Endpoints (implemented, `backend/api/main.py`; tests in `tests/integration/test_api_flow.py`)
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/health` | public |
+| GET | `/api/v1/schemas`, `/api/v1/schemas/{name}` | public |
+| GET | `/api/v1/trust-anchors` | public (authority/coordinator/time/trustee public keys) |
+| GET | `/api/v1/centres` | public (public records only) |
+| POST | `/api/v1/centres` | admin |
+| POST | `/api/v1/exams` | admin |
+| GET | `/api/v1/exams/{exam}` | public |
+| POST | `/api/v1/exams/{exam}/papers:ingest` | admin (M2 output; passes M1 gate) |
+| POST | `/api/v1/exams/{exam}/papers:synthetic` | admin (labelled SYNTHETIC-FIXTURE) |
+| POST | `/api/v1/exams/{exam}/allocation` | admin |
+| GET / POST | `/api/v1/exams/{exam}/selection/{centre}` | centre-signed view / signed label |
+| POST | `/api/v1/exams/{exam}/selection:finalize` | admin |
+| POST | `/api/v1/exams/{exam}/assignments:freeze` | admin → `AssignmentCommitment` |
+| GET | `/api/v1/exams/{exam}/assignments/commitment` | public |
+| GET | `/api/v1/exams/{exam}/assignments/{centre}/proof` | centre → `AssignmentProof` |
+| POST | `/api/v1/exams/{exam}/assignments:verify-proof` | public |
+| GET | `/api/v1/exams/{exam}/assignments:verify` | admin, investigator |
+| POST | `/api/v1/exams/{exam}/distribute` | admin |
+| GET | `/api/v1/exams/{exam}/packages/{centre}` | centre → signed bundle |
+| GET | `/api/v1/exams/{exam}/approvals/statement` | public |
+| GET / POST | `/api/v1/exams/{exam}/approvals` | public / trustee-signed `TrusteeApproval` |
+| GET | `/api/v1/exams/{exam}/readiness` | public |
+| POST | `/api/v1/exams/{exam}/release/{centre}` | centre → `{token, raw_bytes}` (409 before T) |
+| POST | `/api/v1/exams/{exam}/release/{centre}/offline-token[?qr=true]` | admin, operator → `{token_b64, raw_bytes, encoded_bytes[, qr_svg]}` |
+| GET / POST | `/api/v1/exams/{exam}/chain`, `/chain:anchor` | public / admin |
+| POST | `/api/v1/exams/{exam}/audit:checkpoint` | admin |
+| POST | `/api/v1/exams/{exam}/audit/sync` | centre → `SyncResult` |
+| GET | `/api/v1/exams/{exam}/audit`, `/releases` | investigator |
+| GET | `/api/v1/exams/{exam}/forensics/{papers,bank,assignments}` | investigator (central-only data) |
+| GET | `/api/v1/exams/{exam}/dashboard`, `/compliance` | public (`data_source` flags synthetic) |
+| POST | `/api/v1/exams/{exam}/close` | admin |
+
+Local exam server (`offline_client/server.py`, per centre): `/local/v1/status`, `/release`,
+`/release/online`, `/sessions`, `/sessions/{sid}/paper`, `/sessions/{sid}/responses` (PUT),
+`/sessions/{sid}/submit`, `/responses`, `/connectivity`, `/audit`, `/sync`.
+
+### Forensic endpoints (M1 for M3; see docs/FORENSIC_INTEGRATION.md §7)
+`forensics/release-evidence`, `forensics/audit-snapshot`, `forensics/checkpoints` (admin, investigator);
+`forensics/early-access` (admin); `evidence` upload/list/metadata/content/verify/custody (investigator, admin;
+content investigator-only). `forensics/{bank,papers,assignments}` now return **403 `pre_release_restricted`**
+before RELEASED unless an `X-Forensic-Grant` is supplied. `forensics/papers` adds `token_issued` and
+`decryption_confirmation`. The dashboard adds `release_evidence` counts; `releases` is unchanged and counts token issuance.
+Forensic response models are versioned `forensic-1.0.0` (M1-owned); shared contracts remain **v1.1.0**.
+
+### Not implemented (owned by teammates)
+| Path | Owner |
+|---|---|
+| `/api/v1/exams/{exam}/papers:generate`, `/fairness` (GhostForge) | M2. M1 wires it once `make_paper_generator()` exists |
+| `/api/v1/exams/{exam}/leaks` (leak attribution) | M3. Route and adapter exist; **501 `ghosttrace_not_integrated`** until `make_investigator()` is merged |
+| `/api/v1/exams/{exam}/incidents…` (GhostBrain, 7 routes) | M3. **501 `ghostbrain_not_integrated`** (proposed contract) |

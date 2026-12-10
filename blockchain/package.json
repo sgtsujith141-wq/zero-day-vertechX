@@ -1,0 +1,14 @@
+{
+  "name": "ghost-paper-chain",
+  "private": true,
+  "version": "0.1.0",
+  "description": "GhostChain: local anchoring contract for Ghost Paper (Member 1)",
+  "scripts": {
+    "compile": "hardhat compile",
+    "node": "hardhat node --hostname 127.0.0.1 --port 8545",
+    "test": "hardhat test"
+  },
+  "devDependencies": {
+    "hardhat": "^2.22.0"
+  }
+}

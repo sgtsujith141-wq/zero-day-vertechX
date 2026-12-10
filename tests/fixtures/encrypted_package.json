@@ -8,14 +8,14 @@
     "package_id": "PKG-C001",
     "paper_id": "P0002",
     "release_at": "2026-12-12T09:00:00Z",
-    "schema_version": "1.0.0"
+    "schema_version": "1.1.0"
   },
   "created_at": "2026-12-10T12:00:00Z",
   "ephemeral_x25519_public_b64": "FmQZO6oXdxEn8docE+T50QgsHjFYJ8YNiN/VyXfkB5w=",
   "hkdf_salt_b64": "ExY+/QAdln2QKIFOktuxo25Ufmu2wUjI8mMf7nXxdDY=",
   "kdf": "HKDF-SHA256",
   "nonce_b64": "ssEk3YYcEg+mXLo9",
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "signature_b64": "oDEfS+/Ph9SnRkABDbPc5xt0zJPMN0uYNFWK0mnuKXGmwxwWJFGu1CV9QaZAiXstTYbo95//rQsyuSaisq50hw==",
   "signer_key_id": "central-ed25519-fixture",
   "time_factor_commitment": "894934116f64a90e820fde2c0bdc3d2fdb644483fbeb8ed0197d69aa4d74040f",

@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "AssignmentLeaf": {
+      "additionalProperties": false,
+      "description": "PUBLIC Merkle leaf for one frozen assignment (no candidate ids, no content).",
+      "properties": {
+        "assignment_version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Assignment Version",
+          "type": "integer"
+        },
+        "centre_id": {
+          "examples": [
+            "C001"
+          ],
+          "pattern": "^C[0-9]{3}$",
+          "title": "Centre Id",
+          "type": "string"
+        },
+        "exam_id": {
+          "examples": [
+            "EX-DEMO2026"
+          ],
+          "pattern": "^EX-[A-Z0-9]{2,12}$",
+          "title": "Exam Id",
+          "type": "string"
+        },
+        "package_sha256": {
+          "description": "SHA-256 of the canonical signed EncryptedPackage",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Package Sha256",
+          "type": "string"
+        },
+        "paper_sha256": {
+          "description": "Selected paper commitment (Paper.paper_sha256)",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Paper Sha256",
+          "type": "string"
+        },
+        "release_at": {
+          "examples": [
+            "2026-12-10T09:00:00Z"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+          "title": "Release At",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.1.0",
+          "default": "1.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exam_id",
+        "centre_id",
+        "paper_sha256",
+        "package_sha256",
+        "release_at"
+      ],
+      "title": "AssignmentLeaf",
+      "type": "object"
+    }
+  },
+  "$id": "ghost-paper/AssignmentProof.v1.json",
+  "additionalProperties": false,
+  "description": "PUBLIC Merkle inclusion proof. Each step is 'L:<hex>' or 'R:<hex>' (sibling side).",
+  "properties": {
+    "leaf": {
+      "$ref": "#/$defs/AssignmentLeaf"
+    },
+    "leaf_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Leaf Sha256",
+      "type": "string"
+    },
+    "merkle_root_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Merkle Root Sha256",
+      "type": "string"
+    },
+    "proof": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Proof",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.1.0",
+      "default": "1.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "leaf",
+    "leaf_sha256",
+    "proof",
+    "merkle_root_sha256"
+  ],
+  "title": "AssignmentProof",
+  "type": "object",
+  "x-schema-version": "1.1.0"
+}

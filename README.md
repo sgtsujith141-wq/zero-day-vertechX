@@ -8,16 +8,25 @@ threshold release (online and offline), verifiable assignment integrity, and lea
 > exact current state and `docs/TESTING.md` for the requirement traceability matrix
 > (all 28 requirements are currently **pending**).
 
-## Quick start
+## Quick start (native; verified)
 
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install --prefer-binary -r backend/requirements-dev.txt
-pytest                                    # foundation tests; requirement tests are skipped (pending)
-uvicorn backend.api.main:app --reload     # http://localhost:8000/health
-python -m backend.schemas.export          # regenerate JSON Schemas + fixtures after a contract change
-docker compose up --build                 # backend only (Phase 1)
+python3.12 -m venv .venv && .venv/bin/pip install --prefer-binary -r backend/requirements-dev.txt
+(cd blockchain && npm install && npx hardhat compile)   # optional: GhostChain tests + anchoring
+.venv/bin/pytest -q                       # full suite incl. ~100 s 500-centre simulation
+.venv/bin/pytest -q -m "not slow"         # fast suite
+.venv/bin/python scripts/simulate_release.py --workdir data/sim --lead 60 [--chain-rpc http://127.0.0.1:8545]
+
+# services (start the backend first: it creates data/central/{trust_anchors,api_tokens}.json)
+.venv/bin/uvicorn backend.api.main:app                       # http://localhost:8000/health
+.venv/bin/python -m time_service --port 8100 --data-dir data/time_service \
+    --authority-public-file data/central/trust_anchors.json
+(cd blockchain && npx hardhat node --port 8545)              # optional local chain
+.venv/bin/python -m offline_client --help                    # keygen | verify | release | batch-release | serve
+.venv/bin/python -m backend.schemas.export                   # after a contract change
 ```
+`docker compose up --build` starts only the backend. Running the time service and chain in Docker
+has not been verified.
 
 ## Repository layout
 
