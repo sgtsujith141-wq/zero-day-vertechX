@@ -51,6 +51,7 @@ from backend.schemas.token_codec import to_base64
 from backend.security.package import package_sha256
 from backend.security.secure_files import write_secret
 from backend.schemas.canonical import canonical_json, sha256_hex
+from backend.core.sqlite_locked import locked
 from backend.security.primitives import b64e, ed25519_public_from_private, ed25519_sign, key_id
 
 from .edge import CentreCredential, EdgeError, VerifiedBundle, release_locally, token_fingerprint, verify_bundle
@@ -90,6 +91,13 @@ class ConnectivityIn(BaseModel):
 
 class SelectionChoiceIn(BaseModel):
     label: str = Field(pattern=r"^[ABC]$")
+
+
+class RosterIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    candidate_id: str = Field(min_length=4, max_length=41, pattern=r"^[A-Z0-9-]+$")
+    hall_id: str | None = Field(default=None, max_length=32)
+    terminal_id: str | None = Field(default=None, max_length=32)
 
 
 class BundleImportIn(BaseModel):
@@ -163,7 +171,7 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
         if ctx["vb"] is None:
             raise HTTPException(409, "centre bundle not staged yet (fetch or import it after distribution)")
         return ctx["vb"]
-    db = sqlite3.connect(str(data_dir / "local.sqlite3"), check_same_thread=False)
+    db = locked(sqlite3.connect(str(data_dir / "local.sqlite3"), check_same_thread=False))  # D056
     # Operator credential for centre-staff functions (release, export, connectivity, audit, sync).
     # Generated once, 0600, never logged; candidates authenticate with their own PIN/session.
     op_path = data_dir / "operator_token"
@@ -471,6 +479,38 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
         response.delete_cookie(OP_COOKIE, path="/local/")
         return {"logged_out": True}
 
+    # ---------------------------------------------------------------- roster via central (D055: one sign-in)
+    def _roster_call(method: str, who: str, body: dict | None = None):
+        from backend.core.system import roster_action
+        if who == "operator-token":
+            raise HTTPException(403, "sign in as a named superintendent to manage the roster")
+        path = f"/api/v1/exams/{exam()}/centres/{cred.centre_id}/roster:centre"
+        action = roster_action("list" if method == "GET" else "register", who, body)
+        if http is None:
+            raise HTTPException(503, "no central URL configured on this centre server")
+        if not state["online"]:
+            raise HTTPException(503, "centre is in offline mode; the roster is managed at central before distribution")
+        headers = {**signed_centre_headers(cred, action, exam()), "X-Centre-Operator": who}
+        try:
+            return http.request(method, path, headers=headers, **({"json": body} if body is not None else {}))
+        except httpx.HTTPError as exc:
+            state["online"] = False
+            audit(AuditAction.CONNECTIVITY_CHANGED, online=False, reason=type(exc).__name__)
+            raise HTTPException(503, "central authority unreachable")
+
+    @app.get("/local/v1/roster")
+    def roster_list(who: str = Depends(operator)):
+        return _passthrough(_roster_call("GET", who))
+
+    @app.post("/local/v1/roster")
+    def roster_register(body: RosterIn, who: str = Depends(operator)):
+        r = _roster_call("POST", who, body.model_dump())
+        if r.status_code == 201:
+            audit(AuditAction.CANDIDATE_SESSION, event="roster_registered_via_central", candidate_id=body.candidate_id,
+                  operator=who)
+            return JSONResponse(status_code=201, content=r.json(), headers={"Cache-Control": "no-store"})
+        return _passthrough(r)
+
     @app.post("/local/v1/candidates/{candidate_id}/unlock", dependencies=[Depends(operator)])
     def candidate_unlock(candidate_id: str):
         auth.unlock_candidate(candidate_id)
@@ -661,6 +701,27 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
         return {"exam_id": exam(), "centre_id": cred.centre_id, "centre_key_id": key_id(ed_pub),
                 "label": MANIFEST_LABEL, "manifests": [{"manifest": json.loads(a), "manifest_sha256": b,
                                                         "signature_b64": c, "sync_status": d} for a, b, c, d in rows]}
+
+    @app.get("/local/v1/delivery", dependencies=[Depends(operator)])
+    def delivery_view():
+        """Phase 2 item 1: how the ONE decrypted paper reaches each candidate. Question ids, their per-candidate
+        order and each question's option permutation (original labels) only: never question or option text."""
+        paper = _paper()
+        ids = sorted(q.question_id for q in paper.questions)
+        rows = db.execute("SELECT candidate_id, seed_hex FROM sessions ORDER BY candidate_id").fetchall()
+        cands = []
+        for cand, seed in rows:
+            v = _view(seed, paper)
+            order = [q["question_id"] for q in v]
+            cands.append({"candidate_id": cand, "question_order": order,
+                          "option_order": {q["question_id"]: "".join(o["_orig"] for o in q["options"]) for q in v},
+                          "same_question_set": sorted(order) == ids})
+        return {"exam_id": exam(), "centre_id": cred.centre_id, "paper_id": paper.paper_id,
+                "questions": len(ids), "question_ids": ids, "candidates": cands,
+                "all_same_question_set": all(c["same_question_set"] for c in cands),
+                "note": "One paper per centre. Each candidate sees the same questions in a deterministic per-candidate "
+                        "order, with options shuffled; the server maps every displayed label back to the original "
+                        "option, so scoring uses original question and option ids."}
 
     @app.get("/local/v1/responses", dependencies=[Depends(operator)])
     def responses_export():

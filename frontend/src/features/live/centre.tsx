@@ -2,9 +2,9 @@
  * Centre Superintendent live workspace. Operational actions run on THIS centre's examination server
  * (the centre's Ed25519 credential never leaves it); roster registration goes to the central API.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, CloudOff, Download, KeyRound, PlugZap, RefreshCw, Send, Unlock, UserPlus } from 'lucide-react'
+import { Camera, CloudOff, Download, KeyRound, PlugZap, RefreshCw, Send, Unlock, Upload, UserPlus } from 'lucide-react'
 import { DataTable } from '@/components/shared/DataTable'
 import { GlassPanel } from '@/components/shared/GlassPanel'
 import { MetricTile } from '@/components/shared/MetricTile'
@@ -13,8 +13,9 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { KV, LiveBadge, Mono, QueryView, SectionTitle, Tag, short, useAction } from '@/features/live/kit'
 import { useLocalStatus, type LocalStatus } from '@/services/live/hooks'
-import { centralFetch, describeError, localApiConfigured, localFetch } from '@/services/live/liveApi'
+import { centralFetch, describeError, isCentreLocalSession, localApiConfigured, localFetch } from '@/services/live/liveApi'
 import { useAegisStore } from '@/stores/aegisStore'
+import { decodeFile, decodeFrom, decoderName, tokenShape } from './qr'
 
 function NotOnCentreHost() {
   return (
@@ -262,9 +263,10 @@ export function LiveCentrePackages() {
 
 function QrScanner({ onToken }: { onToken: (t: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
   const [active, setActive] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
-  const supported = typeof window !== 'undefined' && 'BarcodeDetector' in window
+  const camera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   useEffect(() => {
     if (!active) return
     let stream: MediaStream | null = null
@@ -276,20 +278,18 @@ function QrScanner({ onToken }: { onToken: (t: string) => void }) {
           video.current.srcObject = stream
           await video.current.play()
         }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const Detector = (window as any).BarcodeDetector
-        const det = new Detector({ formats: ['qr_code'] })
-        while (!stop && video.current) {
-          const codes = (await det.detect(video.current)) as Array<{ rawValue: string }>
-          if (codes.length) {
-            onToken(codes[0]!.rawValue.trim())
+        while (!stop && video.current && canvas.current) {
+          const text = await decodeFrom(video.current, canvas.current)
+          if (text) {
+            onToken(text)
+            setMsg('QR code read from camera. Check the token below, then release.')
             setActive(false)
             break
           }
           await new Promise((r) => setTimeout(r, 250))
         }
       } catch (e) {
-        setMsg(e instanceof Error ? e.message : 'camera unavailable')
+        setMsg(e instanceof Error ? `Camera unavailable: ${e.message}` : 'Camera unavailable')
         setActive(false)
       }
     })()
@@ -298,14 +298,43 @@ function QrScanner({ onToken }: { onToken: (t: string) => void }) {
       stream?.getTracks().forEach((t) => t.stop())
     }
   }, [active, onToken])
-  if (!supported) return <p className="text-xs text-[#A1A1AA]">QR scanning is not supported by this browser; type the token instead.</p>
   return (
     <div className="space-y-2">
-      <Button size="sm" variant="secondary" onClick={() => setActive((a) => !a)}>
-        <Camera className="h-3.5 w-3.5" /> {active ? 'Stop camera' : 'Scan QR code'}
-      </Button>
+      <p className="text-xs text-[#A1A1AA]">Three ways in: scan the QR with this computer's camera, upload a photo or screenshot of it, or type the 132 characters. Decoder: {decoderName()}.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {camera && (
+          <Button size="sm" variant="secondary" onClick={() => setActive((a) => !a)}>
+            <Camera className="h-3.5 w-3.5" /> {active ? 'Stop camera' : 'Scan QR with camera'}
+          </Button>
+        )}
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-white/30 px-3 py-1.5 text-xs">
+          <Upload className="h-3.5 w-3.5" /> Upload photo of QR
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            data-testid="qr-upload"
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f || !canvas.current) return
+              setMsg('Reading QR code…')
+              try {
+                const text = await decodeFile(f, canvas.current)
+                if (text) {
+                  onToken(text)
+                  setMsg('QR code read from the image. Check the token below, then release.')
+                } else setMsg('No QR code found in that image. Try a sharper, closer photo, or type the characters.')
+              } catch {
+                setMsg('That file could not be read as an image.')
+              }
+            }}
+          />
+        </label>
+      </div>
       {active && <video ref={video} className="w-64 border border-white/20" muted playsInline />}
-      {msg && <p className="text-xs text-white">{msg}</p>}
+      <canvas ref={canvas} className="hidden" />
+      {msg && <p className="text-xs text-white" data-testid="qr-message">{msg}</p>}
     </div>
   )
 }
@@ -314,6 +343,9 @@ export function LiveCentreOffline() {
   const st = useLocalStatus()
   const { run, busy } = useAction()
   const [token, setToken] = useState('')
+  const [tokenSource, setTokenSource] = useState<'manual' | 'qr'>('manual')
+  const [tokenError, setTokenError] = useState<string | null>(null)
+  const onQr = useCallback((t: string) => { setToken(t.replace(/\s/g, '')); setTokenSource('qr'); setTokenError(null) }, [])
   const signedIn = useOperatorSession().isSuccess
   const auditQ = useQuery({
     queryKey: ['live', 'local-audit', signedIn],
@@ -345,19 +377,33 @@ export function LiveCentreOffline() {
                 </GlassPanel>
                 <GlassPanel>
                   <SectionTitle>Offline token release</SectionTitle>
-                  <QrScanner onToken={setToken} />
+                  <QrScanner onToken={onQr} />
                   <textarea
                     value={token}
-                    onChange={(e) => setToken(e.target.value.replace(/\s/g, ''))}
+                    onChange={(e) => { setToken(e.target.value.replace(/\s/g, '')); setTokenSource('manual'); setTokenError(null) }}
                     placeholder="132-character Base64 token (QR, SMS or read aloud)"
                     className="mt-2 h-20 w-full rounded-[10px] border border-white/30 bg-[#080809] p-2 font-mono-tech text-xs"
                   />
+                  <p className="text-[11px] text-[#A1A1AA]" data-testid="token-length">{token.length} / 132 characters{tokenShape(token).message ? ` · ${tokenShape(token).message}` : ''}</p>
+                  {tokenError && (
+                    <p role="alert" data-testid="token-error" className="mt-1 rounded border border-[#FF8A80]/50 p-2 text-xs text-[#FF8A80]">
+                      Token refused by this centre server: {tokenError}. A token is valid only for this centre and this paper, only after T with a trustee quorum, and any altered character is detected.
+                    </p>
+                  )}
                   <Button
                     variant="primary"
-                    disabled={!token || busy !== null || s.stage === 'awaiting_bundle' || s.paper_in_memory}
+                    disabled={!tokenShape(token).ok || busy !== null || s.stage === 'awaiting_bundle' || s.paper_in_memory}
                     loading={busy === 'Offline release'}
                     onClick={async () => {
-                      const r = await run('Offline release', () => localFetch<Record<string, unknown>>('/local/v1/release', { method: 'POST', operator: true, body: { token_b64: token, channel: 'manual' } }), (x) => `paper ${String(x.paper_id)} decrypted offline`)
+                      setTokenError(null)
+                      const r = await run('Offline release', async () => {
+                        try {
+                          return await localFetch<Record<string, unknown>>('/local/v1/release', { method: 'POST', operator: true, body: { token_b64: token, channel: tokenSource } })
+                        } catch (err) {
+                          setTokenError(describeError(err))
+                          throw err
+                        }
+                      }, (x) => `paper ${String(x.paper_id)} decrypted offline`)
                       if (r) setToken('')
                     }}
                   >
@@ -401,7 +447,14 @@ export function LiveCentreOffline() {
   )
 }
 
+type RosterList = {
+  candidates: Array<{ candidate_id: string; hall_id: string | null; terminal_id: string | null; registration_status: string; updated_at: string }>
+  counts: { total: number }
+}
+
 export function LiveCentreCandidates() {
+  // D055: signed in on the centre server -> the centre server proxies to central with centre-signed requests.
+  const viaCentre = isCentreLocalSession()
   const user = useAegisStore((s) => s.session?.user)
   const cid = user?.assignedCentreId ?? ''
   const exam = user?.assignedExamId ?? ''
@@ -409,9 +462,9 @@ export function LiveCentreCandidates() {
   const roster = useQuery({
     queryKey: ['live', 'roster', exam, cid],
     queryFn: () =>
-      centralFetch<{ candidates: Array<{ candidate_id: string; hall_id: string | null; terminal_id: string | null; registration_status: string; updated_at: string }>; counts: { total: number } }>(
-        `/api/v1/exams/${exam}/centres/${cid}/candidates`
-      ),
+      viaCentre
+        ? localFetch<RosterList>('/local/v1/roster')
+        : centralFetch<RosterList>(`/api/v1/exams/${exam}/centres/${cid}/candidates`),
     enabled: Boolean(exam && cid),
     refetchInterval: 8000,
   })
@@ -432,8 +485,11 @@ export function LiveCentreCandidates() {
             disabled={!candId || busy !== null}
             loading={busy === 'Register candidate'}
             onClick={async () => {
+              const body = { candidate_id: candId, hall_id: hall || null }
               const r = await run('Register candidate', () =>
-                centralFetch<{ admit_card: { candidate_id: string; pin: string } }>(`/api/v1/exams/${exam}/centres/${cid}/candidates`, { method: 'POST', body: { candidate_id: candId, hall_id: hall || null } }),
+                viaCentre
+                  ? localFetch<{ admit_card: { candidate_id: string; pin: string } }>('/local/v1/roster', { method: 'POST', body })
+                  : centralFetch<{ admit_card: { candidate_id: string; pin: string } }>(`/api/v1/exams/${exam}/centres/${cid}/candidates`, { method: 'POST', body }),
                 (x) => `${x.admit_card.candidate_id} registered`)
               if (r) {
                 setCard(r.admit_card)
@@ -473,6 +529,56 @@ export function LiveCentreCandidates() {
           </>
         )}
       </QueryView>
+      {local.data?.paper_in_memory && <DeliveryPanel />}
     </div>
+  )
+}
+
+/** Phase 2 item 1: the same paper, a per-candidate order. Question ids and permutations only, never text. */
+function DeliveryPanel() {
+  const d = useQuery({
+    queryKey: ['live', 'delivery'],
+    queryFn: () =>
+      localFetch<{
+        paper_id: string
+        questions: number
+        all_same_question_set: boolean
+        note: string
+        candidates: Array<{ candidate_id: string; question_order: string[]; option_order: Record<string, string>; same_question_set: boolean }>
+      }>('/local/v1/delivery'),
+    refetchInterval: 10_000,
+    retry: false,
+  })
+  return (
+    <QueryView query={d} title="paper delivery">
+      {(v) => (
+        <GlassPanel>
+          <SectionTitle>How the paper reaches each candidate (ids and order only)</SectionTitle>
+          <p className="text-xs text-[#A1A1AA]">{v.note}</p>
+          <div className="mt-2 flex flex-wrap gap-2 text-xs" data-testid="delivery-summary">
+            <Tag ok>paper {v.paper_id}</Tag>
+            <Tag ok={v.all_same_question_set}>{v.all_same_question_set ? `every candidate has the same ${v.questions} question ids` : 'question sets DIFFER'}</Tag>
+            <Tag>{v.candidates.length} candidate session(s)</Tag>
+          </div>
+          <DataTable
+            data={v.candidates}
+            emptyMessage="No candidate has signed in yet."
+            columns={[
+              { accessorKey: 'candidate_id', header: 'Candidate', cell: (c) => <Mono>{String(c.getValue())}</Mono> },
+              {
+                id: 'order',
+                header: 'First 6 questions in this candidate\'s order (option order, original labels)',
+                cell: (c) => (
+                  <Mono>
+                    {c.row.original.question_order.slice(0, 6).map((q) => `${q}[${c.row.original.option_order[q] ?? ''}]`).join(' · ')} …
+                  </Mono>
+                ),
+              },
+              { accessorKey: 'same_question_set', header: 'Same ids', cell: (c) => <Tag ok={Boolean(c.getValue())}>{c.getValue() ? 'yes' : 'NO'}</Tag> },
+            ]}
+          />
+        </GlassPanel>
+      )}
+    </QueryView>
   )
 }

@@ -29,7 +29,7 @@ import {
 } from '@/security/permissions/registry'
 import { getRuntimeConfig } from '@/services/config'
 import { getServices } from '@/services/factory'
-import { liveCandidateLogin, liveInstitutionalLogin } from '@/services/live/auth'
+import { liveCandidateLogin, liveCentreOperatorLogin, liveInstitutionalLogin } from '@/services/live/auth'
 import { describeError, localApiConfigured } from '@/services/live/liveApi'
 import { expireMockOtpForTest } from '@/services/mock/mockServices'
 import { useAegisStore } from '@/stores/aegisStore'
@@ -64,6 +64,7 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
   const sessionExpiredFlag = useAegisStore((s) => s.sessionExpiredFlag)
   const runtime = getRuntimeConfig()
   const isLive = runtime.dataMode === 'live'
+  const centreHost = isLive && localApiConfigured() // this page is served by a centre examination server
   // Demo directory, demo secrets and recovery codes exist only in mock mode; never in a live deployment.
   const showDemoControls = !isLive
 
@@ -146,7 +147,9 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
       const session =
         selectedRole === 'candidate'
           ? await liveCandidateLogin(identifier, secret, runtime.centreId ?? centreCode)
-          : await liveInstitutionalLogin(identifier, secret, selectedRole, centreCode)
+          : selectedRole === 'centre_admin' && centreHost
+            ? await liveCentreOperatorLogin(identifier, secret) // D055: one sign-in, on this centre server
+            : await liveInstitutionalLogin(identifier, secret, selectedRole, centreCode)
       navigate(getLandingRoute(session.user.role), { replace: true })
     } catch (err) {
       const code = (err as { backendCode?: string; status?: number }).backendCode
@@ -464,7 +467,14 @@ export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?:
                 )}
               </div>
 
-              {selectedRole === 'centre_admin' && (
+              {selectedRole === 'centre_admin' && centreHost && (
+                <ConnectionIndicator
+                  label="Centre examination server"
+                  status="online"
+                  detail={`centre ${runtime.centreId ?? ''} (this host) · sign in with your centre superintendent account`}
+                />
+              )}
+              {selectedRole === 'centre_admin' && !centreHost && (
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
                     Registered Centre Identifier

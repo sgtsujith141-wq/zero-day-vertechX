@@ -10,7 +10,8 @@ set -a; source "$ENV_FILE"; set +a
 PY="$ROOT/.venv/bin/python"
 for f in main.crt main.key ca.crt; do [ -f "$PKI_DIR/$f" ] || { echo "missing $PKI_DIR/$f"; exit 2; }; done
 mkdir -p "$DATA_DIR/logs"; chmod 700 "$DATA_DIR"
-[ -f "$ROOT/frontend/dist/index.html" ] || (cd "$ROOT/frontend" && npm run build)
+DIST="${FRONTEND_DIST:-$ROOT/frontend/dist}"  # override to test a build without changing what live serves
+[ -f "$DIST/index.html" ] || (cd "$ROOT/frontend" && npm run build -- --outDir "$DIST" --emptyOutDir)
 
 PIDS=()
 cleanup() { for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; }
@@ -18,14 +19,31 @@ trap cleanup EXIT INT TERM
 wait_http() { for _ in $(seq 1 60); do curl -sf --cacert "$PKI_DIR/ca.crt" "$1" >/dev/null 2>&1 && return 0; sleep 1; done; echo "timeout waiting for $1"; return 1; }
 
 CHAIN_ENV=false
+CHAIN_PORT="${CHAIN_PORT:-8545}"; RPC="http://127.0.0.1:$CHAIN_PORT"
+rpc() { curl -sf -X POST -H 'Content-Type: application/json' --data "$1" "$RPC"; }
 if [ "${CHAIN:-0}" = "1" ]; then
-  (cd "$ROOT/blockchain" && npx hardhat node --hostname 127.0.0.1 --port 8545 >"$DATA_DIR/logs/hardhat.log" 2>&1) &
-  PIDS+=($!)
-  for _ in $(seq 1 60); do curl -sf -X POST -H 'Content-Type: application/json' \
-    --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' http://127.0.0.1:8545 >/dev/null && break; sleep 1; done
-  # A Hardhat node is ephemeral: a fresh node needs a fresh deployment.
-  rm -f "$DATA_DIR/chain/deployment.json"
-  "$PY" -m deploy.bootstrap chain --rpc http://127.0.0.1:8545 --out "$DATA_DIR/chain/deployment.json"
+  DEPLOY="$DATA_DIR/chain/deployment.json"
+  if rpc '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' >/dev/null 2>&1; then
+    # A chain is already running (deploy/start_chain.sh): reuse it and its contract if the contract is on it (D054).
+    ADDR="$( [ -f "$DEPLOY" ] && "$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["address"])' "$DEPLOY" || true)"
+    CODE="$( [ -n "$ADDR" ] && rpc "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_getCode\",\"params\":[\"$ADDR\",\"latest\"]}" || true)"
+    if [ -n "$ADDR" ] && echo "$CODE" | grep -q '"result":"0x[0-9a-fA-F]\{8,\}'; then
+      echo "GhostLedger: reusing the running chain at $RPC and contract $ADDR (anchors preserved)"
+    else
+      echo "!! GhostLedger: the running chain at $RPC does not hold this deployment's contract."
+      echo "!! Deploying a NEW contract: any root anchored earlier is NOT on this chain (see docs/DEPLOYMENT.md)."
+      rm -f "$DEPLOY"
+      "$PY" -m deploy.bootstrap chain --rpc "$RPC" --out "$DEPLOY"
+    fi
+  else
+    echo "!! No chain on $RPC: starting Hardhat as a child of this script. Stopping this script erases the chain."
+    echo "!! Prefer: deploy/start_chain.sh in its own terminal first, so central can restart without losing anchors."
+    (cd "$ROOT/blockchain" && npx hardhat node --hostname 127.0.0.1 --port "$CHAIN_PORT" >"$DATA_DIR/logs/hardhat.log" 2>&1) &
+    PIDS+=($!)
+    for _ in $(seq 1 60); do rpc '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' >/dev/null 2>&1 && break; sleep 1; done
+    rm -f "$DEPLOY"  # a fresh in-memory node needs a fresh deployment
+    "$PY" -m deploy.bootstrap chain --rpc "$RPC" --out "$DEPLOY"
+  fi
   CHAIN_ENV=true
 fi
 
@@ -47,9 +65,9 @@ export GHOST_ENV=production GHOST_DATA_DIR="$DATA_DIR" GHOST_DATABASE_PATH="$DAT
   GHOST_KEY_DIR="$DATA_DIR/keys" GHOST_CORS_ORIGINS="[$ORIGINS]" GHOST_TIME_SERVICE_URL="$TIME_URL" \
   GHOST_TIME_SERVICE_CA="$PKI_DIR/ca.crt" GHOST_TIME_SERVICE_PUBLIC_B64="${TIME_SERVICE_PUBLIC_B64:-}" \
   GHOST_CHAIN_ENABLED="$CHAIN_ENV" GHOST_CHAIN_DEPLOYMENT_FILE="$DATA_DIR/chain/deployment.json" \
-  GHOST_BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545 GHOST_ALLOW_SYNTHETIC=false GHOST_STATIC_ROLE_TOKENS=false \
+  GHOST_BLOCKCHAIN_RPC_URL="$RPC" GHOST_ALLOW_SYNTHETIC=false GHOST_STATIC_ROLE_TOKENS=false \
   GHOST_TRUSTEE_KEY_MODE=external GHOST_SETTER_MIN_SUBMISSIONS="${SETTER_MIN_SUBMISSIONS:-1}" \
-  GHOST_FRONTEND_DIST="$ROOT/frontend/dist"
+  GHOST_FRONTEND_DIST="$DIST"
 (cd "$ROOT" && "$ROOT/.venv/bin/uvicorn" backend.api.main:app --host "$MAIN_IP" --port "$CENTRAL_PORT" \
    --ssl-certfile "$PKI_DIR/main.crt" --ssl-keyfile "$PKI_DIR/main.key" --log-level warning \
    >"$DATA_DIR/logs/central.log" 2>&1) &

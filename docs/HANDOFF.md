@@ -849,3 +849,21 @@ forensics, dashboard or compliance logic. All requirements pending.
 
 
 
+
+---
+- **Entry ID:** SINGLE-MAC-PHASE1-PIPELINE-UNBLOCKED (+ Phase 2 items 1, 3, 4, 6)
+- **Date:** 2026-12-11
+- **Branch:** `main`
+- **Scope:** Single-Mac stage, Phase 1: the full chain works through the browser UI for every role. Phase 2 work started.
+- **Backup before the first change:** `~/ghost-backups/live-20261211-015449` (cp -a of every live data dir and both PKI dirs; mode 700).
+- **Changes:**
+  - D053: exam creation from a non-UTC Mac (local default T, local + UTC preview, ID/lead validation, 422 `release_in_past`).
+  - D054: `deploy/start_chain.sh`; `start_main.sh` reuses a running chain (anchors survive central restarts); `CHAIN_PORT`, `FRONTEND_DIST`.
+  - D055: superintendent single sign-in on the centre host; roster proxied as centre-signed requests bound to operator + body.
+  - D056: serialised SQLite connection + audit `ChainWriter` lock (fixed 500s and spurious "session expired" under polling).
+  - D057: emergency offline token for an online centre (reason required, recorded in the signed audit chain).
+  - D058: delivery view (ids/order only) + B/D scoring test; QR via bundled jsQR (camera + photo upload) and manual-entry checks.
+  - Candidate resilience (Phase 2 item 4): answer queue persisted per session (ids, labels, seq only), heartbeat, connection-lost and terminal-superseded banners.
+  - `frontend/e2e-live/pipeline.spec.ts` (13 steps, one browser context per role, step timings) + `trustee_helper.py`; `docs/FRONTEND_CONTROL_INVENTORY.md`.
+- **Verification (isolated copy, ports 9443/9444/9445/9100/9545, never the live data):** see the commit message for the final run's counts. Live is restarted only after this entry's commit is pushed.
+- **Not done yet:** Phase 2 items 5, 7–11 (tamper panel, setter-cap visibility, USB export, configurable windows), Phases 3–7.

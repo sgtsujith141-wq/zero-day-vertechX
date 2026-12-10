@@ -2,6 +2,7 @@
 candidate roster, trustee key enrolment and approval/time-lock status. Registered by backend.api.main."""
 
 
+import re
 import time
 from datetime import datetime, timezone
 from typing import Callable
@@ -11,7 +12,11 @@ from fastapi.responses import JSONResponse
 
 from backend.core.accounts import AuthError, Principal
 from backend.release.trustee import verify_approval
+from backend.core.system import roster_action
 from backend.security.primitives import CryptoError, key_id
+
+
+OPERATOR_RE = re.compile(r"^[a-z0-9._-]{2,64}$")
 
 
 def _bearer(authorization: str | None) -> str:
@@ -139,6 +144,40 @@ def register(app: FastAPI, *, role: Callable, principal: Callable, bound_exam: C
     def register_candidate(exam_id: str, centre_id: str, body: CandidateIn, request: Request,
                            p: Principal = Depends(roster_roles)) -> JSONResponse:
         roster_scope(exam_id, centre_id, p)
+        out = request.app.state.roster.register(exam_id, centre_id, body.candidate_id, body.hall_id, body.terminal_id)
+        return JSONResponse(out, status_code=201, headers=no_store)
+
+    # D055: the superintendent signs in ONCE, on the centre server. The centre server proxies roster calls here
+    # as centre-signed requests (D027 headers) whose action carries the operator name and the body digest.
+    def centre_operator(request: Request, exam_id: str, centre_id: str, action: str, x_centre_id: str,
+                        x_centre_nonce: str, x_centre_issued_at: str, x_centre_signature: str) -> None:
+        if centre_id != x_centre_id:
+            raise AuthError(403, "cross_centre_forbidden", "a centre may manage only its own roster")
+        sysd(request).authenticate_centre(action, exam_id, x_centre_id, x_centre_nonce, x_centre_issued_at,
+                                          x_centre_signature)
+
+    def _op(x_centre_operator: str) -> str:
+        if not OPERATOR_RE.match(x_centre_operator):
+            raise AuthError(422, "invalid_operator", "X-Centre-Operator must be a centre-local username")
+        return x_centre_operator
+
+    @app.get("/api/v1/exams/{exam_id}/centres/{centre_id}/roster:centre")
+    def list_roster_centre(exam_id: str, centre_id: str, request: Request, x_centre_id: str = Header(),
+                           x_centre_nonce: str = Header(), x_centre_issued_at: str = Header(),
+                           x_centre_signature: str = Header(), x_centre_operator: str = Header()) -> dict:
+        op = _op(x_centre_operator)
+        centre_operator(request, exam_id, centre_id, roster_action("list", op), x_centre_id, x_centre_nonce,
+                        x_centre_issued_at, x_centre_signature)
+        return request.app.state.roster.list(exam_id, centre_id)
+
+    @app.post("/api/v1/exams/{exam_id}/centres/{centre_id}/roster:centre", status_code=201)
+    def register_candidate_centre(exam_id: str, centre_id: str, body: CandidateIn, request: Request,
+                                  x_centre_id: str = Header(), x_centre_nonce: str = Header(),
+                                  x_centre_issued_at: str = Header(), x_centre_signature: str = Header(),
+                                  x_centre_operator: str = Header()) -> JSONResponse:
+        op = _op(x_centre_operator)
+        centre_operator(request, exam_id, centre_id, roster_action("register", op, body.model_dump()),
+                        x_centre_id, x_centre_nonce, x_centre_issued_at, x_centre_signature)
         out = request.app.state.roster.register(exam_id, centre_id, body.candidate_id, body.hall_id, body.terminal_id)
         return JSONResponse(out, status_code=201, headers=no_store)
 

@@ -6,7 +6,7 @@
  *   (verified against the signed roster in the centre bundle). Works with the central link disconnected.
  * Tokens live only in memory (zustand store, not persisted); logout revokes the central session.
  */
-import { centralFetch, localFetch } from '@/services/live/liveApi'
+import { CENTRE_LOCAL_SESSION_PREFIX, centralFetch, localFetch } from '@/services/live/liveApi'
 import { useAegisStore } from '@/stores/aegisStore'
 import type { AuthPolicy, AuthSession, AuthUser, RoleId } from '@/types/generated/contracts'
 
@@ -79,6 +79,40 @@ export async function liveInstitutionalLogin(
   return session
 }
 
+/**
+ * D055: on a centre host the superintendent signs in ONCE, to this centre's examination server (centre-local
+ * account; HttpOnly SameSite=Strict cookie). Roster calls are proxied by the centre server to central as
+ * centre-signed requests, so no central session is needed here.
+ */
+export async function liveCentreOperatorLogin(username: string, password: string): Promise<AuthSession> {
+  const r = await localFetch<{ username: string; centre_id: string; exam_id: string; expires_at: string }>(
+    '/local/v1/operator/login',
+    { method: 'POST', body: { username: username.trim().toLowerCase(), password } }
+  )
+  const session: AuthSession = {
+    sessionId: `${CENTRE_LOCAL_SESSION_PREFIX}${r.centre_id}`, // marker only; the credential is the HttpOnly cookie
+    user: {
+      id: `${r.centre_id}:${r.username}`,
+      username: r.username,
+      email: '',
+      mobile: '',
+      displayName: `Superintendent ${r.username} · centre ${r.centre_id}`,
+      role: 'centre_admin',
+      status: 'active',
+      assignedCentreId: r.centre_id,
+      assignedExamId: r.exam_id,
+      authPolicy: LIVE_POLICY,
+      failedAttempts: 0,
+    },
+    issuedAt: new Date().toISOString(),
+    expiresAt: r.expires_at,
+    verifiedFactors: ['password'],
+    isSimulated: false,
+  }
+  useAegisStore.getState().setSession(session)
+  return session
+}
+
 export async function liveCandidateLogin(candidateId: string, pin: string, centreId: string): Promise<AuthSession> {
   const r = await localFetch<{ session_id: string; resumed: boolean }>('/local/v1/sessions', {
     method: 'POST',
@@ -110,6 +144,14 @@ export async function liveCandidateLogin(candidateId: string, pin: string, centr
 
 export async function liveLogout(): Promise<void> {
   const session = useAegisStore.getState().session
+  if (session?.sessionId.startsWith(CENTRE_LOCAL_SESSION_PREFIX)) {
+    try {
+      await localFetch('/local/v1/operator/logout', { method: 'POST' })
+    } catch {
+      /* the cookie also expires on its own */
+    }
+    return
+  }
   if (session && !session.isSimulated && session.user.role !== 'candidate') {
     try {
       await centralFetch('/api/v1/auth/logout', { method: 'POST' })

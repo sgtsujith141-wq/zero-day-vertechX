@@ -20,9 +20,10 @@ if [ ! -f "$CRED" ]; then
   echo "(Centres page), then start this script again."
   exit 0
 fi
-[ -f "$ROOT/frontend/dist/index.html" ] || (cd "$ROOT/frontend" && npm run build)
+DIST="${FRONTEND_DIST:-$ROOT/frontend/dist}"  # override to test a build without changing what live serves
+[ -f "$DIST/index.html" ] || (cd "$ROOT/frontend" && npm run build -- --outDir "$DIST" --emptyOutDir)
 echo "Centre $CENTRE_ID portal: https://$CENTRE_IP:$CENTRE_PORT"
 exec "$PY" -m offline_client serve --credential "$CRED" --data-dir "$DATA_DIR" \
   --exam "$EXAM_ID" --central-url "$CENTRAL_URL" --ca "$PKI_DIR/ca.crt" --authority-pub "$AUTHORITY_PUB" \
   --host "$CENTRE_IP" --port "$CENTRE_PORT" --tls-cert "$PKI_DIR/centre.crt" --tls-key "$PKI_DIR/centre.key" \
-  --static-dir "$ROOT/frontend/dist" --sync-interval "${SYNC_INTERVAL:-30}" --duration-min "${DURATION_MIN:-180}"
+  --static-dir "$DIST" --sync-interval "${SYNC_INTERVAL:-30}" --duration-min "${DURATION_MIN:-180}"

@@ -105,6 +105,14 @@ def centre_request_message(action: str, exam_id: str, centre_id: str, nonce: str
                            "issued_at": issued_at})
 
 
+def roster_action(kind: str, operator: str, body: dict | None = None) -> str:
+    """D055: the centre-signed roster action names the centre-local operator and, for writes, binds the exact
+    body, so a captured signature cannot be replayed for another candidate or attributed to another operator."""
+    if kind == "list":
+        return f"roster_list:{operator}"
+    return f"roster_register:{operator}:{hashlib.sha256(canonical_json(body or {})).hexdigest()}"
+
+
 def _ts() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -230,6 +238,11 @@ class GhostPaperSystem:
         except TimeServiceUnavailable as exc:
             raise Unavailable(str(exc), code="time_service_unavailable")
         except TimeServiceError as exc:
+            if getattr(exc, "status", None) == 422 and "future" in (getattr(exc, "detail", "") or ""):
+                # The independent time service is the authority on "now". Say exactly what to fix (D053).
+                raise Invalid(f"release time T={release_at} is not in the future according to the independent "
+                              f"time service (its UTC now is later). Choose a T several minutes ahead; the form "
+                              f"field is in your local time and is sent as UTC.", code="release_in_past")
             raise Conflict(str(exc), code="time_service_refused")
         from backend.security.package import time_commitment
         now = utc_now()
@@ -870,7 +883,7 @@ class GhostPaperSystem:
                 "note": "countdown uses the central clock for display only; release is gated by the time service",
                 "valid_trustee_approvals": valid, "gates": gates}
 
-    def _issue(self, exam_id: str, centre_id: str, *, offline: bool) -> ReleaseToken:
+    def _issue(self, exam_id: str, centre_id: str, *, offline: bool, emergency_reason: str | None = None) -> ReleaseToken:
         self._require(exam_id, ExamState.RELEASE_READY, ExamState.RELEASED)
         ex = self._exam(exam_id)
         pkg = self.package(exam_id, centre_id)
@@ -920,20 +933,31 @@ class GhostPaperSystem:
         if self.state(exam_id) == ExamState.RELEASE_READY:
             self.log.append(exam_id, AuditAction.TIME_FACTOR_PUBLISHED, details={"source": "time_service"})
             self._transition(exam_id, ExamState.RELEASED)
+        details: dict = {"token_raw_bytes": len(raw), "trustees": ",".join(map(str, valid[:3]))}
+        if emergency_reason:
+            details.update({"emergency": True, "reason": emergency_reason[:160]})
         self.log.append(exam_id, AuditAction.RELEASE_OFFLINE_TOKEN_ISSUED if offline else AuditAction.RELEASE_ONLINE,
-                        centre_id=centre_id, details={"token_raw_bytes": len(raw), "trustees": ",".join(map(str, valid[:3]))})
+                        centre_id=centre_id, details=details)
         return token
 
     def release_online(self, exam_id: str, centre_id: str) -> ReleaseToken:
         """Call only after authenticate_centre(); the API enforces this."""
         return self._issue(exam_id, centre_id, offline=False)
 
-    def issue_offline_token(self, exam_id: str, centre_id: str) -> dict:
-        token = self._issue(exam_id, centre_id, offline=True)
+    def issue_offline_token(self, exam_id: str, centre_id: str, *, emergency_reason: str | None = None) -> dict:
+        """Offline token for a centre. For a centre registered ONLINE at release this is the emergency path for
+        a central link that failed before T: same quorum, T, centre and paper binding; the reason is required and
+        recorded in the signed audit chain (Phase 2 item 6)."""
+        reason = (emergency_reason or "").strip()
+        emergency = self.centre(centre_id).connectivity_at_release.value == "online"
+        if emergency and len(reason) < 10:
+            raise Conflict("centre is registered ONLINE at release: an offline token is the emergency path and needs a "
+                           "recorded reason (at least 10 characters)", code="emergency_reason_required")
+        token = self._issue(exam_id, centre_id, offline=True, emergency_reason=reason if emergency else None)
         raw = encode_token(token)
         b64 = to_base64(token)
         return {"exam_id": exam_id, "centre_id": centre_id, "token_b64": b64, "raw_bytes": len(raw),
-                "encoded_bytes": len(b64.encode("ascii")), "max_bytes": 200,
+                "encoded_bytes": len(b64.encode("ascii")), "max_bytes": 200, "emergency": emergency,
                 "channel": "simulated SMS / QR / manual entry"}
 
     def close(self, exam_id: str) -> None:

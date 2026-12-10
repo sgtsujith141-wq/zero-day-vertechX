@@ -25,7 +25,10 @@ from .app import EPOCH_LABEL, REGISTER_LABEL, REVEAL_LABEL, epoch_message, regis
 
 
 class TimeServiceError(Exception):
-    pass
+    def __init__(self, message: str, *, status: int | None = None, detail: str | None = None):
+        super().__init__(message)
+        self.status = status  # HTTP status from the time service, when it answered
+        self.detail = detail
 
 
 class TimeServiceUnavailable(TimeServiceError):
@@ -60,7 +63,12 @@ class TimeServiceClient:
         except httpx.HTTPError as exc:
             raise TimeServiceUnavailable(f"time service unreachable: {type(exc).__name__}") from exc
         if r.status_code != 200:
-            raise TimeServiceError(f"epoch registration refused ({r.status_code}): {r.json().get('detail')}")
+            try:
+                detail = r.json().get("detail")
+            except ValueError:
+                detail = r.text[:200]
+            raise TimeServiceError(f"epoch registration refused ({r.status_code}): {detail}",
+                                   status=r.status_code, detail=str(detail))
         return self._verify_epoch(r.json(), exam_id, release_at)
 
     def _verify_epoch(self, d: dict, exam_id: str, release_at: str) -> bytes:

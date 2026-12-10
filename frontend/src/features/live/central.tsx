@@ -1,6 +1,6 @@
 /** Central Authority live workspace: overview, examinations & lifecycle, GhostForge, fairness. */
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, Cpu, Layers, Lock, Send, ShieldCheck, Shuffle, Workflow } from 'lucide-react'
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog'
 import { DataTable } from '@/components/shared/DataTable'
@@ -30,7 +30,9 @@ import {
   useLiveExamId,
   type ExamSummary,
 } from '@/services/live/hooks'
-import { centralFetch } from '@/services/live/liveApi'
+import { centralFetch, describeError } from '@/services/live/liveApi'
+import { useAegisStore } from '@/stores/aegisStore'
+import { checkExamDraft, defaultReleaseInput } from './examTime'
 
 const STATES = ['DRAFT', 'GENERATED', 'SELECTED', 'FROZEN', 'DISTRIBUTED', 'RELEASE_READY', 'RELEASED', 'CLOSED']
 
@@ -129,7 +131,11 @@ export function LiveExaminations() {
   const ready = useReadiness(examId)
   const [createOpen, setCreateOpen] = useState(false)
   const [newId, setNewId] = useState('')
-  const [newRelease, setNewRelease] = useState(() => new Date(Date.now() + 30 * 60_000).toISOString().slice(0, 16))
+  const [newRelease, setNewRelease] = useState(() => defaultReleaseInput())
+  const [createError, setCreateError] = useState<string | null>(null)
+  const qc = useQueryClient()
+  const pushToast = useAegisStore((s) => s.pushToast)
+  const draft = checkExamDraft(newId, newRelease)
   const [confirm, setConfirm] = useState<{ label: string; path: string; description: string } | null>(null)
 
   const steps: Array<{ label: string; path: string; when: string[]; icon: typeof Layers; description: string }> = [
@@ -148,7 +154,7 @@ export function LiveExaminations() {
         subtitle="Create examinations and execute server-authoritative lifecycle transitions."
         badge={<LiveBadge />}
         actions={
-          <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
+          <Button size="sm" variant="primary" onClick={() => { setNewRelease(defaultReleaseInput()); setCreateError(null); setCreateOpen(true) }}>
             <CalendarPlus className="h-3.5 w-3.5" />
             Create Examination
           </Button>
@@ -236,17 +242,18 @@ export function LiveExaminations() {
         footer={
           <Button
             variant="primary"
-            loading={busy === 'Create examination'}
-            disabled={busy !== null}
+            disabled={busy !== null || !draft.ok}
             onClick={async () => {
-              const id = newId.trim().toUpperCase()
-              const iso = new Date(newRelease).toISOString().replace(/\.\d+Z$/, 'Z')
-              const r = await run('Create examination', () =>
-                centralFetch<ExamSummary>('/api/v1/exams', { method: 'POST', body: { exam_id: id, release_at: iso } }),
-                (x) => `${x.exam_id} · ${x.state} · T=${x.release_at}`)
-              if (r) {
+              if (!draft.ok || !draft.iso) return
+              setCreateError(null)
+              try {
+                const r = await centralFetch<ExamSummary>('/api/v1/exams', { method: 'POST', body: { exam_id: draft.examId, release_at: draft.iso } })
+                pushToast({ title: 'Create examination', description: `${r.exam_id} · ${r.state} · T=${r.release_at}`, tone: 'success' })
                 setSelected(r.exam_id)
                 setCreateOpen(false)
+                await qc.invalidateQueries({ queryKey: ['live'] })
+              } catch (err) {
+                setCreateError(describeError(err)) // backend detail + code, verbatim
               }
             }}
           >
@@ -257,12 +264,25 @@ export function LiveExaminations() {
         <div className="space-y-3">
           <label className="block text-xs text-[#E3E5E8]">
             Examination ID (EX-XXXX, 2–12 capitals/digits)
-            <Input value={newId} onChange={(e) => setNewId(e.target.value)} placeholder="EX-LIVE01" className="mt-1 font-mono-tech" />
+            <Input value={newId} onChange={(e) => setNewId(e.target.value)} placeholder="EX-DEMO01" className="mt-1 font-mono-tech" />
+            {newId && draft.idError && <span className="mt-1 block text-[#FF8A80]" role="alert">{draft.idError}</span>}
           </label>
           <label className="block text-xs text-[#E3E5E8]">
             Release time T (your local time; stored as UTC)
             <Input type="datetime-local" value={newRelease} onChange={(e) => setNewRelease(e.target.value)} className="mt-1" />
+            {draft.timeError && <span className="mt-1 block text-[#FF8A80]" role="alert">{draft.timeError}</span>}
           </label>
+          {draft.iso && (
+            <div className="rounded border border-white/10 p-2 text-xs text-[#E3E5E8]" data-testid="release-preview">
+              <div>Local: <Mono>{draft.localLabel}</Mono></div>
+              <div>UTC (sent): <Mono>{draft.utcLabel}</Mono>{draft.minutesAhead !== null && draft.minutesAhead >= 0 ? ` · in ${draft.minutesAhead} min` : ''}</div>
+            </div>
+          )}
+          {createError && (
+            <div className="rounded border border-[#FF8A80]/40 p-2 text-xs text-[#FF8A80]" role="alert" data-testid="create-error">
+              Backend refused: {createError}
+            </div>
+          )}
         </div>
       </Modal>
     </div>

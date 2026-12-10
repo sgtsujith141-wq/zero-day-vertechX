@@ -98,3 +98,23 @@ def test_public_views_hide_central_only_data(api):
         text = api.get(path).text
         for forbidden in ("correct_option", "difficulty", "setter_id", "private", "question_ids", "stem"):
             assert forbidden not in text, (path, forbidden)
+
+
+def test_create_exam_with_past_release_time_says_why(api):
+    """D053: a T the time service considers past is a clear 422 `release_in_past`, not an opaque 409.
+    Reproduces the IST bug: a UTC wall-clock string read as local time lands ~5 h in the past."""
+    past = "2027-03-01T03:00:00Z"  # harness clock starts at T-2h (T=09:00Z, now=07:00Z): 03:00Z is in the past
+    r = api.post("/api/v1/exams", json={"exam_id": "EX-PAST01", "release_at": past}, headers=api.h["admin"])
+    assert r.status_code == 422, r.text
+    body = r.json()
+    assert body["code"] == "release_in_past" and past in body["detail"] and "future" in body["detail"]
+    # Nothing was created: a correct T afterwards still works.
+    ok = api.post("/api/v1/exams", json={"exam_id": "EX-PAST01", "release_at": T}, headers=api.h["admin"])
+    assert ok.status_code == 200 and ok.json()["state"] == "DRAFT"
+
+
+@pytest.mark.parametrize("bad_id", ["EX-VERTECHX-14", "ex-demo01", "EX-A", "EXDEMO01", "EX-ABCDEFGHIJKLM"])
+def test_create_exam_rejects_malformed_id_with_field_detail(api, bad_id):
+    r = api.post("/api/v1/exams", json={"exam_id": bad_id, "release_at": T}, headers=api.h["admin"])
+    assert r.status_code == 422
+    assert any(e["loc"][-1] == "exam_id" for e in r.json()["detail"])

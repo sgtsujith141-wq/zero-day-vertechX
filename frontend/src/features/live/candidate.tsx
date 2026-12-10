@@ -1,8 +1,10 @@
 /**
  * Candidate live examination. Talks ONLY to this centre's examination server (works with the central link
  * disconnected). The paper is unavailable until the centre server has decrypted it after authorised release.
- * Answers are saved on the centre server; saves that fail are queued in memory and retried in order.
- * The deadline comes from the centre server and is enforced there.
+ * Answers are saved on the centre server. Saves that fail are queued, persisted in this browser's
+ * localStorage (question id, display label and seq only: never question or option text) and retried, so a
+ * reload, crash or lost link on this terminal does not lose them. The deadline comes from the centre server
+ * and is enforced there: an answer that has not reached the centre server by the deadline is not accepted.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,6 +21,7 @@ import { formatDurationSeconds } from '@/lib/format'
 import { useLocalStatus } from '@/services/live/hooks'
 import { describeError, localFetch } from '@/services/live/liveApi'
 import { useAegisStore } from '@/stores/aegisStore'
+import { loadPending, savePending, type PendingAnswer } from './pendingQueue'
 
 interface PaperQ {
   question_id: string
@@ -38,6 +41,7 @@ interface PaperView {
 }
 
 type Stage = 'instructions' | 'exam' | 'submit' | 'complete'
+
 
 function usePaper(sid: string | undefined) {
   return useQuery({
@@ -67,6 +71,9 @@ export function LiveCandidateExam({ stage }: { stage: Stage }) {
             <li>Use “Mark for review” to flag questions to revisit; marks are only a reminder for you.</li>
             <li>The timer is set by the centre server. When time is over, answers can no longer be changed.</li>
             <li>Your question and option order is unique to you.</li>
+            <li>If this terminal loses its connection, your answers are kept on it and saved when the connection returns. Only answers that reach the centre server before the deadline count.</li>
+            <li>If this terminal fails, sign in on another terminal with the same candidate ID and PIN: your saved answers are there, and the old terminal stops working.</li>
+            <li>A failure of the central authority's network after release does not affect you: you work only with this centre's server.</li>
           </ul>
           <div className="mt-4 text-xs text-[#A1A1AA]">
             Centre server: {status.data ? `${status.data.centre_id} · stage ${status.data.stage}` : status.error ? 'unreachable' : '…'}
@@ -140,9 +147,12 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
   const qc = useQueryClient()
   const pushToast = useAegisStore((s) => s.pushToast)
   const [idx, setIdx] = useState(0)
-  const [answers, setAnswers] = useState<Record<string, string | null>>(() =>
-    Object.fromEntries(view.questions.map((q) => [q.question_id, q.selected_display_label]))
-  )
+  // Answers the server has, overlaid with changes this terminal saved locally but not yet on the server.
+  const [restored] = useState<PendingAnswer[]>(() => loadPending(sid))
+  const [answers, setAnswers] = useState<Record<string, string | null>>(() => ({
+    ...Object.fromEntries(view.questions.map((q) => [q.question_id, q.selected_display_label])),
+    ...Object.fromEntries(restored.map((p) => [p.question_id, p.display_label])),
+  }))
   const [marked, setMarked] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(sessionStorage.getItem(`marks:${sid}`) ?? '[]') as string[])
@@ -150,10 +160,12 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
       return new Set()
     }
   })
-  const queue = useRef<Array<{ question_id: string; display_label: string | null; seq: number }>>([])
-  const seqRef = useRef(0)
-  const [pending, setPending] = useState(0)
+  const queue = useRef<PendingAnswer[]>(restored)
+  const seqRef = useRef(Math.max(0, ...restored.map((p) => p.seq)))
+  const [pending, setPending] = useState(restored.length)
   const [linkOk, setLinkOk] = useState(true)
+  const [lastContact, setLastContact] = useState<number | null>(null)
+  const [superseded, setSuperseded] = useState(false) // signed in on another terminal: this one is invalid
   const [closed, setClosed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const flushing = useRef(false)
@@ -178,11 +190,17 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
           await localFetch(`/local/v1/sessions/${sid}/responses`, { method: 'PUT', body: item, timeoutMs: 8000 })
           queue.current.shift()
           setLinkOk(true)
+          setLastContact(Date.now())
         } catch (e) {
           const st = (e as { status?: number }).status
           if (st === 409 && (e as { backendCode?: string }).backendCode === 'stale_update') {
             queue.current.shift() // a newer change for this terminal was already saved
             continue
+          }
+          if (st === 401) {
+            // The candidate signed in on another terminal: this terminal's session secret was replaced.
+            setSuperseded(true)
+            break
           }
           if (st === 409) {
             setClosed(true)
@@ -194,6 +212,7 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
           break
         } finally {
           setPending(queue.current.length)
+          savePending(sid, queue.current)
         }
       }
     } finally {
@@ -206,16 +225,39 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
     return () => window.clearInterval(t)
   }, [flush])
 
+  // Heartbeat: is the centre server reachable from this terminal right now?
+  useEffect(() => {
+    let stop = false
+    const beat = async () => {
+      try {
+        await localFetch('/local/v1/status', { timeoutMs: 4000 })
+        if (!stop) {
+          setLinkOk(true)
+          setLastContact(Date.now())
+        }
+      } catch {
+        if (!stop) setLinkOk(false)
+      }
+    }
+    void beat()
+    const t = window.setInterval(() => void beat(), 5000)
+    return () => {
+      stop = true
+      window.clearInterval(t)
+    }
+  }, [])
+
   useEffect(() => {
     sessionStorage.setItem(`marks:${sid}`, JSON.stringify([...marked]))
   }, [marked, sid])
 
   function choose(qid: string, label: string | null) {
-    if (closed || remaining === 0) return
+    if (closed || superseded || remaining === 0) return
     setAnswers((a) => ({ ...a, [qid]: label }))
     // strictly increasing per change (server rejects an older retry arriving after a newer save)
     seqRef.current = Math.max(seqRef.current + 1, Date.now() * 1000)
     queue.current = [...queue.current.filter((x) => x.question_id !== qid), { question_id: qid, display_label: label, seq: seqRef.current }]
+    savePending(sid, queue.current) // survives a reload or crash of this terminal
     setPending(queue.current.length)
     void flush()
   }
@@ -227,6 +269,7 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
       await flush()
       if (queue.current.length) throw new Error(`${queue.current.length} answer(s) not yet saved on the centre server; try again when the connection returns`)
       await localFetch(`/local/v1/sessions/${sid}/submit`, { method: 'POST' })
+      savePending(sid, [])
       await qc.invalidateQueries({ queryKey: ['live', 'paper', sid] })
       navigate('/candidate/complete')
     } catch (e) {
@@ -240,6 +283,19 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
   const answeredCount = Object.values(answers).filter(Boolean).length
   return (
     <div className="grid gap-5 p-4 lg:grid-cols-[1fr_300px]">
+      {superseded ? (
+        <div role="alert" data-testid="terminal-superseded" className="lg:col-span-2 rounded-[10px] border-2 border-[#FF8A80] bg-[#FF8A80]/10 p-3 text-sm text-white">
+          <strong>This terminal is no longer valid.</strong> You signed in on another terminal, so this one cannot save answers.
+          Continue on the new terminal: every answer already saved on the centre server is there.
+        </div>
+      ) : !linkOk ? (
+        <div role="alert" data-testid="connection-lost" className="lg:col-span-2 rounded-[10px] border-2 border-[#FFD60A] bg-[#FFD60A]/10 p-3 text-sm text-white">
+          <strong>Connection to the centre server lost.</strong> {pending} answer(s) are kept on this terminal and will be
+          saved automatically when the connection returns (retrying every 3 s).
+          {lastContact ? ` Last contact ${Math.max(0, Math.round((now - lastContact) / 1000))} s ago.` : ''} The timer keeps
+          running on the centre server: answers that have not reached it by the deadline are not accepted.
+        </div>
+      ) : null}
       <GlassPanel>
         <div className="mb-3 flex items-center justify-between text-xs text-[#A1A1AA]">
           <span className="font-mono-tech">Question {idx + 1} / {view.questions.length}</span>
@@ -272,7 +328,9 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
           <DotMatrixNumber value={remaining === null ? '--:--' : formatDurationSeconds(remaining)} size="md" tone={remaining !== null && remaining < 300 ? 'yellow' : 'white'} />
           <div className="mt-3 flex items-center gap-2 text-xs">
             {linkOk ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-            {linkOk ? (pending ? `saving ${pending}…` : 'all answers saved on centre server') : `centre server unreachable — ${pending} answer(s) waiting to save`}
+            <span data-testid="save-status">
+              {linkOk ? (pending ? `saving ${pending}…` : 'all answers saved on centre server') : `centre server unreachable — ${pending} answer(s) waiting to save`}
+            </span>
           </div>
           {closed && <p className="mt-2 text-xs text-white">Responses are closed.</p>}
         </GlassPanel>

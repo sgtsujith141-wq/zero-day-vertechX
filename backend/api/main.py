@@ -22,7 +22,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Callable
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -531,9 +531,10 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
 
     # -------------------------------------------------------------- operator
     @app.post("/api/v1/exams/{exam_id}/release/{centre_id}/offline-token")
-    def offline_token(exam_id: str, centre_id: str, qr: bool = False, _: str = Depends(role("operator", "admin")),
-                      s: GhostPaperSystem = Depends(sysd)) -> dict:
-        out = s.issue_offline_token(exam_id, centre_id)
+    def offline_token(exam_id: str, centre_id: str, qr: bool = False,
+                      reason: str | None = Query(default=None, max_length=200),
+                      _: str = Depends(role("operator", "admin")), s: GhostPaperSystem = Depends(sysd)) -> dict:
+        out = s.issue_offline_token(exam_id, centre_id, emergency_reason=reason)
         if qr:
             from offline_client.sms import token_qr_svg
             out["qr_svg"] = token_qr_svg(out["token_b64"])

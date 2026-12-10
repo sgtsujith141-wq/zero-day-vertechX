@@ -16,7 +16,7 @@ import {
   useLiveExamId,
   type ComplianceCheckLive,
 } from '@/services/live/hooks'
-import { centralFetch } from '@/services/live/liveApi'
+import { centralFetch, isCentreLocalSession, localFetch } from '@/services/live/liveApi'
 import { useAegisStore } from '@/stores/aegisStore'
 
 export function LiveCentres() {
@@ -258,15 +258,22 @@ export function LiveCompliance() {
   )
 }
 
+type AuditView = {
+  events: Array<{ sequence: number; timestamp: string; actor_id: string; action: string; chain_id?: string; event_sha256: string; centre_id?: string | null }>
+  verification: Record<string, { ok: boolean; length: number; head: string; errors: string[] }>
+}
+
 export function LiveAudit() {
   const { examId } = useLiveExamId()
+  // D055: a superintendent signed in on the centre server sees this centre's own signed chain (verified by central
+  // after synchronisation); the central audit trail needs a central session.
+  const centreLocal = isCentreLocalSession()
   const audit = useQuery({
-    queryKey: ['live', 'audit', examId],
-    queryFn: () =>
-      centralFetch<{
-        events: Array<{ sequence: number; timestamp: string; actor_id: string; action: string; chain_id?: string; event_sha256: string; centre_id?: string | null }>
-        verification: Record<string, { ok: boolean; length: number; head: string; errors: string[] }>
-      }>(`/api/v1/exams/${examId}/audit`),
+    queryKey: ['live', 'audit', examId, centreLocal],
+    queryFn: async (): Promise<AuditView> =>
+      centreLocal
+        ? { events: (await localFetch<{ events: AuditView['events'] }>('/local/v1/audit')).events, verification: {} }
+        : centralFetch<AuditView>(`/api/v1/exams/${examId}/audit`),
     enabled: Boolean(examId),
     refetchInterval: 6000,
   })
@@ -280,7 +287,7 @@ export function LiveAudit() {
           {(a) => (
             <>
               <GlassPanel>
-                <SectionTitle>Chain verification (signatures + hash links, recomputed now)</SectionTitle>
+                <SectionTitle>{centreLocal ? 'This centre\'s local chain (central verifies it on synchronisation)' : 'Chain verification (signatures + hash links, recomputed now)'}</SectionTitle>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(a.verification).map(([k, v]) => (
                     <Tag key={k} ok={v.ok}>

@@ -72,8 +72,8 @@ def test_operator_lockout(released):
 
 
 def test_candidate_session_id_alone_is_not_authorisation(released):
-    cid = "C003"
-    tok = released.system.issue_offline_token(EXAM, cid)["token_b64"]
+    cid = "C003"  # an ONLINE centre: the emergency offline path needs a recorded reason
+    tok = released.system.issue_offline_token(EXAM, cid, emergency_reason="test: central link failed before T")["token_b64"]
     app = _app(released, cid)
     op = {"X-Operator-Token": app.state.operator_token_path.read_text().strip()}
     a, b = _cards(released, cid)[:2]

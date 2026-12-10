@@ -119,9 +119,11 @@ function OfflineTokenIssuer({ examId }: { examId: string }) {
   const centres = useCentresLive()
   const { run, busy } = useAction()
   const [cid, setCid] = useState('')
-  const [tok, setTok] = useState<{ token_b64: string; raw_bytes: number; encoded_bytes: number; qr_svg?: string } | null>(null)
-  const offline = (centres.data ?? []).filter((c) => c.connectivity_at_release === 'offline')
+  const [tok, setTok] = useState<{ token_b64: string; raw_bytes: number; encoded_bytes: number; qr_svg?: string; emergency?: boolean } | null>(null)
+  const [reason, setReason] = useState('')
   const all = centres.data ?? []
+  const chosen = all.find((c) => c.centre_id === cid)
+  const emergency = chosen?.connectivity_at_release === 'online'
   return (
     <GlassPanel>
       <SectionTitle>Offline release token</SectionTitle>
@@ -132,21 +134,22 @@ function OfflineTokenIssuer({ examId }: { examId: string }) {
       <div className="flex flex-wrap gap-2">
         <select value={cid} onChange={(e) => setCid(e.target.value)} className="h-11 min-w-[160px] rounded-[10px] border border-white/30 bg-[#080809] px-3 text-sm">
           <option value="">Select centre</option>
-          {(offline.length ? offline : all).map((c) => (
+          {all.map((c) => (
             <option key={c.centre_id} value={c.centre_id}>
-              {c.centre_id} ({c.connectivity_at_release})
+              {c.centre_id} ({c.connectivity_at_release === 'online' ? 'online — emergency only' : 'offline'})
             </option>
           ))}
         </select>
         <Button
           variant="primary"
-          disabled={!cid || busy !== null}
+          disabled={!cid || busy !== null || (emergency && reason.trim().length < 10)}
           loading={busy === 'Issue offline token'}
           onClick={async () => {
             setTok(null)
+            const q = emergency ? `&reason=${encodeURIComponent(reason.trim())}` : ''
             const r = await run('Issue offline token', () =>
-              centralFetch<{ token_b64: string; raw_bytes: number; encoded_bytes: number; qr_svg?: string }>(
-                `/api/v1/exams/${examId}/release/${cid}/offline-token?qr=true`, { method: 'POST' }),
+              centralFetch<{ token_b64: string; raw_bytes: number; encoded_bytes: number; qr_svg?: string; emergency?: boolean }>(
+                `/api/v1/exams/${examId}/release/${cid}/offline-token?qr=true${q}`, { method: 'POST' }),
               (x) => `${x.raw_bytes} B raw / ${x.encoded_bytes} B encoded`)
             if (r) setTok(r)
           }}
@@ -154,6 +157,16 @@ function OfflineTokenIssuer({ examId }: { examId: string }) {
           <QrCode className="h-3.5 w-3.5" /> Issue token
         </Button>
       </div>
+      {emergency && (
+        <div className="mt-3 rounded-[10px] border border-[#FFD60A]/60 p-3 text-xs text-[#E3E5E8]" data-testid="emergency-token">
+          <p>
+            <strong className="text-[#FFD60A]">Emergency path.</strong> {cid} is registered as an ONLINE centre. Use this only if its
+            central link failed before T. The same rules apply: three trustee approvals, the independent time lock at T, and a
+            token bound to {cid} and its paper. The reason is recorded in the signed audit chain.
+          </p>
+          <Input value={reason} onChange={(e) => setReason(e.target.value.slice(0, 160))} placeholder="Reason (e.g. central link to C001 lost at T−4 min)" className="mt-2" />
+        </div>
+      )}
       {tok && (
         <div className="mt-4 grid gap-4 sm:grid-cols-[220px_1fr]">
           {tok.qr_svg && (

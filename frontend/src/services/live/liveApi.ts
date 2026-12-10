@@ -60,7 +60,7 @@ async function doFetch<T>(base: string, path: string, opts: FetchOptions, onUnau
     try {
       const body = (await res.json()) as { detail?: unknown; code?: string }
       backendCode = body.code
-      detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail ?? body)
+      detail = formatBackendDetail(body.detail ?? body)
     } catch {
       /* non-JSON error body */
     }
@@ -70,14 +70,22 @@ async function doFetch<T>(base: string, path: string, opts: FetchOptions, onUnau
   return (await res.json()) as T
 }
 
+/** D055: a superintendent signed in on the centre server holds an HttpOnly centre cookie, not a central bearer. */
+export const CENTRE_LOCAL_SESSION_PREFIX = 'centre-local:'
+export function isCentreLocalSession(): boolean {
+  return useAegisStore.getState().session?.sessionId.startsWith(CENTRE_LOCAL_SESSION_PREFIX) ?? false
+}
+
 export function centralFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   const { apiBaseUrl } = getRuntimeConfig()
   const session = useAegisStore.getState().session
   const headers = { ...(opts.headers ?? {}) }
-  if (opts.auth !== false && session && !session.isSimulated && session.user.role !== 'candidate') {
+  const centreLocal = isCentreLocalSession()
+  if (opts.auth !== false && session && !session.isSimulated && session.user.role !== 'candidate' && !centreLocal) {
     headers.Authorization = `Bearer ${session.sessionId}`
   }
-  return doFetch<T>(apiBaseUrl, path, { ...opts, headers }, opts.auth !== false
+  // A centre-local session has no central bearer: a 401 from central is that panel's error, not a logout.
+  return doFetch<T>(apiBaseUrl, path, { ...opts, headers }, opts.auth !== false && !centreLocal
     ? () => useAegisStore.getState().markSessionExpired()
     : undefined)
 }
@@ -102,6 +110,20 @@ export function localFetch<T>(path: string, opts: FetchOptions & { operator?: bo
   // CSRF guard the centre server requires on every state-changing cookie-authenticated request (D051).
   const headers: Record<string, string> = { 'X-GP-Request': '1', ...(opts.headers ?? {}) }
   return doFetch<T>(localApiBaseUrl, path, { ...opts, headers })
+}
+
+/** FastAPI validation errors arrive as [{loc, msg}]; render them as "field: message" instead of raw JSON. */
+export function formatBackendDetail(detail: unknown): string {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail) && detail.every((e) => e && typeof e === 'object' && 'msg' in e)) {
+    return detail
+      .map((e: { loc?: unknown[]; msg: string }) => {
+        const field = Array.isArray(e.loc) ? e.loc.filter((x) => x !== 'body').join('.') : ''
+        return field ? `${field}: ${e.msg}` : e.msg
+      })
+      .join('; ')
+  }
+  return JSON.stringify(detail)
 }
 
 export function describeError(err: unknown): string {

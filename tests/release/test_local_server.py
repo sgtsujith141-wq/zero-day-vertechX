@@ -36,8 +36,8 @@ def _local(env, cid, *, operator=True, **kw):
 
 
 def test_operator_functions_require_operator_token(released):
-    cid = "C004"
-    tok = released.system.issue_offline_token(EXAM, cid)["token_b64"]
+    cid = "C004"  # an ONLINE centre: the emergency offline path needs a recorded reason
+    tok = released.system.issue_offline_token(EXAM, cid, emergency_reason="test: central link failed before T")["token_b64"]
     with _local(released, cid, operator=False) as c:
         for method, path, kw in (("post", "/local/v1/release", {"json": {"token_b64": tok}}),
                                  ("post", "/local/v1/release/online", {}), ("get", "/local/v1/responses", {}),
