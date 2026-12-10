@@ -1,0 +1,29 @@
+{
+  "algorithm": "AES-256-GCM",
+  "ciphertext_b64": "j/45X5HMWYMpHzKy0ZX0NnQNvtHlM8KjZTqFBp5sk5MQKim/68q23iVPxYnLmDl4zkzgdqqzUeqKLJU/q6gg2UfMs0U1Y9oKd+4zefMxeFrZx1o+4YCWDAXhkf7ZtUKR2XhnMUeUE2gu1dtxaAdJppZgTLl6wZG36/roof0d++Q90YxZTqXmhku9J/ct0kPdTNEYvHovK1XfQI+zbVhWxovzXW8AM2cFHlobn6BrF5CcMk72rZpoRLPxvvz2tpk1/zBuDcd46cIXMLDaA1gH3y2cQtWL+8eF4oQXjgLOtCIsh6Q7XtYSQXwb4gpXUQjfMpHIBrVYj0RoR/qdrInYOg==",
+  "ciphertext_sha256": "ef198f5955001848101f17771f6b4a74608263b4e7b1b7badf822d2c29c884fb",
+  "context": {
+    "centre_id": "C001",
+    "exam_id": "EX-DEMO2026",
+    "package_id": "PKG-C001",
+    "paper_id": "P0002",
+    "release_at": "2026-12-12T09:00:00Z",
+    "schema_version": "1.0.0"
+  },
+  "created_at": "2026-12-10T12:00:00Z",
+  "ephemeral_x25519_public_b64": "FmQZO6oXdxEn8docE+T50QgsHjFYJ8YNiN/VyXfkB5w=",
+  "hkdf_salt_b64": "ExY+/QAdln2QKIFOktuxo25Ufmu2wUjI8mMf7nXxdDY=",
+  "kdf": "HKDF-SHA256",
+  "nonce_b64": "ssEk3YYcEg+mXLo9",
+  "schema_version": "1.0.0",
+  "signature_b64": "oDEfS+/Ph9SnRkABDbPc5xt0zJPMN0uYNFWK0mnuKXGmwxwWJFGu1CV9QaZAiXstTYbo95//rQsyuSaisq50hw==",
+  "signer_key_id": "central-ed25519-fixture",
+  "time_factor_commitment": "894934116f64a90e820fde2c0bdc3d2fdb644483fbeb8ed0197d69aa4d74040f",
+  "trustee_share_commitments": {
+    "1": "9c57396f990afb943998f08fb68d9a2777b6256a9250e45fc0ec40850020f5bd",
+    "2": "2da446c2ede951ea872993c33ba90ad9ac3dacb5a87391a0fae25c13a9be21e4",
+    "3": "1a1e962a6b75cb645dbd2e03d54c31283f807b24af439295acc9fedfa80cc1ad",
+    "4": "33035b7cebc76c0412bcd22c25b647852df922ac175f0beb547cb0e0eda0ee7c",
+    "5": "8ae21217be6911467aa8d89a09e7044c0aa055f2d1b191e0007b37e3adbe99fd"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "action": "assignments_frozen",
+  "actor_id": "central-authority",
+  "actor_type": "central",
+  "event_id": "EV-000000",
+  "event_sha256": "836b1212feb6a98373d280150f828723fbbb6607c9b92d2ff15d6bd13f114baf",
+  "exam_id": "EX-DEMO2026",
+  "payload_sha256": "4bd69f28da3888ede7177fe4777f5c7147ea78e42e56dfe4b3bcbb83336f8cd5",
+  "prev_event_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "schema_version": "1.0.0",
+  "sequence": 0,
+  "signature_b64": null,
+  "subject_ids": [
+    "EX-DEMO2026"
+  ],
+  "timestamp": "2026-12-10T12:00:00Z"
+}

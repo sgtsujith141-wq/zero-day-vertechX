@@ -1,0 +1,20 @@
+# Ghost Paper backend runtime dependencies.
+# Shared file: add a dependency only with a note in docs/DECISIONS.md.
+
+# --- Core / API (Member 1) ---
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+pydantic>=2.7,<3
+pydantic-settings>=2.3,<3
+
+# --- Security / release / integrity (Member 1) ---
+cryptography>=42        # AES-256-GCM, X25519, HKDF, Ed25519, SHA-256
+pycryptodome>=3.20      # Shamir secret sharing (Crypto.Protocol.SecretSharing)
+
+# --- Paper engine (Member 2) ---
+ortools>=9.10
+
+# --- Leak intelligence (Member 3) ---
+rapidfuzz>=3.9
+scikit-learn>=1.5
+numpy>=1.26

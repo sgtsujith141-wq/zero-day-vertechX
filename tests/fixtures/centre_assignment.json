@@ -1,0 +1,16 @@
+{
+  "assignment_id": "A-C001",
+  "candidate_paper_ids": [
+    "P0001",
+    "P0002",
+    "P0003"
+  ],
+  "centre_id": "C001",
+  "exam_id": "EX-DEMO2026",
+  "frozen": true,
+  "frozen_at": "2026-12-10T12:00:00Z",
+  "merkle_leaf_sha256": "18e772dc4e0068e95cfdb93c54850af99b2d3fe1c4a3656ad4d7ec6673036d4f",
+  "schema_version": "1.0.0",
+  "selected_paper_id": "P0002",
+  "selection_commitment": "2dadaa369ae9f74ffdf6abc98a3e06a98877e1f6ceee0438fce701c396ba0b8a"
+}

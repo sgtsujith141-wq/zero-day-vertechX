@@ -1,0 +1,107 @@
+{
+  "$id": "ghost-paper/CentreAssignment.v1.json",
+  "additionalProperties": false,
+  "description": "CENTRAL-ONLY until frozen; the frozen leaf hash is PUBLIC.\n\ncandidate_paper_ids must never be revealed to centre authorities.",
+  "properties": {
+    "assignment_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Assignment Id",
+      "type": "string"
+    },
+    "candidate_paper_ids": {
+      "items": {
+        "examples": [
+          "P0001"
+        ],
+        "pattern": "^P[0-9]{4}$",
+        "type": "string"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Candidate Paper Ids",
+      "type": "array"
+    },
+    "centre_id": {
+      "examples": [
+        "C001"
+      ],
+      "pattern": "^C[0-9]{3}$",
+      "title": "Centre Id",
+      "type": "string"
+    },
+    "exam_id": {
+      "examples": [
+        "EX-DEMO2026"
+      ],
+      "pattern": "^EX-[A-Z0-9]{2,12}$",
+      "title": "Exam Id",
+      "type": "string"
+    },
+    "frozen": {
+      "title": "Frozen",
+      "type": "boolean"
+    },
+    "frozen_at": {
+      "anyOf": [
+        {
+          "examples": [
+            "2026-12-10T09:00:00Z"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Frozen At"
+    },
+    "merkle_leaf_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Merkle Leaf Sha256"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "selected_paper_id": {
+      "examples": [
+        "P0001"
+      ],
+      "pattern": "^P[0-9]{4}$",
+      "title": "Selected Paper Id",
+      "type": "string"
+    },
+    "selection_commitment": {
+      "description": "Commitment published before selection is revealed",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Selection Commitment",
+      "type": "string"
+    }
+  },
+  "required": [
+    "assignment_id",
+    "exam_id",
+    "centre_id",
+    "candidate_paper_ids",
+    "selection_commitment",
+    "selected_paper_id",
+    "frozen"
+  ],
+  "title": "CentreAssignment",
+  "type": "object",
+  "x-schema-version": "1.0.0"
+}

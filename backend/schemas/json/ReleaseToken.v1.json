@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "TokenShare": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "share_hex": {
+          "description": "16-byte Shamir share",
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Share Hex",
+          "type": "string"
+        },
+        "trustee_id": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Trustee Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "trustee_id",
+        "share_hex"
+      ],
+      "title": "TokenShare",
+      "type": "object"
+    }
+  },
+  "$id": "ghost-paper/ReleaseToken.v1.json",
+  "additionalProperties": false,
+  "description": "Compact offline release token (structured view).\n\nBinary layout (big-endian), 99 bytes raw / 132 bytes Base64:\n  header 16 B : version u8 | flags u8 | exam_short u16 | centre_index u16 |\n                paper_index u16 | release_epoch u32 | context_tag 4 B\n  shares 51 B : 3 x (trustee_id u8 | share 16 B)\n  time   32 B : time-release factor\nSee backend/schemas/token_codec.py. Authenticity is NOT carried inline\n(no room for a signature); each component is checked against the signed\ncommitments in the preloaded EncryptedPackage.",
+  "properties": {
+    "centre_index": {
+      "maximum": 65535,
+      "minimum": 1,
+      "title": "Centre Index",
+      "type": "integer"
+    },
+    "context_tag_hex": {
+      "description": "Truncated SHA-256 of ReleaseContext",
+      "pattern": "^[0-9a-f]{8}$",
+      "title": "Context Tag Hex",
+      "type": "string"
+    },
+    "exam_short_id": {
+      "maximum": 65535,
+      "minimum": 0,
+      "title": "Exam Short Id",
+      "type": "integer"
+    },
+    "flags": {
+      "default": 0,
+      "maximum": 255,
+      "minimum": 0,
+      "title": "Flags",
+      "type": "integer"
+    },
+    "paper_index": {
+      "maximum": 65535,
+      "minimum": 1,
+      "title": "Paper Index",
+      "type": "integer"
+    },
+    "release_epoch": {
+      "description": "Unix seconds of T",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "title": "Release Epoch",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "shares": {
+      "items": {
+        "$ref": "#/$defs/TokenShare"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Shares",
+      "type": "array"
+    },
+    "time_factor_hex": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Time Factor Hex",
+      "type": "string"
+    },
+    "version": {
+      "default": 1,
+      "maximum": 255,
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "exam_short_id",
+    "centre_index",
+    "paper_index",
+    "release_epoch",
+    "context_tag_hex",
+    "shares",
+    "time_factor_hex"
+  ],
+  "title": "ReleaseToken",
+  "type": "object",
+  "x-schema-version": "1.0.0"
+}

@@ -1,0 +1,21 @@
+# Phase 1: backend only. time_service, blockchain and frontend services are
+# added by their owners in later phases (see docs/INTEGRATION.md).
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      GHOST_ENV: development
+      GHOST_DATABASE_PATH: /data/ghost_paper.sqlite3
+    volumes:
+      - backend-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+volumes:
+  backend-data:

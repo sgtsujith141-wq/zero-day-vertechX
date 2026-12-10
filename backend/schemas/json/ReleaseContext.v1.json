@@ -1,0 +1,61 @@
+{
+  "$id": "ghost-paper/ReleaseContext.v1.json",
+  "additionalProperties": false,
+  "description": "Binding context. Used as AES-GCM associated data and HKDF info.",
+  "properties": {
+    "centre_id": {
+      "examples": [
+        "C001"
+      ],
+      "pattern": "^C[0-9]{3}$",
+      "title": "Centre Id",
+      "type": "string"
+    },
+    "exam_id": {
+      "examples": [
+        "EX-DEMO2026"
+      ],
+      "pattern": "^EX-[A-Z0-9]{2,12}$",
+      "title": "Exam Id",
+      "type": "string"
+    },
+    "package_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Package Id",
+      "type": "string"
+    },
+    "paper_id": {
+      "examples": [
+        "P0001"
+      ],
+      "pattern": "^P[0-9]{4}$",
+      "title": "Paper Id",
+      "type": "string"
+    },
+    "release_at": {
+      "examples": [
+        "2026-12-10T09:00:00Z"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "title": "Release At",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "exam_id",
+    "centre_id",
+    "paper_id",
+    "release_at",
+    "package_id"
+  ],
+  "title": "ReleaseContext",
+  "type": "object",
+  "x-schema-version": "1.0.0"
+}

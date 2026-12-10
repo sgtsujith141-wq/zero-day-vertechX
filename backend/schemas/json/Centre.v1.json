@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "ConnectivityStatus": {
+      "enum": [
+        "online",
+        "offline"
+      ],
+      "title": "ConnectivityStatus",
+      "type": "string"
+    }
+  },
+  "$id": "ghost-paper/Centre.v1.json",
+  "additionalProperties": false,
+  "description": "PUBLIC centre registry entry. Holds public keys only, never secrets.",
+  "properties": {
+    "centre_id": {
+      "examples": [
+        "C001"
+      ],
+      "pattern": "^C[0-9]{3}$",
+      "title": "Centre Id",
+      "type": "string"
+    },
+    "connectivity_at_release": {
+      "$ref": "#/$defs/ConnectivityStatus"
+    },
+    "credential_commitment": {
+      "description": "SHA-256 commitment to the centre credential",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Credential Commitment",
+      "type": "string"
+    },
+    "ed25519_verify_key_b64": {
+      "description": "32-byte Ed25519 public key of the local exam server",
+      "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+      "title": "Ed25519 Verify Key B64",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "region": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Region",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "x25519_public_key_b64": {
+      "description": "32-byte X25519 public key",
+      "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+      "title": "X25519 Public Key B64",
+      "type": "string"
+    }
+  },
+  "required": [
+    "centre_id",
+    "name",
+    "region",
+    "connectivity_at_release",
+    "x25519_public_key_b64",
+    "ed25519_verify_key_b64",
+    "credential_commitment"
+  ],
+  "title": "Centre",
+  "type": "object",
+  "x-schema-version": "1.0.0"
+}

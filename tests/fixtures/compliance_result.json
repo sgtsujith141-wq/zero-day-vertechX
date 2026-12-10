@@ -1,0 +1,29 @@
+{
+  "checks": [
+    {
+      "description": "Offline release payload <= 200 bytes",
+      "evidence": "",
+      "measured_value": "132 bytes (Base64 codec layout only)",
+      "requirement_id": "R14",
+      "schema_version": "1.0.0",
+      "status": "pass",
+      "test_ref": "tests/test_token_codec.py",
+      "threshold": "<= 200 bytes"
+    },
+    {
+      "description": "Expected-score spread <= 0.5 at abilities -1, 0, +1",
+      "evidence": "",
+      "measured_value": null,
+      "requirement_id": "R08",
+      "schema_version": "1.0.0",
+      "status": "pending",
+      "test_ref": null,
+      "threshold": "<= 0.5 marks"
+    }
+  ],
+  "exam_id": "EX-DEMO2026",
+  "generated_at": "2026-12-10T12:00:00Z",
+  "overall_status": "pending",
+  "run_id": "CR-0001",
+  "schema_version": "1.0.0"
+}

@@ -1,0 +1,59 @@
+{
+  "$id": "ghost-paper/LeakSubmission.v1.json",
+  "additionalProperties": false,
+  "description": "Input to forensic investigation: 20..90 leaked item texts.",
+  "properties": {
+    "exam_id": {
+      "examples": [
+        "EX-DEMO2026"
+      ],
+      "pattern": "^EX-[A-Z0-9]{2,12}$",
+      "title": "Exam Id",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 90,
+      "minItems": 20,
+      "title": "Items",
+      "type": "array"
+    },
+    "leak_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Leak Id",
+      "type": "string"
+    },
+    "received_at": {
+      "examples": [
+        "2026-12-10T09:00:00Z"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "title": "Received At",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_description": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Source Description",
+      "type": "string"
+    }
+  },
+  "required": [
+    "leak_id",
+    "exam_id",
+    "received_at",
+    "items"
+  ],
+  "title": "LeakSubmission",
+  "type": "object",
+  "x-schema-version": "1.0.0"
+}

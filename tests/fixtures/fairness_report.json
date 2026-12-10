@@ -1,0 +1,50 @@
+{
+  "ability_levels": [
+    -1.0,
+    0.0,
+    1.0
+  ],
+  "all_constraints_satisfied": true,
+  "exam_id": "EX-DEMO2026",
+  "expected_scores": [],
+  "generated_at": "2026-12-10T12:00:00Z",
+  "max_allowed_spread": 0.5,
+  "max_pairwise_overlap": 12,
+  "max_question_reuse": 3,
+  "max_setter_questions_in_any_paper": 6,
+  "mean_pairwise_overlap": 2.7,
+  "notes": [
+    "SYNTHETIC fixture values; not computed from a real bank."
+  ],
+  "paper_ids": [
+    "P0001",
+    "P0002",
+    "P0003"
+  ],
+  "passed": true,
+  "report_id": "FR-0001",
+  "schema_version": "1.0.0",
+  "spreads": [
+    {
+      "ability": -1.0,
+      "max_expected_score": 24.42,
+      "min_expected_score": 24.1,
+      "schema_version": "1.0.0",
+      "spread": 0.32
+    },
+    {
+      "ability": 0.0,
+      "max_expected_score": 45.15,
+      "min_expected_score": 44.8,
+      "schema_version": "1.0.0",
+      "spread": 0.35
+    },
+    {
+      "ability": 1.0,
+      "max_expected_score": 66.01,
+      "min_expected_score": 65.7,
+      "schema_version": "1.0.0",
+      "spread": 0.31
+    }
+  ]
+}

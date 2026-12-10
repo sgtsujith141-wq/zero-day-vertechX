@@ -1,0 +1,73 @@
+{
+  "$id": "ghost-paper/AssignmentCommitment.v1.json",
+  "additionalProperties": false,
+  "description": "PUBLIC signed Merkle root over all frozen CentreAssignment leaves.",
+  "properties": {
+    "chain_tx_hash": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Local blockchain anchor, if anchored",
+      "title": "Chain Tx Hash"
+    },
+    "exam_id": {
+      "examples": [
+        "EX-DEMO2026"
+      ],
+      "pattern": "^EX-[A-Z0-9]{2,12}$",
+      "title": "Exam Id",
+      "type": "string"
+    },
+    "frozen_at": {
+      "examples": [
+        "2026-12-10T09:00:00Z"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "title": "Frozen At",
+      "type": "string"
+    },
+    "merkle_root_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Merkle Root Sha256",
+      "type": "string"
+    },
+    "num_assignments": {
+      "minimum": 1,
+      "title": "Num Assignments",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "signature_b64": {
+      "description": "Ed25519 signature by the central authority",
+      "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+      "title": "Signature B64",
+      "type": "string"
+    },
+    "signer_key_id": {
+      "title": "Signer Key Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "exam_id",
+    "num_assignments",
+    "merkle_root_sha256",
+    "frozen_at",
+    "signer_key_id",
+    "signature_b64"
+  ],
+  "title": "AssignmentCommitment",
+  "type": "object",
+  "x-schema-version": "1.0.0"
+}

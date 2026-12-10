@@ -1,0 +1,10 @@
+{
+  "centre_id": "C001",
+  "connectivity_at_release": "offline",
+  "credential_commitment": "d0a82b1d25dbefddf4156cf529cb4a40fce1287c24c3506612766e2b004c5164",
+  "ed25519_verify_key_b64": "1FyDJjoax5TNi0UZRSpm3zfqgmjtDdMrXOjqyUmmZDE=",
+  "name": "Synthetic Centre 001",
+  "region": "Region-A",
+  "schema_version": "1.0.0",
+  "x25519_public_key_b64": "FdzAGHIBuwdaquDOa09TIJcDHQmi8A5osLylWZHXax4="
+}

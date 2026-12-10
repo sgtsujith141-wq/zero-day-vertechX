@@ -1,0 +1,29 @@
+{
+  "exam_id": "EX-DEMO2026",
+  "items": [
+    "[SYNTHETIC] Placeholder question 1 for topic T01. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 2 for topic T02. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 3 for topic T03. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 4 for topic T04. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 5 for topic T05. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 6 for topic T06. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 7 for topic T07. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 8 for topic T08. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 9 for topic T09. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 10 for topic T10. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 11 for topic T01. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 12 for topic T02. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 13 for topic T03. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 14 for topic T04. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 15 for topic T05. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 16 for topic T06. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 17 for topic T07. Which option is correct?",
+    "[SYNTHETIC] Placeholder question 18 for topic T08. Which option is correct?",
+    "[SYNTHETIC] Decoy item alpha?",
+    "[SYNTHETIC] Decoy item beta?"
+  ],
+  "leak_id": "LK-0001",
+  "received_at": "2026-12-10T12:00:00Z",
+  "schema_version": "1.0.0",
+  "source_description": "SYNTHETIC fixture: 20 items, 2 decoys"
+}
