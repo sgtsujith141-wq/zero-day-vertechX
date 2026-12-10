@@ -147,3 +147,18 @@ forensics, dashboard or compliance logic. All requirements pending.
   - Structurally refactored `CommandCentrePage.tsx` from a card-heavy grid into a 3-zone AXIAL workspace: horizontally divided 4-metric summary strip, compact lifecycle strip, 7-stage Release Evidence pipeline, operational Centre Readiness table, and right-hand `ContextInspector`.
   - Updated `e2eWorkflows.test.tsx` and `e2e/aegis.spec.ts` to match the simplified navigation and heading labels.
 - **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (7 files, 30 tests passed), `npm run build` passed, `npm run test:e2e` (3 Playwright tests passed).
+
+---
+- **Entry ID:** M4-SECURITY-P0-P2
+- **Author:** Member 4 (Frontend, Exam Client & Security)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** P0–P2 Feature Completion, Integration Readiness & Cybersecurity Implementation
+- **Summary of Changes:**
+  - Audited `origin/m1/phase5-m3-integration` (`f411a07`) and documented full endpoint status in `frontend/FEATURE_STATUS.md` and `frontend/docs/API_COMPATIBILITY_MATRIX.md`.
+  - Expanded `httpServices.ts` (`httpExamLifecycle` & `release`) to wire all M1/M2/M3 backend routes with fail-closed HTTP `501` handling and required `purpose` on investigator content retrieval.
+  - Added `SecurityEventPipeline` (`src/security/pipeline/securityEventPipeline.ts`) with validation, sliding-window deduplication, rate limiting, chronological queueing, and retry/acknowledgement.
+  - Added `AnswerOperationQueue` (`src/features/student/answerQueue.ts`) preventing duplicate operations and preserving chronological queue state across offline drops without storing sensitive answers in `localStorage`.
+  - Implemented `LocalFacePresenceDetector` (`src/security/biometrics/facePresenceDetector.ts`), `WebAuthnHarness` (`src/security/auth/webAuthnHarness.ts`), `GhostEyeDetector` (`src/security/vision/ghostEyeDetector.ts`), `RuntimeDeviceSecurityProvider` (`src/security/capabilities/deviceSecurityProvider.ts`), Electron native shell prototype (`frontend/electron/main.ts`, `preload.ts`, `ipcSchema.ts`), and P2 GhostOptics/GhostMark empirical harnesses (`opticsExperiment.ts`, `watermarkRobustness.ts`, `MANAGED_DEPLOYMENT_AND_TCS_ION.md`).
+  - Added `src/tests/cybersecurityFeatures.test.ts` (9 tests).
+- **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (8 files, 39 tests passed), `npm run build` passed.

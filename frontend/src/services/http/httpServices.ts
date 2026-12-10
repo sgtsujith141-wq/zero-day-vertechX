@@ -200,4 +200,157 @@ export const httpServices: ServiceRegistry = {
       }))
     },
   },
+  release: {
+    ...mockServices.release,
+    async attemptOnlineRelease(_session, centreId = 'C001') {
+      const res = await apiFetch<{ token: string; raw_bytes: number }>(
+        `/api/v1/exams/${DEFAULT_EXAM_ID}/release/${centreId}`,
+        { method: 'POST' }
+      )
+      return {
+        ok: true,
+        message: `Live release token issued (${res.raw_bytes} B).`,
+        releaseState: useAegisStore.getState().releaseState,
+      }
+    },
+    async issueOfflineReleaseToken(_session, centreId) {
+      const res = await apiFetch<{ token_b64: string; raw_bytes: number; encoded_bytes: number }>(
+        `/api/v1/exams/${DEFAULT_EXAM_ID}/release/${centreId}/offline-token?qr=true`,
+        { method: 'POST' }
+      )
+      return {
+        ok: true,
+        token: res.token_b64,
+        message: `Offline token issued (${res.encoded_bytes} B).`,
+      }
+    },
+  },
+}
+
+/**
+ * Full M1/M2/M3 backend lifecycle & forensic HTTP endpoints aligned with
+ * origin/m1/phase5-m3-integration (v1.1.0 / forensic-1.0.0).
+ * Bearer auth tokens and centre Ed25519 headers must be supplied via trusted headers/bridges,
+ * never embedded in public frontend assets or localStorage.
+ */
+export const httpExamLifecycle = {
+  getHealth: () => apiFetch<{ status: string; time_service?: string }>('/health'),
+  listSchemas: () => apiFetch<{ version: string; schemas: string[] }>('/api/v1/schemas'),
+  getTrustAnchors: () => apiFetch<Record<string, unknown>>('/api/v1/trust-anchors'),
+  getReadiness: (examId = DEFAULT_EXAM_ID) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/readiness`),
+  getDashboard: (examId = DEFAULT_EXAM_ID) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/dashboard`),
+  createExam: (body: { exam_id: string; scheduled_release_at: string }, bearerToken: string) =>
+    apiFetch(`/api/v1/exams`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
+    }),
+  ingestPapers: (
+    examId: string,
+    body: { bank: unknown[]; papers: unknown[]; fairness_report: unknown; candidate_groups?: unknown[] },
+    bearerToken: string
+  ) =>
+    apiFetch(`/api/v1/exams/${examId}/papers:ingest`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
+    }),
+  seedSynthetic: (examId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/papers:synthetic`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  allocateGroups: (examId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/allocation`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  finalizeSelection: (examId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/selection:finalize`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  freezeAssignments: (examId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/assignments:freeze`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  getCommitment: (examId = DEFAULT_EXAM_ID) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/assignments/commitment`),
+  verifyAssignmentProof: (examId: string, proof: Record<string, unknown>) =>
+    apiFetch(`/api/v1/exams/${examId}/assignments:verify-proof`, {
+      method: 'POST',
+      body: JSON.stringify(proof),
+    }),
+  distributePackages: (examId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/distribute`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  getApprovalStatement: (examId = DEFAULT_EXAM_ID) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/approvals/statement`),
+  getChainStatus: (examId = DEFAULT_EXAM_ID) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/chain`),
+  anchorChain: (examId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/chain:anchor`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  checkpointAudit: (examId: string, body: Record<string, unknown>, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/audit:checkpoint`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
+    }),
+  getForensicScope: (
+    examId: string,
+    scope: 'papers' | 'bank' | 'assignments' | 'release-evidence' | 'audit-snapshot' | 'checkpoints',
+    bearerToken: string,
+    forensicGrant?: string
+  ) =>
+    apiFetch(`/api/v1/exams/${examId}/forensics/${scope}`, {
+      headers: {
+        Authorization: `Bearer ${bearerToken}`,
+        ...(forensicGrant ? { 'X-Forensic-Grant': forensicGrant } : {}),
+      },
+    }),
+  issueForensicGrant: (
+    examId: string,
+    body: { incident_id: string; reason: string; scopes: string[]; ttl_minutes: number },
+    bearerToken: string
+  ) =>
+    apiFetch(`/api/v1/exams/${examId}/forensics/early-access`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
+    }),
+  listEvidence: (examId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/evidence`, {
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  verifyEvidence: (examId: string, evidenceId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/evidence/${evidenceId}:verify`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  getEvidenceCustody: (examId: string, evidenceId: string, bearerToken: string) =>
+    apiFetch(`/api/v1/exams/${examId}/evidence/${evidenceId}/custody`, {
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  retrieveEvidenceContent: (
+    examId: string,
+    evidenceId: string,
+    purpose: string,
+    bearerToken: string
+  ) => {
+    if (!purpose.trim()) {
+      return Promise.reject(new Error('Retrieval purpose query parameter is required.'))
+    }
+    return apiFetch(
+      `/api/v1/exams/${examId}/evidence/${evidenceId}/content?purpose=${encodeURIComponent(purpose.trim())}`,
+      { headers: { Authorization: `Bearer ${bearerToken}` } }
+    )
+  },
 }
