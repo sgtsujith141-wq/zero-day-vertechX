@@ -6,7 +6,7 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ## M3-P3 — GhostResponse incident response and recovery · 2026-12-10 · Member 3 (Pranav)
 
-**Branch / commit:** `m3/ghostbrain` (following Phase 2 `825bd86`).
+**Branch / commit:** `m3/ghostbrain` @ `5d50ebb123ebbae679673d09347f7d4cc5b5c573` (based on Phase 2 `825bd86`).
 
 **What changed**
 - Implemented GhostResponse in `backend/leak_intelligence/response/`:
