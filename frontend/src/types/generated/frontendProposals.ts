@@ -270,10 +270,21 @@ export interface TrusteeApprovalView {
 }
 
 export interface ReleaseEvidenceSummary {
+  assigned: number
+  distributed: number
   tokensIssued: number
   decryptionConfirmed: number
   decryptionUnconfirmed: number
   decryptionRejected: number
+  candidateSessionStarted: number
+}
+
+export interface AuditIntegrityStatus {
+  chainStatus: 'verified' | 'invalid' | 'unverified'
+  signatureValid: boolean
+  checkpointStatus: 'verified' | 'mismatch' | 'checkpoint_unavailable'
+  anchorStatus: 'verified' | 'mismatch' | 'blockchain_unavailable' | 'not_anchored' | 'not_configured'
+  syncStatus: 'local' | 'synced' | 'synchronization_pending' | 'no_events'
 }
 
 export interface ForensicEarlyAccessGrant {
@@ -292,9 +303,13 @@ export interface EvidenceRecord {
   originalName: string
   mediaType: string
   sha256: string
+  textSha256?: string
   uploadedAt: string
   extractionStatus: 'ok' | 'ocr_required' | 'rejected'
   extractionReason?: string
+  flags: string[]
+  isDerived: boolean
+  parentEvidenceId?: string
   integrityVerified: boolean
   custodyEntries: Array<{ timestamp: string; actor: string; action: string }>
 }

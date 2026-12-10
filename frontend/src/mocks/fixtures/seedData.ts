@@ -706,10 +706,13 @@ export const SEED_RELEASE_STATE: ReleaseState = {
   released: false,
   offlineTokensIssued: 14,
   releaseEvidence: {
+    assigned: 500,
+    distributed: 486,
     tokensIssued: 14,
     decryptionConfirmed: 0,
     decryptionUnconfirmed: 14,
     decryptionRejected: 0,
+    candidateSessionStarted: 0,
   },
 }
 

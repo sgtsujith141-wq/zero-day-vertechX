@@ -377,6 +377,8 @@ export function GhostTracePage() {
                   uploadedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
                   extractionStatus: 'ocr_required',
                   extractionReason: 'no_usable_text_layer',
+                  flags: ['no_usable_text_layer', 'ocr_required'],
+                  isDerived: false,
                   integrityVerified: false,
                   custodyEntries: [
                     {
@@ -403,8 +405,11 @@ export function GhostTracePage() {
                   <div className="flex items-center gap-2">
                     <span className="font-mono-tech font-semibold">{ev.evidenceId}</span>
                     <span>{ev.originalName}</span>
-                    <Badge tone={ev.extractionStatus === 'ok' ? 'success' : 'warning'} mono>
+                    <Badge tone={ev.extractionStatus === 'ok' ? 'success' : ev.extractionStatus === 'rejected' ? 'critical' : 'warning'} mono>
                       {ev.extractionStatus}
+                    </Badge>
+                    <Badge tone={ev.isDerived ? 'intel' : 'neutral'} mono>
+                      {ev.isDerived ? 'derived' : 'original'}
                     </Badge>
                     <Badge tone={ev.integrityVerified ? 'success' : 'neutral'}>
                       {ev.integrityVerified ? 'SHA-256 Verified' : 'Unverified'}
@@ -412,22 +417,39 @@ export function GhostTracePage() {
                   </div>
                   <p className="font-mono-tech text-[10px] text-[var(--aegis-text-muted)]">
                     SHA-256: {ev.sha256} · Custody entries: {ev.custodyEntries.length}
+                    {ev.flags.length > 0 ? ` · Flags: ${ev.flags.join(', ')}` : ''}
                   </p>
                 </div>
-                {!ev.integrityVerified ? (
+                <div className="flex items-center gap-2">
                   <Button
                     size="xs"
                     variant="outline"
-                    onClick={() => verifyEvidenceRecord(ev.evidenceId, session?.user.id ?? 'usr-forensic-01')}
+                    onClick={() => {
+                      const purpose = window.prompt('Enter required retrieval purpose for audit log (GET /evidence/{id}/content?purpose=...):', 'forensic_chain_review')
+                      if (!purpose || !purpose.trim()) {
+                        pushToast({ title: 'Retrieval purpose is required by backend contract', tone: 'warning' })
+                        return
+                      }
+                      pushToast({ title: `Retrieved ${ev.evidenceId} (purpose: ${purpose.trim()})`, tone: 'info' })
+                    }}
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Verify (:verify)
+                    Retrieve Content
                   </Button>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[#4ADE80]">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Verified
-                  </span>
-                )}
+                  {!ev.integrityVerified ? (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => verifyEvidenceRecord(ev.evidenceId, session?.user.id ?? 'usr-forensic-01')}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Verify (:verify)
+                    </Button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[#4ADE80]">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </CardContent>

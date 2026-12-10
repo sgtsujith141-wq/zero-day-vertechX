@@ -69,6 +69,29 @@ export function AuditTrailPage() {
         description="Audit hashes shown in development mode are illustrative mock identifiers (unverified_mock) and are not tamper-proof until persisted by the Member 1 backend."
       />
 
+      <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] p-3 text-xs sm:grid-cols-5">
+        <div className="space-y-1">
+          <span className="text-[11px] text-[var(--aegis-text-muted)]">Audit Chain</span>
+          <div><Badge tone="warning" mono>unverified_mock</Badge></div>
+        </div>
+        <div className="space-y-1">
+          <span className="text-[11px] text-[var(--aegis-text-muted)]">Signature</span>
+          <div><Badge tone="neutral" mono>unverified</Badge></div>
+        </div>
+        <div className="space-y-1">
+          <span className="text-[11px] text-[var(--aegis-text-muted)]">Checkpoint</span>
+          <div><Badge tone="warning" mono>checkpoint_unavailable</Badge></div>
+        </div>
+        <div className="space-y-1">
+          <span className="text-[11px] text-[var(--aegis-text-muted)]">Blockchain Anchor</span>
+          <div><Badge tone="neutral" mono>not_configured</Badge></div>
+        </div>
+        <div className="space-y-1">
+          <span className="text-[11px] text-[var(--aegis-text-muted)]">Sync Status</span>
+          <div><Badge tone="intel" mono>local</Badge></div>
+        </div>
+      </div>
+
       <DataTable
         data={filtered}
         columns={columns}

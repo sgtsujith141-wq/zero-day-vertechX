@@ -33,23 +33,56 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T
 }
 
+export interface LocalOperatorBridge {
+  readonly mode: 'mock' | 'http'
+  request<T>(path: string, init?: RequestInit): Promise<T>
+  hasSessionToken(): boolean
+}
+
+export class MockLocalOperatorBridge implements LocalOperatorBridge {
+  readonly mode = 'mock' as const
+  hasSessionToken(): boolean {
+    return Boolean(useAegisStore.getState().operatorToken)
+  }
+  async request<T>(path: string): Promise<T> {
+    if (!this.hasSessionToken()) {
+      throw new Error('Authorized X-Operator-Token required for /local/v1/* endpoints.')
+    }
+    return { ok: true, simulated: true, path } as unknown as T
+  }
+}
+
+export class HttpLocalOperatorBridge implements LocalOperatorBridge {
+  readonly mode = 'http' as const
+  hasSessionToken(): boolean {
+    return Boolean(useAegisStore.getState().operatorToken)
+  }
+  async request<T>(path: string, init?: RequestInit): Promise<T> {
+    const token = useAegisStore.getState().operatorToken
+    if (!token) {
+      throw new Error('Authorized X-Operator-Token required for /local/v1/* endpoints.')
+    }
+    return apiFetch<T>(path, {
+      ...init,
+      headers: {
+        ...(init?.headers ?? {}),
+        'X-Operator-Token': token,
+      },
+    })
+  }
+}
+
+export function getLocalOperatorBridge(dataMode: 'mock' | 'http' = 'mock'): LocalOperatorBridge {
+  return dataMode === 'http' ? new HttpLocalOperatorBridge() : new MockLocalOperatorBridge()
+}
+
 /**
  * Authorized local operator fetch for /local/v1/* endpoints.
  * Requires X-Operator-Token supplied at runtime by an authorized operator;
- * never embedded in public frontend assets.
+ * never embedded in public frontend assets, localStorage, or VITE_* env vars.
  */
 export async function localOperatorFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = useAegisStore.getState().operatorToken
-  if (!token) {
-    throw new Error('Authorized X-Operator-Token required for /local/v1/* endpoints.')
-  }
-  return apiFetch<T>(path, {
-    ...init,
-    headers: {
-      ...(init?.headers ?? {}),
-      'X-Operator-Token': token,
-    },
-  })
+  return new HttpLocalOperatorBridge().request<T>(path, init)
 }
 
 const DEFAULT_EXAM_ID = 'EX-DEMO2026'

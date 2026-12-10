@@ -108,3 +108,17 @@ forensics, dashboard or compliance logic. All requirements pending.
   format, then `ForensicInvestigator` producing `LeakReport`.
 - **M4:** scaffold Vite+React+TS+Tailwind in `frontend/`, generate TS types from
   `backend/schemas/json/`, build views on `tests/fixtures/*.json`.
+
+---
+- **Entry ID:** M4-P4B
+- **Author:** Member 4 (Frontend & Integration)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** Phase 4B Complete Integration Readiness (`v1.1.0` / `forensic-1.0.0`)
+- **Summary of Changes:**
+  - Extended `ReleaseEvidenceSummary` in `frontendProposals.ts` and `seedData.ts` to track all 7 stages (`assigned`, `distributed`, `tokensIssued`, `decryptionConfirmed`, `decryptionUnconfirmed`, `decryptionRejected`, `candidateSessionStarted`) and surfaced them in `CommandCentrePage.tsx`.
+  - Extended `EvidenceRecord` with `flags`, `isDerived`, `parentEvidenceId`, and `textSha256`; added `rejected` PDF intake sample in `aegisStore.ts` and investigator-only content retrieval (`purpose` prompt) in `GhostTracePage.tsx`.
+  - Added `LocalOperatorBridge` (`MockLocalOperatorBridge` / `HttpLocalOperatorBridge`) in `httpServices.ts` requiring runtime `X-Operator-Token` without storing secrets in `localStorage` or `VITE_*` env vars.
+  - Added independent `Audit Chain`, `Signature`, `Checkpoint`, `Blockchain Anchor`, and `Sync Status` indicators in `AuditTrailPage.tsx`, and synthetic offline release-token QR presentation in `SecureReleasePage.tsx`.
+  - Added `src/tests/phase4bIntegration.test.ts` (4 tests) verifying 7-stage `release_evidence`, `ok`/`rejected` PDF intake flags, `LocalOperatorBridge` token enforcement, and suspended-session sign-out answer/incident preservation.
+- **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (7 files, 30 tests passed), `npm run build` passed.

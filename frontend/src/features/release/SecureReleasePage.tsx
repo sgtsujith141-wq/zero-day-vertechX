@@ -137,10 +137,27 @@ export function SecureReleasePage() {
         <MetricTile
           label="Offline Tokens Issued"
           value={releaseState.offlineTokensIssued}
-          meta="Air-gapped centre workflow"
+          meta="Air-gapped centre workflow (synthetic demo QR)"
           tone="default"
           icon={<WifiOff className="h-4 w-4" />}
         />
+      </div>
+
+      <div className="flex items-center gap-4 rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] p-3 text-xs">
+        <svg width="56" height="56" viewBox="0 0 7 7" className="shrink-0 rounded-[4px] border border-[var(--aegis-border)] bg-white p-1" aria-label="Synthetic offline release token QR">
+          <rect x="0" y="0" width="2" height="2" fill="#080D14" />
+          <rect x="5" y="0" width="2" height="2" fill="#080D14" />
+          <rect x="0" y="5" width="2" height="2" fill="#080D14" />
+          <rect x="3" y="1" width="1" height="1" fill="#080D14" />
+          <rect x="2" y="3" width="3" height="1" fill="#080D14" />
+          <rect x="4" y="4" width="2" height="2" fill="#080D14" />
+        </svg>
+        <div className="space-y-0.5">
+          <div className="font-medium text-[var(--aegis-text)]">Offline Release Token & QR Presentation (Synthetic Demo)</div>
+          <div className="font-mono-tech text-[11px] text-[var(--aegis-text-muted)]">
+            Token Ref: DEMO-OFFLINE-TOKEN-{releaseState.examId} · Issued: {releaseState.offlineTokensIssued} · No real cryptographic secrets in bundle
+          </div>
+        </div>
       </div>
 
       {canExecute && (

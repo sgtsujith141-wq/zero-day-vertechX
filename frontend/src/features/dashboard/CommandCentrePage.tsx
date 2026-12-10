@@ -209,7 +209,9 @@ export function CommandCentrePage() {
                   Issued ≠ Decrypted
                 </span>
               </div>
-              <div className="flex items-center justify-between font-mono-tech text-[11px]">
+              <div className="grid grid-cols-2 gap-1.5 font-mono-tech text-[11px] sm:grid-cols-4">
+                <span>Assigned: {releaseState.releaseEvidence.assigned}</span>
+                <span>Distributed: {releaseState.releaseEvidence.distributed}</span>
                 <span>Tokens Issued: {releaseState.releaseEvidence.tokensIssued}</span>
                 <span className="text-[#4ADE80]">
                   Confirmed: {releaseState.releaseEvidence.decryptionConfirmed}
@@ -217,6 +219,10 @@ export function CommandCentrePage() {
                 <span className="text-[#FBBF24]">
                   Unconfirmed: {releaseState.releaseEvidence.decryptionUnconfirmed}
                 </span>
+                <span className="text-[#F87171]">
+                  Rejected: {releaseState.releaseEvidence.decryptionRejected}
+                </span>
+                <span>Sessions Started: {releaseState.releaseEvidence.candidateSessionStarted}</span>
               </div>
             </div>
             <div className="flex items-center justify-between rounded-[5px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 py-2">

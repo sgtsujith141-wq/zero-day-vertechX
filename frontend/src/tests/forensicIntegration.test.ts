@@ -45,6 +45,8 @@ describe('M1 Forensic Integration (8a6fe41)', () => {
       sha256: 'a'.repeat(64),
       uploadedAt: '2026-12-10T12:00:00Z',
       extractionStatus: 'ocr_required',
+      flags: ['no_usable_text_layer'],
+      isDerived: false,
       integrityVerified: false,
       custodyEntries: [{ timestamp: '2026-12-10T12:00:00Z', actor: 'usr-forensic-01', action: 'uploaded' }],
     })
