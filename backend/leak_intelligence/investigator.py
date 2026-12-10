@@ -155,6 +155,7 @@ class GhostTraceInvestigator:
             fingerprints=fingerprints,
         )
 
+
     @staticmethod
     def _forensic_context_limitations(inputs: ForensicInputs) -> tuple[str, ...]:
         limitations = [
@@ -225,3 +226,8 @@ class GhostTraceInvestigator:
                 raise EvidenceIngestionError(
                     f"Assignment {a.assignment_id} references unknown selected_paper_id {a.selected_paper_id}."
                 )
+
+
+def make_investigator() -> GhostTraceInvestigator:
+    """Zero-argument factory required by the forensic integration contract."""
+    return GhostTraceInvestigator()

@@ -48,7 +48,9 @@ def test_scenario_a_camera_plus_leak_response_survives_restart(tmp_path: Path) -
             return world.bank, world.papers, world.assignments
 
     db_path = tmp_path / "scena.db"
-    gb1 = make_ghostbrain(db_path=db_path, data_provider=_Provider(), evidence_dir=tmp_path / "ev")
+    gb1 = make_ghostbrain(
+        db_path=db_path, data_provider=_Provider(), evidence_dir=tmp_path / "ev", synthetic_mode=True
+    )
     sim_exec = SimulatedExecutionAdapter()
     resp1 = make_ghostresponse(gb1, approval_verifier=SimulatedApprovalVerifier(), execution_adapter=sim_exec)
 
@@ -90,7 +92,9 @@ def test_scenario_a_camera_plus_leak_response_survives_restart(tmp_path: Path) -
     gb1.storage.close()
 
     # Restart recovery
-    gb2 = make_ghostbrain(db_path=db_path, data_provider=_Provider(), evidence_dir=tmp_path / "ev")
+    gb2 = make_ghostbrain(
+        db_path=db_path, data_provider=_Provider(), evidence_dir=tmp_path / "ev", synthetic_mode=True
+    )
     resp2 = make_ghostresponse(gb2)
     persisted_actions = resp2.list_actions(incident_id=inc_id)
     assert len(persisted_actions) == len(plan.actions)
@@ -112,7 +116,12 @@ def test_scenario_b_recovery_planner_evaluates_alternatives_without_mutating(tmp
         def get_exam_data(self, exam_id: str):
             return world.bank, world.papers, world.assignments
 
-    gb = make_ghostbrain(db_path=tmp_path / "scenb.db", data_provider=_Provider(), evidence_dir=tmp_path / "ev")
+    gb = make_ghostbrain(
+        db_path=tmp_path / "scenb.db",
+        data_provider=_Provider(),
+        evidence_dir=tmp_path / "ev",
+        synthetic_mode=True,
+    )
     resp = make_ghostresponse(gb, fairness_verifier=_SimFairness())
 
     caller = CallerContext(
@@ -141,7 +150,12 @@ def test_scenario_c_fabricated_leak_and_forged_auth_no_harmful_execution(tmp_pat
         def get_exam_data(self, exam_id: str):
             return world.bank, world.papers, world.assignments
 
-    gb = make_ghostbrain(db_path=tmp_path / "scenc.db", data_provider=_Provider(), evidence_dir=tmp_path / "ev")
+    gb = make_ghostbrain(
+        db_path=tmp_path / "scenc.db",
+        data_provider=_Provider(),
+        evidence_dir=tmp_path / "ev",
+        synthetic_mode=True,
+    )
     sim_exec = SimulatedExecutionAdapter()
     resp = make_ghostresponse(gb, approval_verifier=SimulatedApprovalVerifier(), execution_adapter=sim_exec)
 

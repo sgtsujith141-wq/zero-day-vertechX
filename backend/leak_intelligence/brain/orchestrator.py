@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol, Sequence, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, Sequence, runtime_checkable
 
-from backend.leak_intelligence import GhostTraceInvestigator, make_investigator
+from backend.leak_intelligence.investigator import GhostTraceInvestigator
 from backend.leak_intelligence.ingestion import EvidenceIngestor
 from backend.leak_intelligence.simulator import generate_synthetic_world
 from backend.schemas.models import CentreAssignment, LeakSubmission, Paper, Question
@@ -30,6 +30,14 @@ from .incidents import IncidentManager, IncidentState
 from .policy import ActionRecommendation, DecisionEngine
 from .risk import RiskAssessment, RiskAssessor
 from .storage import GhostBrainStorage
+
+if TYPE_CHECKING:
+    from .production import (
+        ForensicContextAuditAdapter,
+        ForensicContextExamDataProvider,
+        M1EvidencePortAdapter,
+        ProductionGhostBrainService,
+    )
 
 
 @runtime_checkable
@@ -69,7 +77,7 @@ class SyntheticExamDataProvider:
 class OrchestratorConfig:
     max_retries: int = 3
     max_pending_jobs: int = 200
-    synthetic_mode: bool = True
+    synthetic_mode: bool = False
 
 
 class ProductionGhostBrainIntegrationPending(RuntimeError):
@@ -92,9 +100,13 @@ class GhostBrainOrchestrator:
         evidence_dir: Path | None = None,
     ) -> None:
         self.config = config or OrchestratorConfig()
+        if not self.config.synthetic_mode:
+            raise ProductionGhostBrainIntegrationPending(
+                "GhostBrainOrchestrator is synthetic-only; use make_ghostbrain(context=...) for production."
+            )
         self.storage = storage or GhostBrainStorage(":memory:")
         self.data_provider = data_provider or SyntheticExamDataProvider()
-        self.investigator = investigator or make_investigator()
+        self.investigator = investigator or GhostTraceInvestigator()
         if evidence_store is not None:
             self.evidence_store = evidence_store
         elif self.config.synthetic_mode and evidence_dir is not None:
@@ -353,20 +365,66 @@ class GhostBrainOrchestrator:
 def make_ghostbrain(
     *,
     context: object | None = None,
-    db_path: str | Path = ":memory:",
-    data_provider: ExamDataProvider | None = None,
+    db_path: str | Path | None = None,
+    data_provider: ExamDataProvider | ForensicContextExamDataProvider | None = None,
     evidence_dir: Path | None = None,
-    synthetic_mode: bool = True,
-) -> GhostBrainOrchestrator:
-    """Zero/keyword-argument factory for GhostBrainOrchestrator."""
+    synthetic_mode: bool = False,
+    evidence_store: EvidenceStoreAdapter | M1EvidencePortAdapter | None = None,
+    audit_adapter: ReadOnlyAuditAdapter | ForensicContextAuditAdapter | None = None,
+) -> GhostBrainOrchestrator | ProductionGhostBrainService:
+    """Create the explicitly synthetic service or the separately backed M1 production service."""
     if context is not None:
-        raise ProductionGhostBrainIntegrationPending(
-            "Production GhostBrain is not integrated with ForensicContext; refusing synthetic data and storage."
+        if synthetic_mode or db_path is not None or evidence_dir is not None:
+            raise ProductionGhostBrainIntegrationPending(
+                "Production GhostBrain cannot use synthetic mode or local GhostBrain storage."
+            )
+        from backend.forensics.integration import ForensicContext
+        from .production import (
+            ForensicContextAuditAdapter,
+            ForensicContextExamDataProvider,
+            M1EvidencePortAdapter,
+            ProductionGhostBrainService,
         )
-    storage = GhostBrainStorage(db_path=db_path)
+
+        if not isinstance(context, ForensicContext):
+            raise ProductionGhostBrainIntegrationPending("A real M1 ForensicContext is required.")
+        if data_provider is not None and not (
+            isinstance(data_provider, ForensicContextExamDataProvider)
+            and data_provider.matches_context(context)
+        ):
+            raise ProductionGhostBrainIntegrationPending(
+                "Production requires a context-bound investigator-authorized data provider."
+            )
+        if evidence_store is not None and not (
+            isinstance(evidence_store, M1EvidencePortAdapter)
+            and evidence_store.matches_context(context)
+        ):
+            raise ProductionGhostBrainIntegrationPending(
+                "Production requires the context-bound M1 EvidencePort adapter."
+            )
+        if audit_adapter is not None and not (
+            isinstance(audit_adapter, ForensicContextAuditAdapter)
+            and audit_adapter.matches_context(context)
+        ):
+            raise ProductionGhostBrainIntegrationPending(
+                "Production requires the context-bound verified M1 audit adapter."
+            )
+        return ProductionGhostBrainService(
+            context,
+            data_provider=data_provider,
+            evidence_store=evidence_store,
+            audit_adapter=audit_adapter,
+        )
+    if not synthetic_mode:
+        raise ProductionGhostBrainIntegrationPending(
+            "Production GhostBrain requires an M1 ForensicContext; synthetic mode must be explicitly enabled."
+        )
+    storage = GhostBrainStorage(db_path=db_path or ":memory:")
     return GhostBrainOrchestrator(
         storage=storage,
         data_provider=data_provider,
         evidence_dir=evidence_dir,
+        evidence_store=evidence_store,
+        audit_adapter=audit_adapter,
         config=OrchestratorConfig(synthetic_mode=synthetic_mode),
     )

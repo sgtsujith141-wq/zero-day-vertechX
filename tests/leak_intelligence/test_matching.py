@@ -44,6 +44,29 @@ def test_r20_altered_leaks_up_to_10_percent_word_edits() -> None:
     assert matched >= 27  # >= 90% of 30 edited items matched accurately
 
 
+def test_r20_single_insertion_deletion_and_substitution_within_tolerance() -> None:
+    world = generate_synthetic_world(num_questions=450, num_centres=10, seed=121)
+    question = world.bank[0]
+    options = " ".join(
+        f"{option.label.value}) {option.text}" for option in question.content.options
+    )
+    words = f"{question.content.stem} {options}".split()
+    insertion_variant = " ".join(words + ["and"])
+    stopword_index = words.index("for")
+    deleted = " ".join(words[:stopword_index] + words[stopword_index + 1 :])
+    substituted_words = list(words)
+    substituted_words[stopword_index] = "with"
+    substituted = " ".join(substituted_words)
+
+    matches = QuestionBankIndex([question]).match_items(
+        [insertion_variant, deleted, substituted]
+    )
+    assert all(match.match_type == LeakItemMatchType.EDITED for match in matches)
+    assert all(match.question_id == question.content.question_id for match in matches)
+    assert all(match.estimated_word_edit_fraction is not None for match in matches)
+    assert all(match.estimated_word_edit_fraction <= 0.1 for match in matches)
+
+
 def test_changed_negation_and_numeric_values_flagged_and_penalized() -> None:
     world = generate_synthetic_world(num_questions=100, num_centres=3, seed=13)
     q0 = world.bank[0]

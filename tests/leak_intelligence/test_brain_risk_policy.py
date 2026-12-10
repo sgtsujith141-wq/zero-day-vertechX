@@ -104,6 +104,45 @@ def test_verified_pre_release_disclosure_and_severity_vs_confidence_separation()
     assert r.disclosure_timing == "verified_pre_release"
 
 
+def test_release_token_issuance_is_not_confirmed_decryption_or_corroboration() -> None:
+    event = SecurityEvent(
+        event_id="EV-TOKEN",
+        exam_id="EX-DEMO2026",
+        category=EventCategory.RELEASE_TOKEN_ISSUED,
+        source_component="m1-audit",
+        source_event_id="AUD-TOKEN",
+        received_at="2026-12-10T12:00:00Z",
+        provenance=ProvenanceStatus.VERIFIED_INTERNAL,
+    )
+    result = RiskAssessor().assess(
+        events=[event],
+        correlation=CorrelationEngine().correlate("EX-DEMO2026", [event]),
+        leak_report=_dummy_report(LeakSourceClass.SINGLE_PAPER, n=20),
+        exposure_dict={"matched_original_questions": 5, "affected_centres": ["C001"]},
+    )
+    assert result.disclosure_timing == "unknown"
+    assert result.evidence_completeness == "partial_missing_release_records"
+    assert result.overall_severity == SeverityLevel.MEDIUM
+    assert not any("internal corroborating" in reason for reason in result.reasons)
+
+
+def test_unconfirmed_decryption_event_does_not_establish_disclosure_timing() -> None:
+    event = SecurityEvent(
+        event_id="EV-DECRYPT-CLAIM",
+        exam_id="EX-DEMO2026",
+        category=EventCategory.DECRYPTION_UNCONFIRMED,
+        source_component="m1-audit",
+        source_event_id="AUD-DECRYPT",
+        received_at="2026-12-10T12:00:00Z",
+        provenance=ProvenanceStatus.VERIFIED_INTERNAL,
+    )
+    result = RiskAssessor().assess(
+        events=[event],
+        correlation=CorrelationEngine().correlate("EX-DEMO2026", [event]),
+    )
+    assert result.disclosure_timing == "unknown"
+
+
 def test_recommendations_require_authorization_and_never_claim_executed() -> None:
     assessor = RiskAssessor()
     corr = CorrelationEngine().correlate("EX-DEMO2026", [])

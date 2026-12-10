@@ -114,14 +114,58 @@ class CorrelationEngine:
                 )
                 continue
 
-            if ev.category in (EventCategory.RELEASE_CONFIRMED, EventCategory.WATERMARK_EVIDENCE_RECEIVED):
-                if ev.category == EventCategory.RELEASE_CONFIRMED:
-                    has_release_event = True
+            if ev.category == EventCategory.RELEASE_CONFIRMED:
+                if ev.provenance != ProvenanceStatus.VERIFIED_INTERNAL:
+                    signals.append(
+                        CorrelationSignal(
+                            signal_id=f"SIG-{ev.event_id}",
+                            strength_class=EvidenceStrengthClass.UNVERIFIED_CLAIM,
+                            reason="Unverified or simulated release confirmation; M1 verification is required to establish disclosure timing.",
+                            event_ids=(ev.event_id,),
+                            centre_id=ev.centre_id,
+                            paper_id=ev.paper_id,
+                        )
+                    )
+                    continue
+                has_release_event = True
                 signals.append(
                     CorrelationSignal(
                         signal_id=f"SIG-{ev.event_id}",
                         strength_class=EvidenceStrengthClass.DIRECT_AUTHENTICATED,
-                        reason=f"Authenticated {ev.category.value} from {ev.source_component} (provenance={ev.provenance.value}).",
+                        reason=f"M1-verified {ev.category.value} from {ev.source_component}; this establishes a release record, not leak origin.",
+                        event_ids=(ev.event_id,),
+                        centre_id=ev.centre_id,
+                        paper_id=ev.paper_id,
+                    )
+                )
+            elif ev.category == EventCategory.RELEASE_TOKEN_ISSUED:
+                signals.append(
+                    CorrelationSignal(
+                        signal_id=f"SIG-{ev.event_id}",
+                        strength_class=EvidenceStrengthClass.CIRCUMSTANTIAL,
+                        reason="A release token was issued; token issuance alone does not confirm decryption or disclosure.",
+                        event_ids=(ev.event_id,),
+                        centre_id=ev.centre_id,
+                        paper_id=ev.paper_id,
+                    )
+                )
+            elif ev.category == EventCategory.DECRYPTION_UNCONFIRMED:
+                signals.append(
+                    CorrelationSignal(
+                        signal_id=f"SIG-{ev.event_id}",
+                        strength_class=EvidenceStrengthClass.CONFLICTING,
+                        reason="A decryption event was not confirmed by M1 release verification; no disclosure is inferred.",
+                        event_ids=(ev.event_id,),
+                        centre_id=ev.centre_id,
+                        paper_id=ev.paper_id,
+                    )
+                )
+            elif ev.category in (EventCategory.WATERMARK_EVIDENCE_RECEIVED, EventCategory.CANDIDATE_SESSION_STARTED):
+                signals.append(
+                    CorrelationSignal(
+                        signal_id=f"SIG-{ev.event_id}",
+                        strength_class=EvidenceStrengthClass.CIRCUMSTANTIAL,
+                        reason=f"Authenticated {ev.category.value}; this does not establish leak origin.",
                         event_ids=(ev.event_id,),
                         centre_id=ev.centre_id,
                         paper_id=ev.paper_id,

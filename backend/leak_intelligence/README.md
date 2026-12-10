@@ -1,6 +1,6 @@
 # backend/leak_intelligence — Owner: Member 3 (GhostTrace)
 
-**Status: Phases 1-3 implemented; Phase 5 integration remains partial.** Only Member 3 edits this directory.
+**Status: Phases 1-3 implemented; Phase 5 production service is implemented, but M1 HTTP routes remain pending.** Only Member 3 edits this directory.
 
 ## Modules
 - `ingestion.py`: `EvidenceIngestor`, `IngestConfig`, and `M1IsolatedPdfParserAdapter` (delegates untrusted PDF parsing to M1's `backend.forensics.pdf_intake` subprocess; rejects incomplete extraction; preserves parser flags and original-byte SHA-256).
@@ -17,7 +17,9 @@
 
 ## Factory
 - Phase 1: `from backend.leak_intelligence import make_investigator` returns `GhostTraceInvestigator` conforming to `ForensicInvestigator`. `investigate_with_evidence(leak, inputs)` consumes M1 `ForensicInputs`, checking exam scope, question-id membership, M1 paper hashes, and setter portfolios; `investigate_forensic_details(...)` retains the central-only evidence bundle.
-- Phase 2: `from backend.leak_intelligence.brain import make_ghostbrain` returns the standalone `GhostBrainOrchestrator` only when called without a production context. Passing `context=` fails closed with `ProductionGhostBrainIntegrationPending`; do not substitute its synthetic provider or local storage in production.
+- Phase 2 synthetic harness: `make_ghostbrain(synthetic_mode=True, ...)` returns the standalone `GhostBrainOrchestrator`. It is only for isolated tests/demos; synthetic mode must be explicit.
+- Phase 5 production: `from backend.leak_intelligence.brain import make_ghostbrain` accepts M1's real `ForensicContext` and returns `ProductionGhostBrainService`, also available through M1's `load_ghostbrain(context)`. It uses M1's investigator-authorized `ForensicInputs`, read-only verified release/audit snapshots, restricted `EvidencePort`, and append-only `IncidentStore`. Synthetic/local providers and storage are rejected for a production context.
+- Production `analyze_leak(...)` requires an investigator `Actor` and an exam-scoped original evidence ID; it verifies the M1 evidence record and stores only derived forensic output. Other methods persist exam-scoped events/incidents and expose incident history, assessments, hypotheses, recommendations, and human reviews. Recommendations are recorded, not executed.
 - Phase 3: `from backend.leak_intelligence.response import make_ghostresponse` returns `GhostResponseService` (`plan_for_incident`, `execute_action`, `plan_recovery`, `get_action`, `list_actions`).
 
 ## GhostResponse Modules (`backend/leak_intelligence/response/`)
@@ -42,8 +44,10 @@
 
 ## Integration & Dependency Notes for Member 1
 - PDF parsing uses M1's isolated parser. It preserves extraction flags and rejects truncated text; OCR is not provided. On Windows the worker still runs as an isolated subprocess with a parent timeout and audit-hook restrictions, but Python's `resource` module is unavailable, so POSIX rlimits are not applied. The parser does not execute PDF actions, JavaScript, attachments or links.
-- Production evidence storage: `FailClosedProductionEvidenceStore` fails closed until Member 1's encrypted storage adapter is wired.
-- Production GhostBrain remains pending: M1's `load_ghostbrain(context)` factory hook must be wired to the M1 `IncidentStore`, `EvidencePort`, authenticated actor, verified release/audit snapshots, and non-synthetic exam inputs. GhostBrain HTTP routes are still unimplemented; M1 owns that API work.
-- Release records: `CentreAssignment` does not track whether a selected paper was actually decrypted/released; GhostTrace and GhostBrain report this as an explicit limitation.
-- API wiring: Expose `make_ghostbrain()` endpoints in `backend/api` (auth-gated central-only for assessments/recommendations; redacted for centres) and wire `ExamDataProvider` + `ReadOnlyAuditAdapter` to M1/M2 services.
+- Production uses M1's encrypted evidence vault through `EvidencePort`; GhostBrain can verify original evidence metadata/integrity and store derived bundles, but cannot retrieve original bytes or keys.
+- M1's `load_ghostbrain(context)` is wired to the context-bound production service. GhostBrain HTTP routes are still unimplemented; M1 owns that API work and must pass actors derived from authenticated requests.
+- The service verifies the source evidence record and prevents replaying the same evidence ID with changed submission content. Since `EvidencePort` intentionally withholds original bytes, M1's future route must ensure the submitted `LeakSubmission` is parsed from the same request body that it stores as source evidence.
+- Release records: a token issue is not decryption. Confirmed release timing requires M1's signed, chain-verified `PACKAGE_DECRYPTED` record; offline events remain uncertain until synchronized. A centre signature is an attestation, not hardware-backed proof.
+- Assignment exposure remains advisory because M1's `ForensicInputs` does not provide signed-assignment-proof verification. Recommendations remain human-authorized and unexecuted; GhostBrain has no production action executor.
+- Attribution values are heuristic and uncalibrated. They must not be presented as Bayesian posterior probabilities or evidence of individual guilt. An additive shared-schema `score_kind`/calibration note is proposed for M1/M3 review; no shared schema was changed here.
 - Requirements matrix (`tests/requirements_matrix.py` / `docs/TESTING.md`): Member 3 verified tests for R19–R24 pass under `tests/leak_intelligence/` (`test_matching.py`, `test_decoys.py`, `test_attribution.py`) for Member 1 to update status.

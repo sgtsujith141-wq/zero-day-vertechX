@@ -17,10 +17,30 @@ def test_r22_setter_memory_leak() -> None:
     world = generate_synthetic_world(num_questions=1000, num_centres=15, seed=31)
     case = generate_synthetic_case(world, "setter_memory_leak", leak_id="LK-SET", seed=401)
     inv = make_investigator()
-    report = inv.investigate(case.submission, world.bank, world.papers, world.assignments)
+    report, bundle = inv.investigate_detailed(
+        case.submission, world.bank, world.papers, world.assignments
+    )
     assert report.source_class == LeakSourceClass.SETTER_MEMORY
     assert report.setter_attributions
     assert report.setter_attributions[0].setter_id == "S01"
+    assert any(item.startswith("setter:S01:") for item in bundle.competing_explanations)
+    assert any(item.startswith("mixed:") for item in bundle.competing_explanations)
+
+
+def test_r23_single_paper_leak_has_one_ranked_source() -> None:
+    world = generate_synthetic_world(num_questions=450, num_centres=10, seed=321)
+    case = generate_synthetic_case(world, "clean_single_paper", leak_id="LK-SINGLE", seed=422)
+    report = make_investigator().investigate(
+        case.submission, world.bank, world.papers, world.assignments
+    )
+    assert report.source_class == LeakSourceClass.SINGLE_PAPER
+    expected_source = case.ground_truth.source_paper_ids[0]
+    assert report.paper_attributions[0].paper_id == expected_source
+    assert sum(
+        attribution.posterior
+        for attribution in report.paper_attributions
+        if attribution.paper_id != expected_source
+    ) == 0.0
 
 
 def test_r23_mixed_two_and_three_papers() -> None:

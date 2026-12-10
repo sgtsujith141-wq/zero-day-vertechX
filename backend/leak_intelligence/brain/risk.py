@@ -88,11 +88,22 @@ class RiskAssessor:
             e.category in (EventCategory.CAMERA_CAPABLE_DEVICE_DETECTED, EventCategory.SCREEN_CAPTURE_ALERT)
             for e in events
         )
-        has_pre_release_attempt = any(
-            e.category == EventCategory.PRE_RELEASE_ACCESS_ATTEMPT for e in events
+        has_verified_corroboration = any(
+            e.provenance == ProvenanceStatus.VERIFIED_INTERNAL
+            and e.category in {
+                EventCategory.CAMERA_CAPABLE_DEVICE_DETECTED,
+                EventCategory.SCREEN_CAPTURE_ALERT,
+                EventCategory.PRE_RELEASE_ACCESS_ATTEMPT,
+                EventCategory.CROSS_CENTRE_ACCESS_ATTEMPT,
+                EventCategory.UNUSUAL_EXPORT_ACTIVITY,
+                EventCategory.WATERMARK_EVIDENCE_RECEIVED,
+            }
+            for e in events
         )
         has_audit_failure = any(
-            e.category == EventCategory.AUDIT_INTEGRITY_FAILURE for e in events
+            e.category == EventCategory.AUDIT_INTEGRITY_FAILURE
+            and e.provenance == ProvenanceStatus.VERIFIED_INTERNAL
+            for e in events
         ) or (audit_status is not None and audit_status.chain_status == "chain_invalid")
         has_release_confirmed = any(
             e.category == EventCategory.RELEASE_CONFIRMED and e.provenance == ProvenanceStatus.VERIFIED_INTERNAL
@@ -100,7 +111,7 @@ class RiskAssessor:
         )
 
         # Disclosure timing
-        if verified_pre_release or (has_pre_release_attempt and has_verified_internal):
+        if verified_pre_release:
             disclosure_timing = "verified_pre_release"
         elif has_release_confirmed:
             disclosure_timing = "post_release"
@@ -148,15 +159,14 @@ class RiskAssessor:
                 f"Genuine leak of {matched_q} bank questions across {affected_centres} potentially exposed centre(s) "
                 f"(attribution={attr_conf})."
             )
-        elif matched_q > 0 and has_only_unverified:
-            # Unverified anonymous claim alone cannot establish a critical confirmed leak
+        elif matched_q > 0 and not has_verified_corroboration:
             severity = SeverityLevel.MEDIUM
             reasons.append(
-                f"Partial bank match ({matched_q} items) from unverified external source; capped at MEDIUM pending corroboration."
+                f"Partial bank match ({matched_q} items) without independent verified corroboration; requires human verification."
             )
         elif matched_q > 0:
             severity = SeverityLevel.HIGH if has_camera_or_device else SeverityLevel.MEDIUM
-            reasons.append(f"Partial bank match ({matched_q} items) with internal corroborating signals.")
+            reasons.append(f"Partial bank match ({matched_q} items) with independent verified security signals.")
         elif has_audit_failure:
             severity = SeverityLevel.HIGH
             reasons.append("Audit integrity failure detected; separate security risk requiring immediate verification.")
