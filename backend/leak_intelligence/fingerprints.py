@@ -1,8 +1,8 @@
 """Paper identifier and cryptographic fingerprint recognition.
 
-Distinguishes claimed paper IDs, observed identifiers, verified cryptographic
-fingerprints (via canonical_sha256), and content-based similarity. Never treats
-a user-supplied identifier or hash as verified without trusted paper material.
+Distinguishes claimed paper IDs, observed identifiers, question-id fingerprints,
+and content-based similarity. Never treats a user-supplied identifier or hash as
+verified without trusted paper material.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from backend.schemas.canonical import canonical_sha256
+from backend.integrity.synthetic import paper_sha256 as m1_paper_sha256
 from backend.schemas.models import Paper
 
 _PAPER_ID_RE = re.compile(r"\b(P[0-9]{4})\b")
@@ -43,10 +44,13 @@ def assess_paper_fingerprints(
     conflicts: list[str] = []
     notes: list[str] = []
 
-    # Verify any observed hash against canonical_sha256(paper.question_ids)
+    # M1 uses comma-joined question IDs; legacy M3-generated papers use canonical JSON.
     for pid, paper in paper_map.items():
-        computed_sha = canonical_sha256(paper.question_ids)
-        if computed_sha in observed_hashes and computed_sha == paper.paper_sha256:
+        computed_hashes = {
+            canonical_sha256(paper.question_ids),
+            m1_paper_sha256(paper.question_ids),
+        }
+        if paper.paper_sha256 in computed_hashes and paper.paper_sha256 in observed_hashes:
             verified.append(pid)
 
     # Check if claimed paper IDs conflict with matched content
@@ -69,7 +73,7 @@ def assess_paper_fingerprints(
         notes.append("Visible paper IDs were present but not authenticated.")
     if verified:
         notes.append(
-            "Observed SHA-256 matched canonical question_ids content hash only; "
+            "Observed SHA-256 matched the paper's question_ids fingerprint only; "
             "no Ed25519 signature verification was performed."
         )
 

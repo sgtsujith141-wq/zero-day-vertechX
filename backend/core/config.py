@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     pdf_max_text_chars: int = 2_000_000
     pdf_parse_timeout_s: float = 20.0
     pdf_parse_memory_mb: int = 768
+    pdf_allow_without_os_limits: bool = False  # Windows has no rlimits: off = fail closed (D043)
     early_access_max_minutes: int = 240
 
 

@@ -49,6 +49,10 @@ class BenchmarkReport:
     mean_latency_ms: float
     ece: float
     brier_score: float
+    evaluation_scope: str = "synthetic_generated_cases_only"
+    calibration_interpretation: str = (
+        "ECE/Brier are synthetic-set diagnostics; posterior-shaped scores are not calibrated probabilities."
+    )
 
 
 def run_benchmark(
@@ -57,7 +61,7 @@ def run_benchmark(
     scenarios: Sequence[str] = DEFAULT_BENCHMARK_SCENARIOS,
     eval_seed: int = 999,
 ) -> BenchmarkReport:
-    """Run held-out synthetic benchmark and return measured metrics."""
+    """Run a deterministic synthetic benchmark, not a real-world accuracy or calibration study."""
     if world is None:
         world = generate_synthetic_world(num_questions=3000, num_centres=500, seed=42)
 

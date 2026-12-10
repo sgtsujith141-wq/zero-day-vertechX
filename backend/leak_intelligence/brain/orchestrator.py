@@ -72,6 +72,10 @@ class OrchestratorConfig:
     synthetic_mode: bool = True
 
 
+class ProductionGhostBrainIntegrationPending(RuntimeError):
+    """Raised rather than substituting synthetic data for an M1 forensic context."""
+
+
 class GhostBrainOrchestrator:
     """Coordinates event ingestion, persistence, GhostTrace, correlation, risk, and policy."""
 
@@ -255,7 +259,7 @@ class GhostBrainOrchestrator:
         if job["leak_submission_json"]:
             sub = LeakSubmission.model_validate(json.loads(job["leak_submission_json"]))
             bank, papers, assignments = self.data_provider.get_exam_data(exam_id)
-            leak_report, bundle = self.investigator.investigate_with_evidence(
+            leak_report, bundle = self.investigator.investigate_detailed(
                 sub, bank, papers, assignments
             )
             exposure_dict = bundle.exposure
@@ -348,12 +352,17 @@ class GhostBrainOrchestrator:
 
 def make_ghostbrain(
     *,
+    context: object | None = None,
     db_path: str | Path = ":memory:",
     data_provider: ExamDataProvider | None = None,
     evidence_dir: Path | None = None,
     synthetic_mode: bool = True,
 ) -> GhostBrainOrchestrator:
     """Zero/keyword-argument factory for GhostBrainOrchestrator."""
+    if context is not None:
+        raise ProductionGhostBrainIntegrationPending(
+            "Production GhostBrain is not integrated with ForensicContext; refusing synthetic data and storage."
+        )
     storage = GhostBrainStorage(db_path=db_path)
     return GhostBrainOrchestrator(
         storage=storage,

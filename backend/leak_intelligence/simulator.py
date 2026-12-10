@@ -68,12 +68,6 @@ _TOPICS_VOCAB = {
     "T10": ("security", "ciphertext", "ephemeral", "merkle", "signature", "nonce", "entropy", "authentication"),
 }
 
-_DECOY_NOUNS = (
-    "astronomy", "paleontology", "botany", "linguistics", "meteorology",
-    "cartography", "numismatics", "calligraphy", "horticulture", "zoology",
-)
-
-
 def generate_synthetic_bank(
     *,
     num_questions: int = 3000,
@@ -94,10 +88,22 @@ def generate_synthetic_bank(
         w1, w2, w3 = rng.sample(vocab, 3)
         val_a = rng.randint(12, 95)
         val_b = rng.randint(2, 19)
-        stem = (
-            f"In {w1} analysis ({qid}), when {w2} parameter equals {val_a} units "
-            f"and {w3} factor is {val_b}, determine the resulting invariant quantity."
-        )
+        stem_style = rng.randrange(3)
+        if stem_style == 0:
+            stem = (
+                f"In a {w1} study, the {w2} parameter is {val_a} units and the "
+                f"{w3} factor is {val_b}. Determine the resulting quantity."
+            )
+        elif stem_style == 1:
+            stem = (
+                f"A system has a {w3} factor of {val_b} and a {w2} measurement "
+                f"of {val_a} units. What quantity is relevant to {w1}?"
+            )
+        else:
+            stem = (
+                f"Given {val_a} units for {w2} and a {w3} factor of {val_b}, "
+                f"which quantity should be evaluated in {w1}?"
+            )
         options = [
             QuestionOption(label=OptionLabel.A, text=f"{val_a + val_b} {w1} units"),
             QuestionOption(label=OptionLabel.B, text=f"{val_a * val_b} {w2} units"),
@@ -219,11 +225,13 @@ def _apply_word_edits(text: str, rng: random.Random, target_frac: float = 0.08) 
     return " ".join(out), len(indices) / len(words)
 
 
-def _make_decoy(idx: int, rng: random.Random) -> str:
-    noun = _DECOY_NOUNS[idx % len(_DECOY_NOUNS)]
+def _make_decoy(rng: random.Random) -> str:
+    topic_id = rng.choice(tuple(_TOPICS_VOCAB))
+    topic_term = rng.choice(_TOPICS_VOCAB[topic_id])
     return (
-        f"Unrelated {noun} trivia item {idx + 100}: classify the historical "
-        f"manuscript specimen {rng.randint(1000, 9999)} by museum catalog."
+        f"A laboratory report on {topic_term} compares two trials with a "
+        f"{rng.randint(2, 19)}% measurement uncertainty. Identify one limitation "
+        f"of the method and suggest how the experiment could be improved."
     )
 
 
@@ -299,7 +307,7 @@ def generate_synthetic_case(
         for qid in p0.question_ids[:24]:
             add_q(qid)
         for d in range(6):
-            items.append(_make_decoy(d, rng))
+            items.append(_make_decoy(rng))
             true_qids.append(None)
             decoy_count += 1
         source_papers = (p0.paper_id,)
@@ -318,7 +326,7 @@ def generate_synthetic_case(
         expected_class = "setter_memory"
     elif scenario == "fabricated_leak":
         for d in range(25):
-            items.append(_make_decoy(d, rng))
+            items.append(_make_decoy(rng))
             true_qids.append(None)
             decoy_count += 1
         expected_class = "fabricated"

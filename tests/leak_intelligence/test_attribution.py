@@ -41,7 +41,7 @@ def test_r24_uncertainty_and_forged_paper_id_conflict() -> None:
     world = generate_synthetic_world(num_questions=450, num_centres=10, seed=33)
     case = generate_synthetic_case(world, "forged_paper_id_leak", leak_id="LK-FORGE", seed=403)
     inv = make_investigator()
-    report, bundle = inv.investigate_with_evidence(
+    report, bundle = inv.investigate_detailed(
         case.submission, world.bank, world.papers, world.assignments
     )
     assert report.paper_attributions[0].paper_id == case.ground_truth.source_paper_ids[0]

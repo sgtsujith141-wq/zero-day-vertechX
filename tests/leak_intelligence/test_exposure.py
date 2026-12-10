@@ -12,7 +12,7 @@ def test_exposure_analysis_counts_and_non_mutation() -> None:
     case = generate_synthetic_case(world, "partial_leak", leak_id="LK-EXP", seed=501)
 
     inv = make_investigator()
-    _, bundle = inv.investigate_with_evidence(
+    _, bundle = inv.investigate_detailed(
         case.submission, world.bank, world.papers, world.assignments
     )
     exp = bundle.exposure
