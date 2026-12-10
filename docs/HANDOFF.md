@@ -4,6 +4,25 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-G1 — Candidate-group allocation, simulation timing · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+
+**Branch:** `m1/allocation-groups` (from `m1/forensic-integration`, `8a6fe41`). M2's branch `m2/paper-engine` and
+`proposed_shared_changes.md` are **not on the remote**, so neither could be read or merged.
+
+**Done**
+- D036: optional `candidate_groups` at ingest (service + HTTP), validated, stored immutably (migration 4). The allocator
+  keeps groups intact while randomising centre assignment and labels, and reports measured intra-centre overlap.
+- D037: `test_simulation` failure "provisioning overran T" is a fixed-lead race (T set before ~28 s of provisioning;
+  55 s lead). Lead is now 150 s (env `GHOST_SIM_LEAD_S`); `provisioning_s` is recorded and shown on failure.
+- Full-size live HTTP ingestion test (500 centres / 3,000 questions / 1,500 papers / 500 groups, synthetic): passes in 7.8 s.
+
+**Not done (needs M2's branch):** R03–R09 status changes (M2-owned; must ship with M2's tests or traceability fails).
+Reconcile the field name/shape with `proposed_shared_changes.md`. Live HTTP ingestion of M2's real GhostForge output.
+
+**Tests:** `.venv/bin/pytest -q` → 261 passed, 14 skipped, 0 failed (248 s).
+
+---
+
 ## M1-F1 — Forensic integration support for M3 · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 
 **Branch:** `m1/forensic-integration` (from `68bd00c`). M3's GhostTrace/GhostBrain code is on a teammate's

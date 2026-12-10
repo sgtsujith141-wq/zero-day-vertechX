@@ -126,6 +126,8 @@ class IngestIn(BaseModel):
     bank: list[Question]
     papers: list[Paper]
     fairness_report: FairnessReport
+    candidate_groups: list[list[str]] | None = Field(
+        default=None, description="Optional (D036): triples of paper ids, each delivered to one centre")
 
 
 class SelectionIn(BaseModel):
@@ -293,7 +295,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
     @app.post("/api/v1/exams/{exam_id}/papers:ingest")
     def ingest(exam_id: str, body: IngestIn, _: str = Depends(role("admin")),
                s: GhostPaperSystem = Depends(sysd)) -> dict:
-        return s.ingest(exam_id, body.bank, body.papers, body.fairness_report)
+        return s.ingest(exam_id, body.bank, body.papers, body.fairness_report,
+                        candidate_groups=body.candidate_groups)
 
     @app.post("/api/v1/exams/{exam_id}/papers:synthetic")
     def synthetic(exam_id: str, request: Request, _: str = Depends(role("admin")),

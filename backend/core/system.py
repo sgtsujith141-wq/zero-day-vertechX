@@ -248,7 +248,10 @@ class GhostPaperSystem:
 
     # ------------------------------------------------------------------ GENERATED
     def ingest(self, exam_id: str, bank: list[Question], papers: list[Paper], report: FairnessReport,
-               *, expected_papers: int = NUM_CANDIDATE_PAPERS) -> dict:
+               *, expected_papers: int = NUM_CANDIDATE_PAPERS,
+               candidate_groups: list[list[str]] | None = None) -> dict:
+        """candidate_groups (optional, D036): generator-proposed triples, each delivered to ONE centre.
+        Groups are kept intact; which centre receives which group and the A/B/C labels stay random."""
         self._require(exam_id, ExamState.DRAFT)
         try:
             stats = validate_papers(papers, bank, report, exam_id=exam_id, expected_count=expected_papers)
@@ -256,11 +259,23 @@ class GhostPaperSystem:
             self.log.append(exam_id, AuditAction.INTEGRITY_FAILURE, details={"stage": "paper_gate",
                                                                              "failures": len(exc.failures)})
             raise Invalid(str(exc), code="paper_gate_failed")
+        if candidate_groups is not None:
+            problems = sel.validate_groups(candidate_groups, [p.paper_id for p in papers])
+            if problems:
+                self.log.append(exam_id, AuditAction.INTEGRITY_FAILURE, details={"stage": "candidate_groups",
+                                                                                 "failures": len(problems)})
+                raise Invalid("candidate groups rejected: " + "; ".join(problems[:5]), code="invalid_candidate_groups")
+            by_id = {p.paper_id: p for p in papers}
+            stats["candidate_groups"] = {"groups": len(candidate_groups),
+                                         **sel.overlap_stats([[by_id[x] for x in g] for g in candidate_groups])}
         self.conn.executemany("INSERT INTO questions VALUES (?,?,?)",
                               [(exam_id, q.content.question_id, q.model_dump_json()) for q in bank])
         self.conn.executemany("INSERT INTO papers VALUES (?,?,?,?)",
                               [(exam_id, p.paper_id, p.model_dump_json(), p.paper_sha256) for p in papers])
         self.conn.execute("INSERT INTO fairness_reports VALUES (?,?)", (exam_id, report.model_dump_json()))
+        if candidate_groups is not None:
+            self.conn.executemany("INSERT INTO candidate_groups VALUES (?,?,?)",
+                                  [(exam_id, i, pid) for i, g in enumerate(candidate_groups) for pid in g])
         self.conn.commit()
         self.log.append(exam_id, AuditAction.PAPERS_GENERATED, details={
             "papers": len(papers), "generator": ",".join(stats["generator_versions"]),
@@ -290,12 +305,24 @@ class GhostPaperSystem:
             raise Invalid(f"need exactly {CANDIDATES_PER_CENTRE} papers per centre "
                           f"({len(papers)} papers, {len(centres)} centres)", code="allocation_mismatch")
         rng = secrets.SystemRandom()
-        rng.shuffle(papers)
+        groups = self._candidate_groups(exam_id)
+        if groups:
+            if len(groups) != len(centres):
+                raise Invalid(f"{len(groups)} candidate groups for {len(centres)} centres", code="allocation_mismatch")
+            mode = "precomputed_groups"
+            rng.shuffle(groups)                 # random group -> centre assignment
+            for g in groups:
+                rng.shuffle(g)                  # random order -> random hidden A/B/C mapping
+            trios = [tuple(g) for g in groups]
+        else:
+            mode = "random"
+            rng.shuffle(papers)
+            trios = [tuple(papers[3 * i: 3 * i + 3]) for i in range(len(centres))]
         seed = secrets.token_bytes(32)
         fb_commit = sel.fallback_commitment(exam_id, seed)
         rows, labels = [], {}
         for i, cid in enumerate(centres):
-            trio = tuple(papers[3 * i: 3 * i + 3])
+            trio = trios[i]
             salt = secrets.token_bytes(32)
             lc = sel.label_commitment(exam_id, cid, salt, trio)
             labels[cid] = lc
@@ -309,11 +336,21 @@ class GhostPaperSystem:
                               (exam_id, alloc, fb_commit, seed.hex(), 0, utc_now()))
             for cid in centres:
                 self._set_centre_status(exam_id, cid, CentreStatus.ALLOCATED)
+        all_papers = self._papers(exam_id)
+        overlap = sel.overlap_stats([[all_papers[x] for x in t] for t in trios])
         self.log.append(exam_id, AuditAction.PAPERS_ALLOCATED, details={
             "centres": len(centres), "candidates": len(papers), "allocation_commitment": alloc,
-            "fallback_commitment": fb_commit})
+            "fallback_commitment": fb_commit, "mode": mode, "intra_centre_overlap_max": overlap["max_overlap"],
+            "intra_centre_overlap_mean": overlap["mean_overlap"]})
         return {"allocation_commitment": alloc, "fallback_commitment": fb_commit, "centres": len(centres),
-                "candidates": len(papers)}
+                "candidates": len(papers), "mode": mode, "intra_centre_overlap": overlap}
+
+    def _candidate_groups(self, exam_id: str) -> list[list[str]]:
+        groups: dict[int, list[str]] = {}
+        for gi, pid in self.conn.execute("SELECT group_index, paper_id FROM candidate_groups WHERE exam_id=? "
+                                         "ORDER BY group_index, paper_id", (exam_id,)):
+            groups.setdefault(gi, []).append(pid)
+        return [groups[k] for k in sorted(groups)]
 
     def selection_options(self, exam_id: str, centre_id: str) -> dict:
         """What a superintendent may see: opaque labels + commitments. No paper ids, no content."""

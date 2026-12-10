@@ -3,6 +3,8 @@ assignments/packages, real separate time-service process, network-blocked offlin
 
 Uses SYNTHETIC papers — says nothing about M2 requirements R03-R09."""
 
+import os
+
 import pytest
 
 pytestmark = pytest.mark.slow
@@ -11,7 +13,9 @@ pytestmark = pytest.mark.slow
 @pytest.fixture(scope="module")
 def report(tmp_path_factory):
     from scripts.simulate_release import run_simulation
-    return run_simulation(tmp_path_factory.mktemp("sim"), lead_s=55)
+    # T is fixed when the exam is created, BEFORE provisioning (~30 s on a fast laptop; much more on a
+    # slower or loaded machine). The pre-T probes need provisioning to finish first, so keep a wide margin.
+    return run_simulation(tmp_path_factory.mktemp("sim"), lead_s=float(os.environ.get("GHOST_SIM_LEAD_S", "150")))
 
 
 def test_population(report):
@@ -41,7 +45,9 @@ def test_payload_size(report):
 
 def test_adversarial(report):
     adv = report["adversarial"]
-    assert adv["early_release_blocked"] is True, "provisioning overran T; raise lead_s"
+    assert adv["early_release_blocked"] is True, (
+        f"provisioning took {report['provisioning_s']} s but T was only {report['lead_s']} s after exam creation; "
+        "set GHOST_SIM_LEAD_S higher on this machine")
     assert adv["all_trustees_plus_centre_before_T"] == "blocked (no time factor)"
     for k in ("wrong_centre_token_rejected", "corrupted_token_rejected", "wrong_credential_rejected",
               "forged_centre_request_rejected", "missing_time_factor_rejected", "duplicate_approval_counted_once"):
