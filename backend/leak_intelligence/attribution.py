@@ -322,7 +322,7 @@ class SourceAttributionEngine:
                 ((k, v) for k, v in posteriors.items() if k.startswith("single:")),
                 key=lambda kv: -kv[1],
             )
-            if len(single_hyps) >= 2 and (single_hyps[0][1] - single_hyps[1][1]) < 0.08 and single_hyps[0][1] < 0.45:
+            if len(single_hyps) >= 2 and (single_hyps[0][1] - single_hyps[1][1]) < 0.10 and single_hyps[0][1] < 0.55:
                 source_class = LeakSourceClass.INCONCLUSIVE
                 selected_pids_for_report = [k.split(":", 1)[1] for k, _ in single_hyps[:3]]
             else:

@@ -4,6 +4,33 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M3-P2 — GhostBrain security intelligence orchestrator · 2026-12-10 · Member 3 (Pranav)
+
+**Branch / commit:** `m3/ghostbrain` (following Phase 1 `2b8616f`).
+
+**What changed**
+- Phase 1 targeted security review & fixes:
+  - `fingerprints.py`: clarified that `paper_sha256` matches canonical `question_ids` content hash only (no Ed25519 signature verification).
+  - `attribution.py`: tightened 2-way tie abstention threshold (`diff < 0.10` and `top < 0.55`) so heavily overlapping tied papers produce `INCONCLUSIVE`.
+  - Added `tests/leak_intelligence/test_phase1_adversarial.py`.
+- Implemented GhostBrain headless orchestrator in `backend/leak_intelligence/brain/`:
+  - `events.py`, `gateway.py`, `evidence.py`, `storage.py`, `incidents.py`, `correlation.py`, `audit.py`, `risk.py`, `policy.py`, `orchestrator.py`, `__init__.py`.
+- Added 18 new tests across `test_phase1_adversarial.py`, `test_brain_events.py`, `test_brain_incidents.py`, `test_brain_correlation.py`, `test_brain_risk_policy.py`, and `test_brain_e2e_and_security.py` (including a 9-step simulated camera + anonymous leak E2E scenario surviving SQLite restart).
+
+**Files modified / added**
+- `backend/leak_intelligence/fingerprints.py`, `backend/leak_intelligence/attribution.py`, `backend/leak_intelligence/README.md`, `backend/leak_intelligence/brain/*`, `tests/leak_intelligence/test_phase1_adversarial.py`, `tests/leak_intelligence/test_brain_*.py`, `docs/HANDOFF.md`.
+
+**Test command:** `.venv/Scripts/pytest.exe -q`, `.venv/Scripts/python.exe -m backend.schemas.export --check`, `.venv/Scripts/python.exe -m backend.leak_intelligence.benchmark`
+**Result:** 81 passed, 28 skipped, 0 failed (47/47 Member 3 tests passed). Schemas and fixtures up to date. Phase 1 benchmark regression: 14 cases on 3,000 Qs / 1,500 papers passed.
+
+**Blockers / Integration dependencies (for M1)**
+- Wire `make_ghostbrain()` into `backend/api` with authenticated `CallerContext`, `ExamDataProvider` (M2 bank/papers + M1 assignments/release records), `ReadOnlyAuditAdapter` (`AuditLog`), and encrypted `EvidenceStoreAdapter` (`FailClosedProductionEvidenceStore` fails closed until configured).
+- PDF parser dependency (`pypdf`) still pending M1 approval.
+
+**Exact next action:** Phase 3 — M1 API/service wiring + M3 GhostResponse / recovery integration.
+
+---
+
 ## M3-P1 — GhostTrace core forensic intelligence engine · 2026-12-10 · Member 3 (Pranav)
 
 **Branch / commit:** `m3/ghostbrain` (branched from `main` @ `9c89fa3`).

@@ -66,7 +66,12 @@ def assess_paper_fingerprints(
             )
 
     if claimed and not verified:
-        notes.append("Visible paper IDs were present but not cryptographically verified.")
+        notes.append("Visible paper IDs were present but not authenticated.")
+    if verified:
+        notes.append(
+            "Observed SHA-256 matched canonical question_ids content hash only; "
+            "no Ed25519 signature verification was performed."
+        )
 
     return FingerprintAssessment(
         claimed_paper_ids=claimed,

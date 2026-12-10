@@ -16,9 +16,24 @@
 - `benchmark.py`: Held-out synthetic benchmark runner (`python -m backend.leak_intelligence.benchmark`).
 
 ## Factory
-`from backend.leak_intelligence import make_investigator` returns `GhostTraceInvestigator` conforming to `ForensicInvestigator`.
+- Phase 1: `from backend.leak_intelligence import make_investigator` returns `GhostTraceInvestigator` conforming to `ForensicInvestigator`.
+- Phase 2: `from backend.leak_intelligence.brain import make_ghostbrain` returns `GhostBrainOrchestrator` (`ingest_event`, `submit_leak`, `process_pending`, `get_incident`, `get_assessment`, `get_recommendations`).
+
+## GhostBrain Modules (`backend/leak_intelligence/brain/`)
+- `events.py`: `SecurityEvent`, `EventCategory` (13 categories), `ProvenanceStatus`, `CallerContext`, `from_audit_event()` adapter.
+- `gateway.py`: `EventGateway` (provenance enforcement, replay/conflict detection, backpressure & flood limits).
+- `evidence.py`: `ChainOfCustodyRecord`, `LocalSyntheticEvidenceStore`, `FailClosedProductionEvidenceStore`.
+- `storage.py`: `GhostBrainStorage` (separate parameterized SQLite DB with pending job queue).
+- `incidents.py`: `IncidentManager`, `IncidentState` (11 states + validated transitions).
+- `correlation.py`: `CorrelationEngine` (exam-scoped, deduplicated signal correlation).
+- `audit.py`: `ReadOnlyAuditAdapter` (inspects `AuditLog` without reimplementing crypto).
+- `risk.py`: `RiskAssessor`, `RiskAssessment`, `SeverityLevel` (multi-dimensional deterministic policy).
+- `policy.py`: `DecisionEngine`, `ActionRecommendation` (13 action types; recommendation status separate from execution status).
+- `orchestrator.py`: `GhostBrainOrchestrator`, `ExamDataProvider`, `SyntheticExamDataProvider`, `make_ghostbrain()`.
 
 ## Integration & Dependency Notes for Member 1
 - PDF text extraction: `pypdf` (or another approved PDF parser) is not in `backend/requirements.txt`; `UnconfiguredPdfParserAdapter` fails closed until an approved dependency is added.
-- Release records: `CentreAssignment` does not track whether a selected paper was actually decrypted/released; GhostTrace explicitly reports this limitation.
+- Production evidence storage: `FailClosedProductionEvidenceStore` fails closed until Member 1's encrypted storage adapter is wired.
+- Release records: `CentreAssignment` does not track whether a selected paper was actually decrypted/released; GhostTrace and GhostBrain report this as an explicit limitation.
+- API wiring: Expose `make_ghostbrain()` endpoints in `backend/api` (auth-gated central-only for assessments/recommendations; redacted for centres) and wire `ExamDataProvider` + `ReadOnlyAuditAdapter` to M1/M2 services.
 - Requirements matrix (`tests/requirements_matrix.py` / `docs/TESTING.md`): Member 3 verified tests for R19–R24 pass under `tests/leak_intelligence/` (`test_matching.py`, `test_decoys.py`, `test_attribution.py`) for Member 1 to update status.
