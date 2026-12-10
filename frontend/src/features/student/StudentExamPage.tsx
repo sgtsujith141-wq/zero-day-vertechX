@@ -483,7 +483,7 @@ export function StudentExamPage() {
             <HelpCircle className="h-3 w-3" />
             Assistance
           </Button>
-          <div className="flex items-center gap-1.5 rounded-[5px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/10 px-2.5 py-1 font-mono-tech text-xs font-semibold text-[#2DD4BF]">
+          <div className="flex items-center gap-1.5 rounded-[5px] border border-[#FF6B2B]/40 bg-[#FF6B2B]/10 px-2.5 py-1 font-mono-tech text-xs font-semibold text-[#FF6B2B]">
             <Clock className="h-3.5 w-3.5" />
             {formatDurationSeconds(remainingSeconds)}
           </div>
@@ -564,7 +564,7 @@ export function StudentExamPage() {
                         key={idx}
                         className={`flex cursor-pointer items-center gap-3 rounded-[6px] border px-3.5 py-2.5 transition-colors ${
                           checked
-                            ? 'border-[#2DD4BF] bg-[#2DD4BF]/10'
+                            ? 'border-[#FF6B2B] bg-[#FF6B2B]/10'
                             : 'border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] hover:bg-[var(--aegis-bg-elevated)]'
                         } ${largeText ? 'text-sm' : 'text-xs'}`}
                       >
@@ -575,7 +575,7 @@ export function StudentExamPage() {
                           onChange={() =>
                             setDraftSelections((prev) => ({ ...prev, [currentQuestion.id]: idx }))
                           }
-                          className="accent-[#2DD4BF]"
+                          className="accent-[#FF6B2B]"
                         />
                         <span className="font-mono-tech font-semibold text-[var(--aegis-text-muted)]">
                           {String.fromCharCode(65 + idx)}.

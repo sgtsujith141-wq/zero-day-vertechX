@@ -60,7 +60,7 @@ export function GhostTracePage() {
       },
       style: {
         background: '#141D28',
-        border: n.relationshipKind === 'probabilistic' ? '1px dashed #F59E0B' : '1px solid #2DD4BF',
+        border: n.relationshipKind === 'probabilistic' ? '1px dashed #F59E0B' : '1px solid #FF6B2B',
         borderRadius: 6,
         padding: '8px 10px',
         width: 190,
@@ -79,7 +79,7 @@ export function GhostTracePage() {
         label: e.label,
         animated: e.relationshipKind === 'probabilistic',
         style: {
-          stroke: e.relationshipKind === 'probabilistic' ? '#F59E0B' : '#2DD4BF',
+          stroke: e.relationshipKind === 'probabilistic' ? '#F59E0B' : '#FF6B2B',
           strokeDasharray: e.relationshipKind === 'probabilistic' ? '5 4' : undefined,
         },
         labelStyle: { fill: '#94A3B8', fontSize: 10 },
@@ -250,7 +250,7 @@ export function GhostTracePage() {
               >
                 <Background color="#253241" gap={20} />
                 <Controls />
-                <MiniMap style={{ background: '#080D14' }} nodeColor="#2DD4BF" />
+                <MiniMap style={{ background: '#080D14' }} nodeColor="#FF6B2B" />
               </ReactFlow>
             </CardContent>
           </Card>

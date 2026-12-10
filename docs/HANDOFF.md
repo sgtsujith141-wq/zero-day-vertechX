@@ -122,3 +122,16 @@ forensics, dashboard or compliance logic. All requirements pending.
   - Added independent `Audit Chain`, `Signature`, `Checkpoint`, `Blockchain Anchor`, and `Sync Status` indicators in `AuditTrailPage.tsx`, and synthetic offline release-token QR presentation in `SecureReleasePage.tsx`.
   - Added `src/tests/phase4bIntegration.test.ts` (4 tests) verifying 7-stage `release_evidence`, `ok`/`rejected` PDF intake flags, `LocalOperatorBridge` token enforcement, and suspended-session sign-out answer/incident preservation.
 - **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (7 files, 30 tests passed), `npm run build` passed.
+
+---
+- **Entry ID:** M4-FINAL-REDESIGN
+- **Author:** Member 4 (Frontend & Integration)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** AXIAL-inspired Single Dark Theme (`#0C0C0D` + `#FF6B2B` Orange) & UI Cleanup
+- **Summary of Changes:**
+  - Replaced the teal/light-capable theme system in `src/styles/index.css` and `src/stores/aegisStore.ts` with a single neutral-black (`#0C0C0D` / `#101011` / `#111113` / `#171719`) and orange (`#FF6B2B`) design system; removed light theme styles and `setTheme` / theme-toggle controls from `AppShell.tsx`, `ExamLayout.tsx`, and `SettingsPage.tsx`.
+  - Added minimal geometric `VertexMark` logo (`src/components/shared/VertexMark.tsx`) and reusable `ContextInspector` (`src/components/shared/ContextInspector.tsx`).
+  - Updated `Button.tsx`, `Badge.tsx`, and all workspace accents (`#2DD4BF` → `#FF6B2B`) across authentication, GhostID, Command Centre, GhostForge, Fairness, Trustees, Student Exam, GhostTrace, GhostMark, and GhostOptics.
+  - Updated `e2e/aegis.spec.ts` to assert single dark theme enforcement (`data-theme="dark"`, 0 theme toggle buttons).
+- **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (7 files, 30 tests passed), `npm run build` passed, `npm run test:e2e` (3 Playwright tests passed).

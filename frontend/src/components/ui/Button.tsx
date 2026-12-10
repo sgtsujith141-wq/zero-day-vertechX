@@ -12,17 +12,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#2DD4BF] text-[#080D14] hover:bg-[#25BCA9] font-semibold border border-[#2DD4BF]/80 shadow-xs',
+    'bg-[#FF6B2B] text-[#0C0C0D] hover:bg-[#F45B1D] active:bg-[#E95118] font-semibold border border-[#FF6B2B]/80',
   intel:
-    'bg-[#38BDF8] text-[#080D14] hover:bg-[#22ACE8] font-semibold border border-[#38BDF8]/80 shadow-xs',
+    'bg-[#7A9CC6] text-[#0C0C0D] hover:bg-[#6A8CB6] font-semibold border border-[#7A9CC6]/80',
   secondary:
-    'bg-[var(--aegis-bg-elevated)] text-[var(--aegis-text-primary)] hover:bg-[#223044] border border-[var(--aegis-border)]',
+    'bg-[var(--surface-elevated)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] border border-[var(--border)]',
   outline:
-    'bg-transparent text-[var(--aegis-text-primary)] hover:bg-[var(--aegis-bg-elevated)] border border-[var(--aegis-border)]',
+    'bg-transparent text-[var(--text-primary)] hover:bg-[var(--surface-hover)] border border-[var(--border)]',
   ghost:
-    'bg-transparent text-[var(--aegis-text-secondary)] hover:text-[var(--aegis-text-primary)] hover:bg-[var(--aegis-bg-elevated)] border border-transparent',
+    'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] border border-transparent',
   danger:
-    'bg-[#EF4444]/15 text-[#F87171] hover:bg-[#EF4444]/25 border border-[#EF4444]/40',
+    'bg-[#EF6262]/15 text-[#EF6262] hover:bg-[#EF6262]/25 border border-[#EF6262]/40',
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -39,7 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          'inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2DD4BF]/60 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--aegis-bg-app)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+          'inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B2B]/60 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--background)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
           variantClasses[variant],
           sizeClasses[size],
           className

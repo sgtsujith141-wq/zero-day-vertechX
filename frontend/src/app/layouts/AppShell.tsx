@@ -17,13 +17,11 @@ import {
   Lock,
   LogOut,
   Menu,
-  Moon,
   PenTool,
   Scale,
   Settings,
   Shield,
   ShieldCheck,
-  Sun,
   Users,
   X,
 } from 'lucide-react'
@@ -71,8 +69,6 @@ const ALL_NAV_ITEMS: NavItem[] = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useAegisStore((s) => s.session)
-  const theme = useAegisStore((s) => s.theme)
-  const setTheme = useAegisStore((s) => s.setTheme)
   const sidebarCollapsed = useAegisStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = useAegisStore((s) => s.setSidebarCollapsed)
   const incidents = useAegisStore((s) => s.incidents)
@@ -156,7 +152,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex h-12 items-center justify-between border-b border-[var(--aegis-border)] px-3">
           {(!sidebarCollapsed || mobileNavOpen) && (
             <div className="flex items-center gap-2 overflow-hidden">
-              <Shield className="h-4 w-4 shrink-0 text-[#2DD4BF]" />
+              <Shield className="h-4 w-4 shrink-0 text-[#FF6B2B]" />
               <span className="font-display truncate text-sm font-bold tracking-tight">
                 VerteX AEGIS
               </span>
@@ -196,9 +192,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                     title={item.label}
                     onClick={() => setMobileNavOpen(false)}
                     className={cn(
-                      'flex items-center gap-2.5 rounded-[5px] border-l-2 px-2.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2DD4BF]/60',
+                      'flex items-center gap-2.5 rounded-[5px] border-l-2 px-2.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B2B]/60',
                       active
-                        ? 'border-l-[#2DD4BF] bg-[#2DD4BF]/12 text-[#2DD4BF]'
+                        ? 'border-l-[#FF6B2B] bg-[#FF6B2B]/12 text-[#FF6B2B]'
                         : 'border-l-transparent text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] hover:text-[var(--aegis-text-primary)]'
                     )}
                   >
@@ -285,22 +281,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Bell className="h-3.5 w-3.5" />
               {(notifications.length > 0 || openIncidentsCount > 0) && (
-                <span className="font-mono-tech rounded-full bg-[#38BDF8]/20 px-1.5 text-[10px] text-[#38BDF8]">
+                <span className="font-mono-tech rounded-full bg-[#FF6B2B]/20 px-1.5 text-[10px] text-[#FF6B2B]">
                   {notifications.length + openIncidentsCount}
                 </span>
               )}
             </Button>
 
-            <button
-              type="button"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label="Toggle color theme"
-              className="rounded-[5px] p-1.5 text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] cursor-pointer"
-            >
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            </button>
-
-            <div className="flex items-center gap-2 border-l border-[var(--aegis-border)] pl-2">
+            <div className="flex items-center gap-2 border-l border-[var(--border)] pl-2">
               <div className="hidden text-right leading-tight sm:block">
                 <p className="text-xs font-medium text-[var(--aegis-text-primary)]">
                   {session.user.displayName}

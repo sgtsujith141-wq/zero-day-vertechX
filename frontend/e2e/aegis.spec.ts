@@ -208,10 +208,8 @@ test.describe('VerteX AEGIS Browser E2E & Visual QA Suite', () => {
     await expect(page.getByRole('heading', { name: 'System Health & Integration Diagnostics' })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '14-tech-ops-diagnostics.png'), fullPage: true })
 
-    await page.getByRole('button', { name: 'Toggle color theme' }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '17-light-theme.png'), fullPage: true })
-    await page.getByRole('button', { name: 'Toggle color theme' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.getByRole('button', { name: 'Toggle color theme' })).toHaveCount(0)
 
     expect(errors).toEqual([])
   })

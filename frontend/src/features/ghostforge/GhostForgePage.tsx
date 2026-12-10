@@ -191,7 +191,7 @@ export function GhostForgePage() {
                   <Tooltip
                     contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }}
                   />
-                  <Bar dataKey="currentBankQuestions" fill="#2DD4BF" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="currentBankQuestions" fill="#FF6B2B" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>

@@ -13,7 +13,7 @@ export interface MetricTileProps {
 
 const toneIndicator: Record<NonNullable<MetricTileProps['tone']>, string> = {
   default: 'border-l-[var(--aegis-border)]',
-  accent: 'border-l-[#2DD4BF]',
+  accent: 'border-l-[#FF6B2B]',
   intel: 'border-l-[#38BDF8]',
   success: 'border-l-[#22C55E]',
   warning: 'border-l-[#F59E0B]',

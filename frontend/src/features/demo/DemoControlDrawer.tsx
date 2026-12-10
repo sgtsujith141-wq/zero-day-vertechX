@@ -94,7 +94,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
         {/* Scenarios */}
         <div className="space-y-2">
           <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--aegis-text-secondary)]">
-            <FlaskConical className="h-3.5 w-3.5 text-[#2DD4BF]" />
+            <FlaskConical className="h-3.5 w-3.5 text-[#FF6B2B]" />
             Connected Workflow Scenarios
           </h3>
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { LogOut, Moon, Shield, Sun } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { VertexMark } from '@/components/shared/VertexMark'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { getServices } from '@/services/factory'
@@ -9,12 +10,10 @@ import { useAegisStore } from '@/stores/aegisStore'
 /**
  * Dedicated distraction-free Student Examination Layout.
  * Intentionally excludes administrative sidebar, global search, Ctrl+K command palette,
- * demo role-switching controls, and unrelated notifications.
+ * demo role-switching controls, theme toggles, and unrelated notifications.
  */
 export function ExamLayout({ children }: { children: ReactNode }) {
   const session = useAegisStore((s) => s.session)
-  const theme = useAegisStore((s) => s.theme)
-  const setTheme = useAegisStore((s) => s.setTheme)
   const navigate = useNavigate()
 
   if (!session) return null
@@ -31,28 +30,20 @@ export function ExamLayout({ children }: { children: ReactNode }) {
     >
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-4 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <Shield className="h-4 w-4 text-[#2DD4BF]" />
-          <span className="font-display text-sm font-bold tracking-tight">VerteX AEGIS</span>
-          <span className="hidden text-xs text-[var(--aegis-text-muted)] sm:inline">
-            · Candidate Examination Console
+          <VertexMark size={18} />
+          <span className="text-sm font-semibold tracking-tight">VerteX</span>
+          <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+            Candidate Examination Console
           </span>
           <Badge tone="warning" mono>
-            DEV · MOCK
+            MOCK
           </Badge>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="hidden font-mono-tech text-xs text-[var(--aegis-text-secondary)] sm:inline">
+          <span className="hidden font-mono-tech text-xs text-[var(--text-secondary)] sm:inline">
             {session.user.username}
           </span>
-          <button
-            type="button"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label="Toggle examination color theme"
-            className="rounded-[5px] p-1.5 text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] cursor-pointer"
-          >
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </button>
           <Button size="xs" variant="ghost" onClick={handleLogout} aria-label="Sign out">
             <LogOut className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Sign Out</span>

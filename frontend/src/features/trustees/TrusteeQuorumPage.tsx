@@ -94,7 +94,7 @@ export function TrusteeQuorumPage() {
       </div>
 
       {myApproval && (
-        <Card className="border-[#2DD4BF]/30">
+        <Card className="border-[#FF6B2B]/30">
           <CardHeader>
             <div>
               <CardTitle>

@@ -69,7 +69,7 @@ export function DiagnosticsPage() {
         <CardHeader>
           <div>
             <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[#2DD4BF]" />
+              <KeyRound className="h-4 w-4 text-[#FF6B2B]" />
               Authorized Local Operator Token (X-Operator-Token)
             </CardTitle>
             <CardDescription>

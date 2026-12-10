@@ -7,8 +7,6 @@ import { getRuntimeConfig } from '@/services/config'
 import { useAegisStore } from '@/stores/aegisStore'
 
 export function SettingsPage() {
-  const theme = useAegisStore((s) => s.theme)
-  const setTheme = useAegisStore((s) => s.setTheme)
   const reducedMotion = useAegisStore((s) => s.reducedMotion)
   const setReducedMotion = useAegisStore((s) => s.setReducedMotion)
   const session = useAegisStore((s) => s.session)
@@ -17,33 +15,19 @@ export function SettingsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Workspace Settings & Environment"
-        subtitle="Accessibility preferences, theme controls, and runtime adapter configuration."
+        title="Workspace Settings"
+        subtitle="Accessibility preferences and runtime adapter configuration."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Settings className="h-4 w-4 text-[#2DD4BF]" />
-              Interface & Accessibility Preferences
+              <Settings className="h-4 w-4 text-[#FF6B2B]" />
+              Accessibility Preferences
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-semibold">Color Theme</p>
-                <p className="text-[var(--aegis-text-muted)]">Stored locally as non-sensitive UI preference</p>
-              </div>
-              <div className="flex gap-1.5">
-                <Button size="xs" variant={theme === 'dark' ? 'primary' : 'outline'} onClick={() => setTheme('dark')}>
-                  Dark
-                </Button>
-                <Button size="xs" variant={theme === 'light' ? 'primary' : 'outline'} onClick={() => setTheme('light')}>
-                  Light
-                </Button>
-              </div>
-            </div>
 
             <div className="flex items-center justify-between">
               <div>

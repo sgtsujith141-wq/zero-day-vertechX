@@ -177,7 +177,7 @@ export function LoginPortalPage() {
       {/* Top status bar */}
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between border-b border-[var(--aegis-border)] pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/10 text-[#2DD4BF]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#FF6B2B]/40 bg-[#FF6B2B]/10 text-[#FF6B2B]">
             <Shield className="h-4 w-4" />
           </div>
           <div>
@@ -215,7 +215,7 @@ export function LoginPortalPage() {
               >
                 <path
                   d="M20 3L35 9V19C35 28.2 28.6 35.7 20 38C11.4 35.7 5 28.2 5 19V9L20 3Z"
-                  stroke="#2DD4BF"
+                  stroke="#FF6B2B"
                   strokeWidth="1.75"
                   fill="rgba(45, 212, 191, 0.08)"
                 />
@@ -224,7 +224,7 @@ export function LoginPortalPage() {
                   stroke="#38BDF8"
                   strokeWidth="1.25"
                 />
-                <circle cx="20" cy="20" r="3" fill="#2DD4BF" />
+                <circle cx="20" cy="20" r="3" fill="#FF6B2B" />
               </svg>
               <div>
                 <p className="font-display text-lg font-bold tracking-tight text-[var(--aegis-text-primary)]">
@@ -242,7 +242,7 @@ export function LoginPortalPage() {
             </p>
 
             <div className="space-y-3 pt-2">
-              <div className="border-l-2 border-[#2DD4BF] pl-3">
+              <div className="border-l-2 border-[#FF6B2B] pl-3">
                 <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
                   Identity Resolution
                 </p>
@@ -310,7 +310,7 @@ export function LoginPortalPage() {
                 <div
                   key={idx}
                   className={`h-1 rounded-full transition-colors ${
-                    idx <= progressIndex ? 'bg-[#2DD4BF]' : 'bg-[var(--aegis-bg-elevated)]'
+                    idx <= progressIndex ? 'bg-[#FF6B2B]' : 'bg-[var(--aegis-bg-elevated)]'
                   }`}
                 />
               ))}
@@ -433,7 +433,7 @@ export function LoginPortalPage() {
                       </div>
 
                       {otpChallenge && (
-                        <div className="rounded bg-[#2DD4BF]/10 px-2.5 py-1.5 font-mono-tech text-xs text-[#2DD4BF]">
+                        <div className="rounded bg-[#FF6B2B]/10 px-2.5 py-1.5 font-mono-tech text-xs text-[#FF6B2B]">
                           Development-only OTP: <strong>{otpChallenge.demoCode}</strong>
                         </div>
                       )}

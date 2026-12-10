@@ -38,7 +38,7 @@ export function GhostMarkPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-[#2DD4BF]" />
+              <Shield className="h-4 w-4 text-[#FF6B2B]" />
               Watermark Payload Generator
             </CardTitle>
           </CardHeader>
@@ -49,7 +49,7 @@ export function GhostMarkPage() {
               <Input value={sessionId} onChange={(e) => setSessionId(e.target.value)} placeholder="Session ID" />
             </div>
             <div className="rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3 font-mono-tech">
-              <p>Token: <strong className="text-[#2DD4BF]">{payload.token}</strong></p>
+              <p>Token: <strong className="text-[#FF6B2B]">{payload.token}</strong></p>
               <p className="mt-1 text-[11px] text-[var(--aegis-text-muted)]">
                 Signature Status: {payload.signatureStatus}
               </p>

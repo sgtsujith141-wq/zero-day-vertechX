@@ -83,7 +83,7 @@ export function GhostOpticsSurface({
               <path
                 d="M 0 18 Q 18 2 36 18 T 72 18 M 0 54 Q 18 38 36 54 T 72 54"
                 fill="none"
-                stroke="#2DD4BF"
+                stroke="#FF6B2B"
                 strokeWidth={strokeW}
               />
               <path
@@ -93,7 +93,7 @@ export function GhostOpticsSurface({
                 strokeWidth={strokeW * 0.85}
               />
               {/* Concentric rosette guides */}
-              <ellipse cx="36" cy="36" rx="16" ry="10" fill="none" stroke="#2DD4BF" strokeWidth="0.45" />
+              <ellipse cx="36" cy="36" rx="16" ry="10" fill="none" stroke="#FF6B2B" strokeWidth="0.45" />
               <ellipse cx="36" cy="36" rx="10" ry="16" fill="none" stroke="#38BDF8" strokeWidth="0.45" />
             </pattern>
           </defs>
@@ -108,7 +108,7 @@ export function GhostOpticsSurface({
           className="pointer-events-none absolute inset-0 opacity-[0.055]"
           style={{
             backgroundImage:
-              'repeating-linear-gradient(135deg, #2DD4BF 0px, #2DD4BF 1px, transparent 1px, transparent 12px)',
+              'repeating-linear-gradient(135deg, #FF6B2B 0px, #FF6B2B 1px, transparent 1px, transparent 12px)',
           }}
         />
       )}

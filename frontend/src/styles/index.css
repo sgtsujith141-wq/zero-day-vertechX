@@ -23,38 +23,62 @@
   --color-text-primary: var(--aegis-text-primary);
   --color-text-secondary: var(--aegis-text-secondary);
   --color-text-muted: var(--aegis-text-muted);
-  --color-accent: #2DD4BF;
-  --color-intel: #38BDF8;
-  --color-success: #22C55E;
-  --color-warning: #F59E0B;
-  --color-critical: #EF4444;
+  --color-accent: #FF6B2B;
+  --color-intel: #7A9CC6;
+  --color-success: #4CAF80;
+  --color-warning: #E9AA52;
+  --color-critical: #EF6262;
 }
 
-:root,
-[data-theme="dark"] {
-  --aegis-bg-app: #080D14;
-  --aegis-bg-secondary: #101720;
-  --aegis-bg-panel: #141D28;
-  --aegis-bg-elevated: #1A2534;
-  --aegis-border: #253241;
-  --aegis-text-primary: #E8EDF3;
-  --aegis-text-secondary: #A3B3C6;
-  --aegis-text-muted: #8294A8;
-  --aegis-grid-line: rgba(56, 189, 248, 0.05);
+:root {
   color-scheme: dark;
-}
 
-[data-theme="light"] {
-  --aegis-bg-app: #F3F6FA;
-  --aegis-bg-secondary: #FFFFFF;
-  --aegis-bg-panel: #FFFFFF;
-  --aegis-bg-elevated: #F1F5F9;
-  --aegis-border: #CBD5E1;
-  --aegis-text-primary: #0F172A;
-  --aegis-text-secondary: #334155;
-  --aegis-text-muted: #475569;
-  --aegis-grid-line: rgba(15, 23, 42, 0.04);
-  color-scheme: light;
+  --background: #0C0C0D;
+  --sidebar: #101011;
+  --surface: #111113;
+  --surface-elevated: #171719;
+  --surface-hover: #1B1B1E;
+  --surface-selected: #202023;
+
+  --border: #242427;
+  --border-subtle: #1D1D20;
+  --border-strong: #343438;
+
+  --text-primary: #F3F3F4;
+  --text-secondary: #A1A1AA;
+  --text-muted: #8B8B94;
+
+  --accent: #FF6B2B;
+  --accent-hover: #F45B1D;
+  --accent-active: #E95118;
+  --accent-subtle: rgba(255, 107, 43, 0.10);
+
+  --success: #4CAF80;
+  --success-subtle: rgba(76, 175, 128, 0.12);
+
+  --warning: #E9AA52;
+  --warning-subtle: rgba(233, 170, 82, 0.12);
+
+  --danger: #EF6262;
+  --danger-subtle: rgba(239, 98, 98, 0.12);
+
+  --info: #7A9CC6;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* Compatibility aliases */
+  --aegis-bg-app: #0C0C0D;
+  --aegis-bg-secondary: #101011;
+  --aegis-bg-panel: #111113;
+  --aegis-bg-elevated: #171719;
+  --aegis-border: #242427;
+  --aegis-text-primary: #F3F3F4;
+  --aegis-text-secondary: #A1A1AA;
+  --aegis-text-muted: #8B8B94;
+  --aegis-grid-line: rgba(255, 255, 255, 0.03);
 }
 
 * {

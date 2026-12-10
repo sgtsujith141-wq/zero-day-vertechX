@@ -57,7 +57,7 @@ export function ReauthModal({
     >
       <div className="space-y-3">
         <div className="flex items-center gap-2 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5 text-xs text-[var(--aegis-text-secondary)]">
-          <ShieldCheck className="h-4 w-4 text-[#2DD4BF]" />
+          <ShieldCheck className="h-4 w-4 text-[#FF6B2B]" />
           <span>
             Signed in as <strong className="text-[var(--aegis-text-primary)]">{session?.user.displayName}</strong>
           </span>

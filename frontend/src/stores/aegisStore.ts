@@ -48,7 +48,7 @@ export interface ToastMessage {
 }
 
 export interface AegisState {
-  theme: 'dark' | 'light'
+  theme: 'dark'
   reducedMotion: boolean
   sidebarCollapsed: boolean
   mockLatencyMs: number
@@ -77,7 +77,6 @@ export interface AegisState {
   toasts: ToastMessage[]
   notifications: ToastMessage[]
 
-  setTheme: (theme: 'dark' | 'light') => void
   setReducedMotion: (v: boolean) => void
   setSidebarCollapsed: (v: boolean) => void
   setMockLatencyMs: (ms: number) => void
@@ -102,14 +101,13 @@ export interface AegisState {
   resetDemoState: () => void
 }
 
-function getInitialTheme(): 'dark' | 'light' {
-  if (typeof window === 'undefined') return 'dark'
-  const saved = window.localStorage.getItem('aegis_ui_theme')
-  return saved === 'light' ? 'light' : 'dark'
+if (typeof window !== 'undefined') {
+  window.localStorage.removeItem('aegis_ui_theme')
+  document.documentElement.setAttribute('data-theme', 'dark')
 }
 
 export const useAegisStore = create<AegisState>((set) => ({
-  theme: getInitialTheme(),
+  theme: 'dark',
   reducedMotion: false,
   sidebarCollapsed: false,
   mockLatencyMs: 100,
@@ -174,13 +172,6 @@ export const useAegisStore = create<AegisState>((set) => ({
   toasts: [],
   notifications: [],
 
-  setTheme: (theme) => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('aegis_ui_theme', theme)
-      document.documentElement.setAttribute('data-theme', theme)
-    }
-    set({ theme })
-  },
   setReducedMotion: (reducedMotion) => {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion))

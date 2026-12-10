@@ -7,7 +7,7 @@ const dotColors: Record<StatusTone, string> = {
   warning: 'bg-[#F59E0B]',
   critical: 'bg-[#EF4444]',
   intel: 'bg-[#38BDF8]',
-  accent: 'bg-[#2DD4BF]',
+  accent: 'bg-[#FF6B2B]',
   neutral: 'bg-[#64748B]',
 }
 

@@ -4,12 +4,12 @@ import { cn } from '@/lib/cn'
 export type BadgeTone = 'neutral' | 'accent' | 'intel' | 'success' | 'warning' | 'critical'
 
 const toneClasses: Record<BadgeTone, string> = {
-  neutral: 'bg-[var(--aegis-bg-elevated)] text-[var(--aegis-text-secondary)] border-[var(--aegis-border)]',
-  accent: 'bg-[#2DD4BF]/12 text-[#2DD4BF] border-[#2DD4BF]/30',
-  intel: 'bg-[#38BDF8]/12 text-[#38BDF8] border-[#38BDF8]/30',
-  success: 'bg-[#22C55E]/12 text-[#4ADE80] border-[#22C55E]/30',
-  warning: 'bg-[#F59E0B]/12 text-[#FBBF24] border-[#F59E0B]/30',
-  critical: 'bg-[#EF4444]/12 text-[#F87171] border-[#EF4444]/30',
+  neutral: 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border-[var(--border)]',
+  accent: 'bg-[#FF6B2B]/12 text-[#FF6B2B] border-[#FF6B2B]/30',
+  intel: 'bg-[#7A9CC6]/12 text-[#7A9CC6] border-[#7A9CC6]/30',
+  success: 'bg-[#4CAF80]/12 text-[#4CAF80] border-[#4CAF80]/30',
+  warning: 'bg-[#E9AA52]/12 text-[#E9AA52] border-[#E9AA52]/30',
+  critical: 'bg-[#EF6262]/12 text-[#EF6262] border-[#EF6262]/30',
 }
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

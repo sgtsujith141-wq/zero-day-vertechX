@@ -79,7 +79,7 @@ export function CommandCentrePage() {
       <Card>
         <CardHeader>
           <CardTitle>End-to-End Examination Lifecycle</CardTitle>
-          <span className="font-mono-tech text-xs text-[#2DD4BF]">
+          <span className="font-mono-tech text-xs text-[#FF6B2B]">
             Stage {activeStageIdx + 1}/11 · {LIFECYCLE_STAGES[activeStageIdx]}
           </span>
         </CardHeader>
@@ -93,7 +93,7 @@ export function CommandCentrePage() {
                   key={stage}
                   className={`rounded-[5px] border px-2 py-2 text-center text-[11px] ${
                     current
-                      ? 'border-[#2DD4BF]/60 bg-[#2DD4BF]/12 font-semibold text-[#2DD4BF]'
+                      ? 'border-[#FF6B2B]/60 bg-[#FF6B2B]/12 font-semibold text-[#FF6B2B]'
                       : done
                         ? 'border-[#22C55E]/30 bg-[#22C55E]/8 text-[var(--aegis-text-primary)]'
                         : 'border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] text-[var(--aegis-text-muted)]'

@@ -63,7 +63,7 @@ export function GhostOpticsLabPage() {
               type="button"
               onClick={() => setMode(m.id)}
               className={`text-left transition-all cursor-pointer rounded-[8px] ${
-                mode === m.id ? 'ring-2 ring-[#2DD4BF]' : 'opacity-90 hover:opacity-100'
+                mode === m.id ? 'ring-2 ring-[#FF6B2B]' : 'opacity-90 hover:opacity-100'
               }`}
             >
               <GhostOpticsSurface
@@ -95,7 +95,7 @@ export function GhostOpticsLabPage() {
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Award className="h-4 w-4 text-[#2DD4BF]" />
+                <Award className="h-4 w-4 text-[#FF6B2B]" />
                 Active Specimen Preview ({mode})
               </CardTitle>
               <CardDescription>Synthetic sample question under selected GhostOptics mode</CardDescription>

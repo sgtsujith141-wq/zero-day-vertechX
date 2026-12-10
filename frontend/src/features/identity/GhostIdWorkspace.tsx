@@ -164,7 +164,7 @@ export function GhostIdWorkspace({
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Camera className="h-4 w-4 text-[#2DD4BF]" />
+                <Camera className="h-4 w-4 text-[#FF6B2B]" />
                 <span>Face Presence & Simulated Identity Match</span>
               </CardTitle>
               <CardDescription>
@@ -193,7 +193,7 @@ export function GhostIdWorkspace({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 flex items-center justify-center"
               >
-                <div className="h-36 w-28 rounded-full border border-dashed border-[#2DD4BF]/60" />
+                <div className="h-36 w-28 rounded-full border border-dashed border-[#FF6B2B]/60" />
               </div>
             </div>
 
@@ -341,7 +341,7 @@ export function GhostIdWorkspace({
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <IdCard className="h-4 w-4 text-[#2DD4BF]" />
+                <IdCard className="h-4 w-4 text-[#FF6B2B]" />
                 <span>Simulated Identity Reference Verification</span>
               </CardTitle>
               <CardDescription>
@@ -379,7 +379,7 @@ export function GhostIdWorkspace({
                   </Button>
                 </div>
                 {issuedDemoOtp && (
-                  <p className="mt-1 font-mono-tech text-[11px] text-[#2DD4BF]">
+                  <p className="mt-1 font-mono-tech text-[11px] text-[#FF6B2B]">
                     Dev-only OTP: {issuedDemoOtp}
                   </p>
                 )}

@@ -102,7 +102,7 @@ export function FairnessAnalyticsPage() {
                 <Tooltip contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }} />
                 <Legend />
                 <Line type="monotone" dataKey="minExpectedScore" name="Min Paper" stroke="#38BDF8" strokeWidth={2} isAnimationActive={false} />
-                <Line type="monotone" dataKey="meanExpectedScore" name="Mean" stroke="#2DD4BF" strokeWidth={2} isAnimationActive={false} />
+                <Line type="monotone" dataKey="meanExpectedScore" name="Mean" stroke="#FF6B2B" strokeWidth={2} isAnimationActive={false} />
                 <Line type="monotone" dataKey="maxExpectedScore" name="Max Paper" stroke="#F59E0B" strokeWidth={2} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
@@ -126,7 +126,7 @@ export function FairnessAnalyticsPage() {
                 <YAxis stroke="#94A3B8" fontSize={12} domain={[0, 0.8]} />
                 <Tooltip contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }} />
                 <ReferenceLine y={fairness.maxPermittedSpread} stroke="#EF4444" strokeDasharray="4 4" label={{ value: 'Max 0.50', fill: '#F87171', fontSize: 11 }} />
-                <Bar dataKey="spread" name="Observed Spread" fill="#2DD4BF" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="spread" name="Observed Spread" fill="#FF6B2B" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

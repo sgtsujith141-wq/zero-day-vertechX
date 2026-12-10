@@ -6,7 +6,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     <input
       ref={ref}
       className={cn(
-        'h-9 w-full rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 text-sm text-[var(--aegis-text-primary)] placeholder:text-[var(--aegis-text-muted)] focus:border-[#2DD4BF] focus:outline-none focus:ring-1 focus:ring-[#2DD4BF]/50 disabled:cursor-not-allowed disabled:opacity-50',
+        'h-9 w-full rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 text-sm text-[var(--aegis-text-primary)] placeholder:text-[var(--aegis-text-muted)] focus:border-[#FF6B2B] focus:outline-none focus:ring-1 focus:ring-[#FF6B2B]/50 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}
@@ -20,7 +20,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     <select
       ref={ref}
       className={cn(
-        'h-9 w-full rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 text-sm text-[var(--aegis-text-primary)] focus:border-[#2DD4BF] focus:outline-none focus:ring-1 focus:ring-[#2DD4BF]/50 disabled:cursor-not-allowed disabled:opacity-50',
+        'h-9 w-full rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 text-sm text-[var(--aegis-text-primary)] focus:border-[#FF6B2B] focus:outline-none focus:ring-1 focus:ring-[#FF6B2B]/50 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}
@@ -36,7 +36,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
     <textarea
       ref={ref}
       className={cn(
-        'w-full rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 py-2 text-sm text-[var(--aegis-text-primary)] placeholder:text-[var(--aegis-text-muted)] focus:border-[#2DD4BF] focus:outline-none focus:ring-1 focus:ring-[#2DD4BF]/50 disabled:cursor-not-allowed disabled:opacity-50',
+        'w-full rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 py-2 text-sm text-[var(--aegis-text-primary)] placeholder:text-[var(--aegis-text-muted)] focus:border-[#FF6B2B] focus:outline-none focus:ring-1 focus:ring-[#FF6B2B]/50 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}
