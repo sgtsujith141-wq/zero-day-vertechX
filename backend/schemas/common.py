@@ -11,8 +11,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "1.1.0"
-SchemaVersion = Literal["1.1.0"]
+SCHEMA_VERSION = "1.2.0"
+SchemaVersion = Literal["1.2.0"]
 
 # ---- Problem-statement constants (single source of truth) ----
 NUM_CENTRES = 500

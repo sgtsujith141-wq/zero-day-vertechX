@@ -77,7 +77,7 @@ def test_adapter_prefers_evidence_aware_method(tmp_path):
                               item_matches=[{"item_index": i, "match_type": "decoy", "similarity": 0.1}
                                             for i in range(20)], estimated_decoy_fraction=1.0,
                               source_class="fabricated", paper_attributions=[], overall_confidence=0.2,
-                              method="stub", evidence_sha256="1" * 64)
+                              method="stub", evidence_sha256="1" * 64, score_kind="heuristic_score")
     from backend.schemas.models import LeakSubmission
     leak = LeakSubmission(leak_id="L2", exam_id=EXAM, received_at="2027-03-01T10:00:00Z", items=["x"] * 20)
     out = GhostTraceAdapter(EvidenceAware(), ctx).investigate(EXAM, leak, Actor("investigator", "i"))
@@ -133,7 +133,7 @@ def _report(report_id, leak, paper_attributions):
                                     for i in range(len(leak.items))],
                       estimated_decoy_fraction=0.0, source_class=LeakSourceClass.INCONCLUSIVE,
                       paper_attributions=paper_attributions, setter_attributions=[], overall_confidence=0.0,
-                      method="test", limitations=[], evidence_sha256="0" * 64)
+                      method="test", limitations=[], evidence_sha256="0" * 64, score_kind="heuristic_score")
 
 
 def _released(tmp_path):
@@ -165,8 +165,8 @@ def test_out_of_scope_report_or_bundle_rejected_and_not_stored(tmp_path, field):
             pid = inputs.papers[0].paper_id if field != "paper" else "P9999"
             cid = inputs.assignments[0].centre_id if field != "centre" else "C999"
             rep = _report("R1", leak, [PaperAttribution(paper_id=pid, centre_ids=[cid], matched_question_count=0,
-                                                         unique_evidence_count=0, posterior=0.1,
-                                                         credible_interval=(0.0, 0.2))])
+                                                         unique_evidence_count=0, score_kind="heuristic_score",
+                                                         heuristic_score={"value": 0.1, "method": "test"})])
             return rep, Bundle("EX-OTHER" if field == "bundle_exam" else EXAM)
 
     leak = LeakSubmission(leak_id="L1", exam_id=EXAM, received_at="2027-03-01T10:00:00Z", items=["x"] * 20)

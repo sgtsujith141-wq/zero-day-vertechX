@@ -5,6 +5,6 @@
   "ed25519_verify_key_b64": "1FyDJjoax5TNi0UZRSpm3zfqgmjtDdMrXOjqyUmmZDE=",
   "name": "Synthetic Centre 001",
   "region": "Region-A",
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "x25519_public_key_b64": "FdzAGHIBuwdaquDOa09TIJcDHQmi8A5osLylWZHXax4="
 }

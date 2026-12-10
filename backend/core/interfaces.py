@@ -1,4 +1,4 @@
-"""Module interfaces (typing.Protocol). Contract v1.1.0.
+"""Module interfaces (typing.Protocol). Contract v1.2.0.
 
 These live in backend/core (Member 1) so that each owner can implement them in
 their own package without editing anyone else's code. Member 1 wires
@@ -156,7 +156,7 @@ class ForensicInvestigator(Protocol):
         assignments: Sequence[CentreAssignment],
     ) -> LeakReport:
         """Match items (<=10% word edits, <=20% decoys), attribute to <=3
-        papers / setters with posteriors and credible intervals."""
+        papers / setters with explicit score_kind (heuristic_score or calibrated_posterior, D046)."""
         ...
 
 

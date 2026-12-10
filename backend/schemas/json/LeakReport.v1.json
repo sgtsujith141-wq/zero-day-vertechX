@@ -1,5 +1,96 @@
 {
   "$defs": {
+    "CalibratedPosterior": {
+      "additionalProperties": false,
+      "description": "A probability whose calibration was measured on held-out data identified by calibration_reference.",
+      "properties": {
+        "calibration_reference": {
+          "description": "Id of the held-out calibration evaluation (ECE/Brier report)",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Calibration Reference",
+          "type": "string"
+        },
+        "credible_interval": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Credible Interval",
+          "type": "array"
+        },
+        "credible_level": {
+          "description": "e.g. 0.9 for a 90% interval",
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Credible Level",
+          "type": "number"
+        },
+        "probability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Probability",
+          "type": "number"
+        },
+        "schema_version": {
+          "const": "1.2.0",
+          "default": "1.2.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "probability",
+        "credible_interval",
+        "credible_level",
+        "calibration_reference"
+      ],
+      "title": "CalibratedPosterior",
+      "type": "object"
+    },
+    "HeuristicScore": {
+      "additionalProperties": false,
+      "description": "Uncalibrated ranking score in [0, 1]. NOT a probability: no posterior, no credible interval.\nConsumers must not render it as a percentage chance, likelihood or guilt.",
+      "properties": {
+        "calibration_status": {
+          "const": "uncalibrated",
+          "default": "uncalibrated",
+          "title": "Calibration Status",
+          "type": "string"
+        },
+        "method": {
+          "description": "How the score was computed",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Method",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.2.0",
+          "default": "1.2.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "value": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "method"
+      ],
+      "title": "HeuristicScore",
+      "type": "object"
+    },
     "LeakItemMatch": {
       "additionalProperties": false,
       "properties": {
@@ -43,8 +134,8 @@
           "title": "Question Id"
         },
         "schema_version": {
-          "const": "1.1.0",
-          "default": "1.1.0",
+          "const": "1.2.0",
+          "default": "1.2.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -87,6 +178,17 @@
     "PaperAttribution": {
       "additionalProperties": false,
       "properties": {
+        "calibrated_posterior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalibratedPosterior"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "centre_ids": {
           "items": {
             "examples": [
@@ -98,19 +200,16 @@
           "title": "Centre Ids",
           "type": "array"
         },
-        "credible_interval": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
+        "heuristic_score": {
+          "anyOf": [
             {
-              "type": "number"
+              "$ref": "#/$defs/HeuristicScore"
             },
             {
-              "type": "number"
+              "type": "null"
             }
           ],
-          "title": "Credible Interval",
-          "type": "array"
+          "default": null
         },
         "matched_question_count": {
           "maximum": 90,
@@ -126,17 +225,14 @@
           "title": "Paper Id",
           "type": "string"
         },
-        "posterior": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Posterior",
-          "type": "number"
-        },
         "schema_version": {
-          "const": "1.1.0",
-          "default": "1.1.0",
+          "const": "1.2.0",
+          "default": "1.2.0",
           "title": "Schema Version",
           "type": "string"
+        },
+        "score_kind": {
+          "$ref": "#/$defs/ScoreKind"
         },
         "unique_evidence_count": {
           "description": "Matched questions found in no other candidate paper",
@@ -149,31 +245,58 @@
         "paper_id",
         "matched_question_count",
         "unique_evidence_count",
-        "posterior",
-        "credible_interval"
+        "score_kind"
       ],
       "title": "PaperAttribution",
       "type": "object"
     },
+    "ScoreKind": {
+      "description": "v1.2.0 (D046): what an attribution score IS. Only a calibrated posterior is a probability.",
+      "enum": [
+        "heuristic_score",
+        "calibrated_posterior"
+      ],
+      "title": "ScoreKind",
+      "type": "string"
+    },
     "SetterAttribution": {
       "additionalProperties": false,
       "properties": {
+        "calibrated_posterior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalibratedPosterior"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "heuristic_score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeuristicScore"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "matched_question_count": {
           "minimum": 0,
           "title": "Matched Question Count",
           "type": "integer"
         },
-        "posterior": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Posterior",
-          "type": "number"
-        },
         "schema_version": {
-          "const": "1.1.0",
-          "default": "1.1.0",
+          "const": "1.2.0",
+          "default": "1.2.0",
           "title": "Schema Version",
           "type": "string"
+        },
+        "score_kind": {
+          "$ref": "#/$defs/ScoreKind"
         },
         "setter_id": {
           "examples": [
@@ -187,7 +310,7 @@
       "required": [
         "setter_id",
         "matched_question_count",
-        "posterior"
+        "score_kind"
       ],
       "title": "SetterAttribution",
       "type": "object"
@@ -277,10 +400,14 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.1.0",
-      "default": "1.1.0",
+      "const": "1.2.0",
+      "default": "1.2.0",
       "title": "Schema Version",
       "type": "string"
+    },
+    "score_kind": {
+      "$ref": "#/$defs/ScoreKind",
+      "description": "Kind of every attribution score in this report"
     },
     "setter_attributions": {
       "items": {
@@ -305,9 +432,10 @@
     "paper_attributions",
     "overall_confidence",
     "method",
-    "evidence_sha256"
+    "evidence_sha256",
+    "score_kind"
   ],
   "title": "LeakReport",
   "type": "object",
-  "x-schema-version": "1.1.0"
+  "x-schema-version": "1.2.0"
 }

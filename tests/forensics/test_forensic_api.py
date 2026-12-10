@@ -157,7 +157,8 @@ def test_leaks_endpoint_uses_adapter_when_investigator_present(post):
                               item_matches=[{"item_index": i, "match_type": "unmatched", "similarity": 0.0}
                                             for i in range(20)],
                               estimated_decoy_fraction=1.0, source_class="inconclusive", paper_attributions=[],
-                              overall_confidence=0.0, method="stub", evidence_sha256="0" * 64)
+                              overall_confidence=0.0, method="stub", evidence_sha256="0" * 64,
+                              score_kind="heuristic_score")
     c.app.state.investigator = StubInvestigator()
     leak = {"leak_id": "L1", "exam_id": EXAM, "received_at": "2027-03-01T10:00:00Z", "items": ["q"] * 20}
     r = c.post(f"/api/v1/exams/{EXAM}/leaks", json=leak, headers=c.h["investigator"])

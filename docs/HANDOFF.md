@@ -5,10 +5,16 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 ---
 
 ## M1-G2 — GhostBrain HTTP integration · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
-Branch `m1/phase5-m3-integration` (v1.1.0 baseline; `m1/schema-v1.2.0` kept separate until M3 migrates).
+Branch `m1/phase5-m3-integration` (v1.1.0 baseline; schema v1.2.0 was kept separate at that integration point pending M3 migration).
 - `backend/forensics/ghostbrain_api.py` wires M3's real `ProductionGhostBrainService` to 10 routes: the 7 documented ones plus `assessments`, `hypotheses` and `security-events`. Security model in D047; contract in API_CONTRACTS "GhostBrain". `ForensicContext.verify_grant_incident` added.
 - Tests: `tests/forensics/test_ghostbrain_api.py` (7, real service). Full suite **412 passed, 7 skipped, 2 failed**. Both failures are M3-owned `adapter_mode` assertions (unchanged). `export --check`: up to date.
 - Not done: GhostResponse on HTTP (advisory only, by design); M4 agreement on the three new routes.
+
+## M1-S12 — Shared schema v1.2.0 uncertainty contract · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/schema-v1.2.0` @ `28aac11` (from `e9b1f84`). This schema change was kept off `m1/phase5-m3-integration` until M3 migrates; it is now being integrated into `m3/ghostbrain`.
+- `ScoreKind`, `HeuristicScore`, `CalibratedPosterior`; `PaperAttribution`/`SetterAttribution`/`LeakReport.score_kind`; strict validation; schemas and fixtures regenerated (`export --check` up to date). D046, docs/SCHEMA_V1_2_MIGRATION.md.
+- Results on this branch: non-slow suite excluding `tests/leak_intelligence`: **329 passed, 7 skipped, 1 failed** (real GhostTrace over HTTP); `tests/leak_intelligence`: **29 failed, 51 passed**, due to M3's v1.1.0 field construction. `/leaks` with real GhostTrace fails until M3 migrates.
+- GhostResponse unchanged and advisory.
 
 ## M1-P5c — M2 takeover: GhostForge wired end to end · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 Working tree on `m1/phase5-m3-integration` (UNCOMMITTED, awaiting Sujith's authorization). M2's remote `cacf5ca` contains no GhostForge changes beyond `d462751` (it only merges M1 `d622dd9`). Nishu's reported "five follow-up files" are NOT on the remote.
@@ -39,15 +45,15 @@ Working tree on `m1/phase5-m3-integration` (UNCOMMITTED, awaiting Sujith's autho
 **Outstanding integration dependencies / blockers**
 - M1's incoming GhostBrain HTTP integration now provides the production routes; M4 agreement on the three additional routes remains open. M1 must continue to bind submitted leak content to the exact original evidence body and derive actors from authenticated requests.
 - GhostResponse remains advisory and is not exposed over production HTTP. No production execution adapter or trusted production `AssignmentStateVerifier` is wired; absent adapters fail closed and recovery issues no replacement recommendation.
-- Shared schema v1.1.0 still requires posterior-shaped fields despite their heuristic, uncalibrated meaning. The proposed v1.2.0 score-kind/calibration contract still needs M1/M4 coordination; R19–R24 remain pending in the requirements matrix.
+- Shared schema v1.2.0 is approved by M3 and is being integrated; M3/M4 migration remains pending, so existing GhostTrace v1.1.0 field construction and `/leaks` integration remain blocked until migrated. R19–R24 remain pending in the requirements matrix.
 - Windows PDF sandbox behavior and secret-file ACL enforcement were not validated successfully by the full suite in this environment.
 
-**Exact next action:** M1/M4 to agree the GhostBrain route contract and request-to-evidence binding; M1 to provide an approved production execution path and trusted assignment-state verifier before any production GhostResponse recovery can be enabled. Keep the uncertainty-schema change coordinated with M1/M4; do not begin Phase 4.
+**Exact next action:** M3 to migrate GhostTrace and its tests to the approved v1.2.0 uncertainty contract, coordinating integration with M1/M4; M1/M4 to agree the three additional GhostBrain routes and request-to-evidence binding; M1 to provide an approved production execution path and trusted assignment-state verifier before any production GhostResponse recovery can be enabled. Do not begin Phase 4.
 
 ## M3-P5 continuation — Production GhostBrain providers · 2026-12-10 · Member 3 (Pranav)
 
 **Branch / commit:** `m3/ghostbrain` @ `1f98189` (production integration; pushed to `origin/m3/ghostbrain`).
-This entry records the earlier pre-M1-integration status; the later M1-G2 and M3-P6 entries above supersede the route and assignment-verification dependencies described below.
+This entry records the earlier pre-M1-integration and pre-v1.2.0 status; the later M1-G2, M1-S12 and M3-P6 entries above supersede its route, assignment-verification and uncertainty-schema dependencies.
 
 **What changed**
 - Added `ProductionGhostBrainService`, bound to M1's `ForensicContext`, investigator-authorized inputs, restricted `EvidencePort`, verified audit/release snapshots, and append-only `IncidentStore`. Production factory calls reject synthetic providers and local GhostBrain storage.
@@ -73,7 +79,7 @@ This entry records the earlier pre-M1-integration status; the later M1-G2 and M3
 **Outstanding integration dependencies / blockers**
 - M1 still owns authenticated GhostBrain HTTP routes; the headless service is not endpoint wiring. The route must derive the investigator actor from M1 authentication and bind the parsed submission to the exact evidence body it stores. GhostBrain cannot read originals through `EvidencePort`.
 - M1 signed-assignment verification is still absent, so exposure is advisory. Offline release remains uncertain until signed events synchronize.
-- `LeakReport` posterior-shaped values remain heuristic and uncalibrated; the additive `score_kind` / calibration-note schema proposal needs M1/M3 agreement. R19–R24 remain pending in the requirements matrix until its owner updates it.
+- The approved v1.2.0 `score_kind` contract supersedes the earlier uncertainty-schema proposal; M3/M4 migration is still pending. R19–R24 remain pending in the requirements matrix until its owner updates it.
 - GhostResponse remains unavailable for production until M1 supplies authorization, execution, and verified assignment providers.
 - The full-suite failures above need M1-owned test updates and Windows-compatible permission assertions; they were not changed here.
 

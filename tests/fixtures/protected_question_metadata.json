@@ -1,8 +1,8 @@
 {
-  "content_sha256": "7dc1761fc971a596937eb95f2f3d6966d0b7da9a6fe9e180e44155fc81cbbf4f",
+  "content_sha256": "35b878c57bba8b31268d53dfe25614658422899f4cdc1318d52fe215f172ed24",
   "correct_option": "B",
   "difficulty": -1.63,
   "question_id": "Q0001",
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "setter_id": "S01"
 }

@@ -1,10 +1,10 @@
-# API and data contracts — v1.1.0
+# API and data contracts — v1.2.0
 
 Owner: Member 1. Source of truth: `backend/schemas/models.py` (Pydantic) →
 generated `backend/schemas/json/<Name>.v1.json` (JSON Schema) and `tests/fixtures/*.json`.
 
 ## Versioning
-- Every object carries `schema_version: "1.1.0"` (D014: additive AuditEvent fields, AssignmentLeaf/Proof); unknown fields are rejected (`extra=forbid`).
+- Every object carries `schema_version: "1.2.0"` (v1.2.0, D046: uncertainty contract, see docs/SCHEMA_V1_2_MIGRATION.md; earlier:  (D014: additive AuditEvent fields, AssignmentLeaf/Proof); unknown fields are rejected (`extra=forbid`).
 - Patch: docs only. Minor: new optional field. Major: anything else → new `vN` schema files.
 - After any change: `python -m backend.schemas.export`; `pytest` fails if generated files are stale.
 - Hash/sign only via `backend/schemas/canonical.py` (sorted keys, no whitespace, UTF-8).
@@ -29,7 +29,7 @@ generated `backend/schemas/json/<Name>.v1.json` (JSON Schema) and `tests/fixture
 | `ReleaseToken` | sent at T | 3 distinct trustee shares; 99 B raw / 132 B Base64 |
 | `AuditEvent` | PUBLIC | hash-chained |
 | `LeakSubmission` | CENTRAL-ONLY | 20–90 items |
-| `LeakReport` | CENTRAL-ONLY | one match per item; ≤3 papers; posterior ∈ credible interval |
+| `LeakReport` | CENTRAL-ONLY | one match per item; ≤3 papers; `score_kind` explicit and equal on every attribution; `heuristic_score` has no probability/interval; `calibrated_posterior` needs probability ∈ interval, level and calibration reference (D046) |
 | `ComplianceResult` | PUBLIC | overall status derived from checks (fail > pending > pass) |
 
 Structural validation ≠ requirement satisfaction: e.g. `Paper` checks its *claimed* counts; the
@@ -113,7 +113,7 @@ Local exam server (`offline_client/server.py`, per centre): `/local/v1/status`, 
 content investigator-only). `forensics/{bank,papers,assignments}` now return **403 `pre_release_restricted`**
 before RELEASED unless an `X-Forensic-Grant` is supplied. `forensics/papers` adds `token_issued` and
 `decryption_confirmation`. The dashboard adds `release_evidence` counts; `releases` is unchanged and counts token issuance.
-Forensic response models are versioned `forensic-1.0.0` (M1-owned); shared contracts remain **v1.1.0**.
+Forensic response models are versioned `forensic-1.0.0` (M1-owned); shared contracts are **v1.2.0**.
 
 ### Not implemented (owned by teammates)
 | Path | Owner |

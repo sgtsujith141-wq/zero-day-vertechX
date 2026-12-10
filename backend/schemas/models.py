@@ -1,4 +1,4 @@
-"""Shared, versioned Pydantic contracts (schema v1.1.0; see docs/DECISIONS.md D014).
+"""Shared, versioned Pydantic contracts (schema v1.2.0; see docs/DECISIONS.md D014, D046).
 
 Data classification (see docs/THREAT_MODEL.md):
   CENTRAL-ONLY   never leaves the central authority (answer keys, difficulty,
@@ -513,19 +513,75 @@ class LeakSourceClass(str, Enum):
     INCONCLUSIVE = "inconclusive"
 
 
+class ScoreKind(str, Enum):
+    """v1.2.0 (D046): what an attribution score IS. Only a calibrated posterior is a probability."""
+
+    HEURISTIC_SCORE = "heuristic_score"
+    CALIBRATED_POSTERIOR = "calibrated_posterior"
+
+
+class HeuristicScore(ContractModel):
+    """Uncalibrated ranking score in [0, 1]. NOT a probability: no posterior, no credible interval.
+    Consumers must not render it as a percentage chance, likelihood or guilt."""
+
+    value: float = Field(ge=0, le=1)
+    method: str = Field(min_length=1, max_length=128, description="How the score was computed")
+    calibration_status: Literal["uncalibrated"] = "uncalibrated"
+
+
+class CalibratedPosterior(ContractModel):
+    """A probability whose calibration was measured on held-out data identified by calibration_reference."""
+
+    probability: float = Field(ge=0, le=1)
+    credible_interval: tuple[float, float]
+    credible_level: float = Field(gt=0, lt=1, description="e.g. 0.9 for a 90% interval")
+    calibration_reference: str = Field(min_length=1, max_length=128,
+                                       description="Id of the held-out calibration evaluation (ECE/Brier report)")
+
+    @model_validator(mode="after")
+    def _interval(self) -> "CalibratedPosterior":
+        lo, hi = self.credible_interval
+        if not (0 <= lo <= self.probability <= hi <= 1):
+            raise ValueError("credible_interval must satisfy 0 <= lo <= probability <= hi <= 1")
+        return self
+
+
+def _check_score(obj) -> None:
+    h, c = obj.heuristic_score, obj.calibrated_posterior
+    if obj.score_kind is ScoreKind.HEURISTIC_SCORE and (h is None or c is not None):
+        raise ValueError("score_kind=heuristic_score requires heuristic_score and forbids calibrated_posterior")
+    if obj.score_kind is ScoreKind.CALIBRATED_POSTERIOR and (c is None or h is not None):
+        raise ValueError("score_kind=calibrated_posterior requires calibrated_posterior and forbids heuristic_score")
+
+
 class PaperAttribution(ContractModel):
     paper_id: PaperId
     centre_ids: list[CentreId] = Field(default_factory=list)
     matched_question_count: int = Field(ge=0, le=QUESTIONS_PER_PAPER)
     unique_evidence_count: int = Field(ge=0, description="Matched questions found in no other candidate paper")
-    posterior: float = Field(ge=0, le=1)
-    credible_interval: tuple[float, float]
+    # --- v1.2.0 (D046): replaces `posterior` + `credible_interval` ---
+    score_kind: ScoreKind
+    heuristic_score: HeuristicScore | None = None
+    calibrated_posterior: CalibratedPosterior | None = None
+
+    @model_validator(mode="after")
+    def _score(self) -> "PaperAttribution":
+        _check_score(self)
+        return self
 
 
 class SetterAttribution(ContractModel):
     setter_id: SetterId
     matched_question_count: int = Field(ge=0)
-    posterior: float = Field(ge=0, le=1)
+    # --- v1.2.0 (D046): replaces `posterior` ---
+    score_kind: ScoreKind
+    heuristic_score: HeuristicScore | None = None
+    calibrated_posterior: CalibratedPosterior | None = None
+
+    @model_validator(mode="after")
+    def _score(self) -> "SetterAttribution":
+        _check_score(self)
+        return self
 
 
 class LeakReport(ContractModel):
@@ -545,15 +601,16 @@ class LeakReport(ContractModel):
     method: str = Field(min_length=1, max_length=200)
     limitations: list[str] = Field(default_factory=list)
     evidence_sha256: Sha256Hex
+    # --- v1.2.0 (D046) ---
+    score_kind: ScoreKind = Field(description="Kind of every attribution score in this report")
 
     @model_validator(mode="after")
     def _consistent(self) -> "LeakReport":
         if len(self.item_matches) != self.num_items:
             raise ValueError("item_matches must cover every leaked item")
-        for a in self.paper_attributions:
-            lo, hi = a.credible_interval
-            if not (0 <= lo <= a.posterior <= hi <= 1):
-                raise ValueError("credible_interval must contain posterior within [0,1]")
+        kinds = {a.score_kind for a in [*self.paper_attributions, *self.setter_attributions]}
+        if kinds - {self.score_kind}:
+            raise ValueError("every attribution's score_kind must equal the report's score_kind")
         return self
 
 
