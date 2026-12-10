@@ -4,6 +4,12 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-G2 — GhostBrain HTTP integration · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/phase5-m3-integration` (v1.1.0 baseline; `m1/schema-v1.2.0` kept separate until M3 migrates).
+- `backend/forensics/ghostbrain_api.py` wires M3's real `ProductionGhostBrainService` to 10 routes: the 7 documented ones plus `assessments`, `hypotheses` and `security-events`. Security model in D047; contract in API_CONTRACTS "GhostBrain". `ForensicContext.verify_grant_incident` added.
+- Tests: `tests/forensics/test_ghostbrain_api.py` (7, real service). Full suite **412 passed, 7 skipped, 2 failed**. Both failures are M3-owned `adapter_mode` assertions (unchanged). `export --check`: up to date.
+- Not done: GhostResponse on HTTP (advisory only, by design); M4 agreement on the three new routes.
+
 ## M1-P5c — M2 takeover: GhostForge wired end to end · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
 Working tree on `m1/phase5-m3-integration` (UNCOMMITTED, awaiting Sujith's authorization). M2's remote `cacf5ca` contains no GhostForge changes beyond `d462751` (it only merges M1 `d622dd9`). Nishu's reported "five follow-up files" are NOT on the remote.
 - `POST /papers:generate` (real M2 factories → same gate, no fixture fallback, 501 if absent) and `GET /analytics/papers` (aggregates for M4). D045.

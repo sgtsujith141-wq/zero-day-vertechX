@@ -175,6 +175,14 @@ class ForensicContext:
         raise ForensicAccessDenied("question content is restricted before release; an admin-granted, "
                                    "incident-scoped early-access grant is required")
 
+    def verify_grant_incident(self, exam_id: str, grant_id: str, incident_id: str) -> None:
+        """An early-access grant is usable only for the incident it was issued for (same exam)."""
+        r = self.__system.conn.execute("SELECT incident_id FROM forensic_early_access WHERE grant_id=? AND exam_id=?",
+                                       (grant_id, exam_id)).fetchone()
+        if r is None or r["incident_id"] != incident_id:
+            self._audit(exam_id, {"access_op": "early_access_incident_mismatch", "grant_id": grant_id[:64]})
+            raise ForensicAccessDenied("early-access grant is not scoped to this incident")
+
     def check_access(self, exam_id: str, actor: Actor, grant_id: str | None = None,
                      scope: str = "forensic_inputs") -> str:
         return self._access_basis(exam_id, actor, grant_id, scope)

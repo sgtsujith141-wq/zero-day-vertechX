@@ -56,6 +56,7 @@ from backend.schemas.models import (
 from backend.schemas.token_codec import encode_token
 from backend.security.primitives import b64d
 from backend.security.secure_files import write_secret
+from backend.forensics import ghostbrain_api
 from time_service.client import TimeServiceClient, TimeServiceUnavailable
 
 API_VERSION = "0.4.0"
@@ -181,6 +182,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
         app.state.settings = s
         app.state.forensics = build_forensic_context(app.state.system, max_upload_bytes=s.evidence_max_upload_bytes)
         app.state.investigator = load_investigator()
+        app.state.ghostbrain, app.state.ghostbrain_status = ghostbrain_api.load_production_ghostbrain(
+            app.state.forensics)
         try:
             yield
         finally:
@@ -594,18 +597,8 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
                           "not found)", "code": "ghosttrace_not_integrated"})
         return GhostTraceAdapter(inv, fctx(request)).investigate(exam_id, leak, Actor(r, r), grant_id=x_forensic_grant)
 
-    # -------------------------------------------------------------- GhostBrain (M3) — PROPOSED, pending
-    def _pending(_: str = Depends(role("investigator", "admin"))):
-        return JSONResponse(status_code=501, content={
-            "detail": "GhostBrain is not integrated yet; see docs/FORENSIC_INTEGRATION.md (proposed contract)",
-            "code": "ghostbrain_not_integrated"})
-
-    for method, path in (("POST", "/incidents"), ("GET", "/incidents"), ("GET", "/incidents/{incident_id}"),
-                         ("POST", "/incidents/{incident_id}/correlate"), ("GET", "/incidents/{incident_id}/timeline"),
-                         ("GET", "/incidents/{incident_id}/recommendations"),
-                         ("POST", "/incidents/{incident_id}/reviews")):
-        app.add_api_route("/api/v1/exams/{exam_id}" + path, _pending, methods=[method],
-                          name=f"pending {method} {path}", include_in_schema=True)
+    # -------------------------------------------------------------- GhostBrain (M3 service, M1 routes; D047)
+    ghostbrain_api.register(app, role, fctx)
 
     return app
 

@@ -169,15 +169,18 @@ def test_leaks_endpoint_uses_adapter_when_investigator_present(post):
     assert c.post(f"/api/v1/exams/{EXAM}/leaks", json=wrong, headers=c.h["investigator"]).status_code == 422
 
 
-def test_ghostbrain_routes_pending(post):
+def test_ghostbrain_routes_require_auth_and_are_live_only_when_integrated(post):
     c = _client(post)
     for method, path in (("post", "incidents"), ("get", "incidents"), ("get", "incidents/INC-0001"),
                          ("post", "incidents/INC-0001/correlate"), ("get", "incidents/INC-0001/timeline"),
                          ("get", "incidents/INC-0001/recommendations"), ("post", "incidents/INC-0001/reviews")):
         url = f"/api/v1/exams/{EXAM}/{path}"
         assert getattr(c, method)(url).status_code == 401
-        r = getattr(c, method)(url, headers=c.h["investigator"])
-        assert r.status_code == 501 and r.json()["code"] == "ghostbrain_not_integrated", path
+    r = c.get(f"/api/v1/exams/{EXAM}/incidents", headers=c.h["investigator"])
+    if c.app.state.ghostbrain is None:   # M3 absent: still 501, never a fabricated result
+        assert r.status_code == 501 and r.json()["code"] == "ghostbrain_not_integrated"
+    else:                                # real production service: integrated (tests/forensics/test_ghostbrain_api.py)
+        assert r.status_code == 200 and r.json()["incidents"] == []
 
 
 def test_forensic_papers_separates_issuance_from_confirmation(post):

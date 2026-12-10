@@ -359,3 +359,14 @@ Before M3 merges, M3 needs to:
 
 The backend version distinguishes candidate papers from papers actually selected, distributed and released; the export cannot.
 
+## 13. GhostBrain HTTP integration (D047, 2026-12-10)
+The 7 documented routes now call M3's `ProductionGhostBrainService` (via `load_ghostbrain(context)`); `assessments`, `hypotheses` and `security-events` were added. The contract is in docs/API_CONTRACTS.md ("GhostBrain"). M1-side guarantees:
+- server-side identity;
+- evidence-byte binding;
+- incident-scoped grants;
+- exam scoping;
+- redacted admin views;
+- fail-closed availability.
+
+Persistence is M1's `IncidentStore`. Audit, checkpoint, assignment and decryption verification states are reported separately (`audit_verification` from M3; `assignment_verification` in ForensicInputs). GhostResponse is not on HTTP; nothing executes.
+
