@@ -45,9 +45,9 @@ Status: `todo` · `doing` · `review` · `done`. Owners update only their own ro
 ## M3 — Leak intelligence
 | Task | Req | Status |
 |---|---|---|
-| Leak simulator (partial, edited ≤10%, decoys ≤20%, setter-memory, mixed ≤3) | R19–R23 | todo |
-| Item matching (RapidFuzz) + decoy detection | R19–R21 | todo |
-| Attribution with posteriors + credible intervals | R22–R24 | todo |
+| Leak simulator (partial, edited ≤10%, decoys ≤20%, setter-memory, mixed ≤3) | R19–R23 | done |
+| Item matching (RapidFuzz) + decoy detection | R19–R21 | done |
+| Attribution with posteriors + credible intervals | R22–R24 | done |
 
 ## M4 — Frontend
 | Task | Req | Status |

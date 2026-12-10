@@ -4,6 +4,39 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M3-P1 — GhostTrace core forensic intelligence engine · 2026-12-10 · Member 3 (Pranav)
+
+**Branch / commit:** `m3/ghostbrain` (branched from `main` @ `9c89fa3`).
+
+**What changed**
+- Implemented Member 3's GhostTrace Phase 1 engine in `backend/leak_intelligence/`:
+  - `ingestion.py`: secure evidence ingestion (raw text, structured items, PDF bytes/local path with magic-byte check, path-traversal prevention, size/page/count limits, SHA-256 pre-normalization hashing, deduplication; fail-closed `UnconfiguredPdfParserAdapter` for PDFs).
+  - `normalization.py`: question extraction & normalization preserving math operators, numbers, and negations; semantic-flip detection.
+  - `matching.py`: `QuestionBankIndex` with exact SHA-256 lookup, inverted token retrieval, RapidFuzz reranking, one-to-one matching, and decoy/unmatched separation.
+  - `fingerprints.py`: claimed vs observed vs `canonical_sha256`-verified paper fingerprint checks and conflict detection.
+  - `attribution.py` & `uncertainty.py`: inverse-frequency weighting, LCS order concordance, bounded mixed-source search (<=3 papers with complexity penalty), setter-memory concentration, dependence-dampened softmax posteriors, Beta-Binomial credible intervals, and unknown/fabricated baselines.
+  - `exposure.py` & `reporting.py`: potential paper/centre exposure without mutating assignments, `LeakReport` + `ForensicEvidenceBundle` + `redact_for_centre()`.
+  - `investigator.py` & `__init__.py`: `GhostTraceInvestigator` + `make_investigator()` conforming to `ForensicInvestigator`.
+  - `simulator.py` & `benchmark.py`: 16-scenario labeled synthetic leak simulator and held-out benchmark runner.
+- Added 29 tests in `tests/leak_intelligence/` (`test_ingestion.py`, `test_matching.py`, `test_decoys.py`, `test_attribution.py`, `test_uncertainty.py`, `test_exposure.py`, `test_security.py`, `test_benchmark.py`).
+
+**Files modified / added**
+- `backend/leak_intelligence/*`, `tests/leak_intelligence/*`, `docs/HANDOFF.md`, `docs/TASKS.md`.
+
+**Test command:** `.venv/Scripts/pytest.exe -q` and `.venv/Scripts/python.exe -m backend.leak_intelligence.benchmark`
+**Result:** 63 passed, 28 skipped (requirements matrix R01–R28 pending M1 matrix update), 0 failed. Full-scale benchmark (3,000 Qs, 1,500 papers, 14 held-out cases): match F1=1.0, source top-1=1.0, mixed precision/recall=1.0, setter accuracy=1.0, fabricated rejection=1.0, mean latency=146.61 ms.
+
+**Incomplete / Integration dependencies (for M1)**
+1. Add approved PDF parser dependency (e.g., `pypdf`) to `backend/requirements.txt` if PDF text extraction is required in production.
+2. Release records (actually decrypted/disseminated vs selected) are not in `CentreAssignment`; GhostTrace reports this as an explicit limitation.
+3. Update `tests/requirements_matrix.py` and `docs/TESTING.md` to mark R19–R24 implemented (all mapped tests in `tests/leak_intelligence/` now exist and pass).
+
+**Blockers:** None for M3 Phase 1.
+
+**Exact next action:** Phase 2 — wire `make_investigator()` into `backend/api` (M1) and build GhostBrain incident orchestration on top of `GhostTraceInvestigator`.
+
+---
+
 ## M1-P1 — Foundation and shared contracts · 2026-12-10 · Member 1 (agent: Claude Code, Opus 5.5)
 
 **Branch / commit:** `main` — "Phase 1: foundation and shared contracts" (initial commit).
