@@ -49,3 +49,38 @@ def fallback_label(seed: bytes, exam_id: str, centre_id: str) -> str:
 def selection_message(exam_id: str, centre_id: str, label: str, label_commit: str) -> bytes:
     return canonical_json({"exam_id": exam_id, "centre_id": centre_id, "label": label,
                            "label_commitment": label_commit})
+
+
+# --------------------------------------------------------------------------- candidate groups (D036)
+def validate_groups(groups, paper_ids) -> list[str]:
+    """Generator-supplied groups: each exactly 3 distinct known papers; disjoint; cover every paper."""
+    problems = []
+    known = set(paper_ids)
+    seen: set[str] = set()
+    if not isinstance(groups, list) or not groups:
+        return ["candidate_groups must be a non-empty list"]
+    for i, g in enumerate(groups):
+        if not isinstance(g, (list, tuple)) or len(g) != len(LABELS) or len(set(g)) != len(LABELS):
+            problems.append(f"group {i}: must contain exactly {len(LABELS)} distinct paper ids")
+            continue
+        for pid in g:
+            if pid not in known:
+                problems.append(f"group {i}: unknown paper {pid}")
+            elif pid in seen:
+                problems.append(f"group {i}: paper {pid} appears in more than one group")
+            seen.add(pid)
+    missing = known - seen
+    if missing:
+        problems.append(f"{len(missing)} papers are not in any group")
+    return problems
+
+
+def overlap_stats(trios) -> dict:
+    """Shared-question counts between the papers a single centre holds (pairwise, per trio)."""
+    vals = []
+    for t in trios:
+        qs = [set(p.question_ids) for p in t]
+        vals += [len(qs[a] & qs[b]) for a in range(len(qs)) for b in range(a + 1, len(qs))]
+    return {"pairs": len(vals), "max_overlap": max(vals) if vals else 0,
+            "mean_overlap": round(sum(vals) / len(vals), 4) if vals else 0.0,
+            "zero_overlap_pairs": sum(v == 0 for v in vals)}

@@ -189,6 +189,21 @@ MIGRATIONS: list[tuple[int, str]] = [
             BEGIN SELECT RAISE(ABORT, 'append-only'); END;
         """,
     ),
+    (
+        4,
+        """
+        -- Optional generator-supplied candidate groups (M2): 3 papers that a single centre receives.
+        -- Validated at ingest; preserved as units by the allocator (D036). Immutable.
+        CREATE TABLE candidate_groups (
+            exam_id TEXT NOT NULL, group_index INTEGER NOT NULL, paper_id TEXT NOT NULL,
+            PRIMARY KEY (exam_id, paper_id));
+        CREATE INDEX candidate_groups_idx ON candidate_groups(exam_id, group_index);
+        CREATE TRIGGER candidate_groups_no_update BEFORE UPDATE ON candidate_groups
+            BEGIN SELECT RAISE(ABORT, 'candidate groups are immutable'); END;
+        CREATE TRIGGER candidate_groups_no_delete BEFORE DELETE ON candidate_groups
+            BEGIN SELECT RAISE(ABORT, 'candidate groups are immutable'); END;
+        """,
+    ),
 ]
 
 

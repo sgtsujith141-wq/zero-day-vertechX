@@ -18,6 +18,11 @@
   the comma-joined question ids; all papers distinct; an independent Rasch spread ≤0.5 at θ=−1,0,+1;
   a passing report that covers exactly these papers. A failure returns 422 with the list of failures.
 - Passing the gate does **not** mark R03–R09 implemented. Those need M2's own tests.
+- **Candidate groups (D036):** send `candidate_groups` (a list of 3-paper-id lists, one per centre) with the ingest body
+  to keep optimised low-overlap triples together. M1 randomises which centre gets which group and the A/B/C labels.
+  `POST …/allocation` returns `mode` and `intra_centre_overlap` (`max_overlap`, `mean_overlap`, `zero_overlap_pairs`).
+- **R03–R09 status:** M2 changes these in `tests/requirements_matrix.py` **in the M2 branch**, together with the tests
+  they point to. The traceability test fails any `implemented` entry whose test file is missing.
 
 ## M3 (leak intelligence) → M1
 The full contract is in **`docs/FORENSIC_INTEGRATION.md`**: exact imports, signatures, examples and limitations.

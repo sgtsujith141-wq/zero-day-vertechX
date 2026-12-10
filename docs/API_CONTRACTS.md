@@ -76,7 +76,7 @@ Errors: `{detail, code}`. Status codes: 401 unauthenticated, 403 forbidden/inval
 | POST | `/api/v1/centres` | admin |
 | POST | `/api/v1/exams` | admin |
 | GET | `/api/v1/exams/{exam}` | public |
-| POST | `/api/v1/exams/{exam}/papers:ingest` | admin (M2 output; passes M1 gate) |
+| POST | `/api/v1/exams/{exam}/papers:ingest` | admin. Body `{bank, papers, fairness_report, candidate_groups?}` (M2 output; passes M1 gate; groups per D036) |
 | POST | `/api/v1/exams/{exam}/papers:synthetic` | admin (labelled SYNTHETIC-FIXTURE) |
 | POST | `/api/v1/exams/{exam}/allocation` | admin |
 | GET / POST | `/api/v1/exams/{exam}/selection/{centre}` | centre-signed view / signed label |

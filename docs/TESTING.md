@@ -70,4 +70,5 @@ synthetic fixtures never counts toward them.
 | tests/forensics/test_vault.py | AES-GCM roundtrip, ciphertext tamper, swapped ciphertext (wrong context), cross-exam = not found, roles, path traversal, immutability, no plaintext/key on disk or in DB |
 | tests/forensics/test_pdf_intake.py | text PDF, scanned → ocr_required, encrypted, malformed, non-PDF, oversized, page/text limits, timeout, JS/actions not executed, sandbox blocks network/subprocess/writes |
 | tests/forensics/test_incidents.py, test_integration.py, test_forensic_api.py | idempotent append-only incidents, advice-only recommendations, human-only reviews; factory discovery (absent → 501); adapter modes with a test double (not GhostTrace); pre-release restriction + grants; evidence upload limits |
+| tests/integrity/test_candidate_groups.py | D036 groups preserved as units, centre/label randomisation, invalid groups rejected before persistence, immutability, overlap metrics, full-size live HTTP ingestion (`slow`) |
 | tests/test_requirements_traceability.py | per-requirement status + doc sync |
