@@ -13,26 +13,37 @@ Status: `todo` · `doing` · `review` · `done`. Owners update only their own ro
 | Traceability matrix R01–R28 (all pending) | done |
 | **Team review of contracts + D008 key schedule** | **todo — blocks Phase 2 crypto** |
 
-## Phase 2 — M1: security core
+## Phase 2 — M1: security core (done, `7d9dfe7`)
 | Task | Req | Status |
 |---|---|---|
-| Ed25519 key management (central, trustees, centres) — demo keys in `data/keys` | R26 | todo |
-| Time service: per-T X25519 epoch keys, commitment + reveal-after-T API (separate process) | R13, R27 | todo |
-| `PackageEncryptor` per D008 (AES-256-GCM, HKDF, X25519) | R12, R13, R16 | todo |
-| Shamir 3-of-5 split/combine + share commitments | R11 | todo |
-| Trustee approval service + quorum | R11 | todo |
-| Online + offline release; token issue/verify; ≤200 B measured | R14, R15, R16 | todo |
-| Blind selection + freeze + Merkle commitment + proofs | R10, R17 | todo |
-| Audit hash chain | R18 | todo |
+| Ed25519/X25519 key management (central, trustees, centres generate their own) | R26 | done |
+| Time service: separate process, per-T epoch keys, signed reveal after T, fail-closed client | R13, R27 | done |
+| Package encryption per D008/D015 (AES-256-GCM, HKDF, X25519, signed manifest) | R12, R13, R16 | done |
+| Shamir 3-of-5 + share commitments; five trustees with own stores and approval policy | R11 | done |
 
-## Phase 3 — M1: integration
+## Phase 3 — M1: release (done, `a106ff9`)
 | Task | Req | Status |
 |---|---|---|
-| Offline client CLI | R15 | todo |
-| Solidity anchor contract + local chain in compose | R17 | todo |
-| Wire M2/M3 implementations into API endpoints | — | todo |
-| Dashboard + compliance endpoints | R28 | todo |
-| 500-centre end-to-end scale test | R01, R02 | todo |
+| Lifecycle, allocation, blind A/B/C selection, fallback, signed Merkle freeze | R10, R17 | done |
+| Online release (centre-signed, idempotent, all gates) | R12, R16 | done |
+| Offline 99 B / 132 B token, QR/SMS/manual, offline client without network | R14, R15 | done |
+| Local exam server (sessions, shuffling, no-store, recovery, sync) | R15 | done |
+| 500-centre simulation (400 online / 100 offline) | R01, R02 | done (synthetic papers) |
+
+## Phase 4 — M1: ledger + audit (done)
+| Task | Req | Status |
+|---|---|---|
+| GhostLedger.sol + Hardhat + web3 adapter; real txs; reverts tested | R17 | done |
+| Signed hash-chained audit, sync, conflicts, checkpoints anchored on chain | R18 | done |
+| /api/v1 with role separation; compliance from live data | R28 (backend half) | done; R28 pending M4 |
+
+## Phase 5 — integration (next)
+| Task | Owner | Status |
+|---|---|---|
+| Wire `make_paper_generator()` / `make_fairness_verifier()` → `papers:generate`, gate stays | M1 + M2 | todo |
+| Wire `make_investigator()` → `/leaks` | M1 + M3 | todo |
+| Frontend against live API; R28 acceptance test | M1 + M4 | todo |
+| Docker compose with time_service + hardhat services (verify, not assumed) | M1 | todo |
 
 ## M2 — Paper engine
 | Task | Req | Status |

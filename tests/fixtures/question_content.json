@@ -2,27 +2,27 @@
   "options": [
     {
       "label": "A",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "text": "Synthetic option A for Q0001"
     },
     {
       "label": "B",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "text": "Synthetic option B for Q0001"
     },
     {
       "label": "C",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "text": "Synthetic option C for Q0001"
     },
     {
       "label": "D",
-      "schema_version": "1.0.0",
+      "schema_version": "1.1.0",
       "text": "Synthetic option D for Q0001"
     }
   ],
   "question_id": "Q0001",
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "stem": "[SYNTHETIC] Placeholder question 1 for topic T01. Which option is correct?",
   "topic_id": "T01"
 }

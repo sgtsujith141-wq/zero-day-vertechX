@@ -19,6 +19,8 @@ from .models import (
     AbilitySpread,
     ApprovalDecision,
     AssignmentCommitment,
+    AssignmentLeaf,
+    AssignmentProof,
     AuditAction,
     AuditEvent,
     Centre,
@@ -180,6 +182,25 @@ def example_assignment_commitment() -> AssignmentCommitment:
     )
 
 
+def example_assignment_leaf() -> AssignmentLeaf:
+    return AssignmentLeaf(
+        exam_id=EXAM,
+        centre_id="C001",
+        paper_sha256=_hex("P0002-paper-sha", 32),
+        package_sha256=_hex("PKG-C001-package-sha", 32),
+        release_at=T_RELEASE,
+    )
+
+
+def example_assignment_proof() -> AssignmentProof:
+    return AssignmentProof(
+        leaf=example_assignment_leaf(),
+        leaf_sha256=_hex("C001-leaf", 32),
+        proof=["R:" + _hex("sib-0", 32), "L:" + _hex("sib-1", 32)],
+        merkle_root_sha256=_hex("merkle-root", 32),
+    )
+
+
 def example_release_context() -> ReleaseContext:
     return ReleaseContext(exam_id=EXAM, centre_id="C001", paper_id="P0002", release_at=T_RELEASE, package_id="PKG-C001")
 
@@ -328,6 +349,8 @@ def build_examples() -> dict[str, ContractModel]:
         "centre": example_centre(),
         "centre_assignment": example_centre_assignment(),
         "assignment_commitment": example_assignment_commitment(),
+        "assignment_leaf": example_assignment_leaf(),
+        "assignment_proof": example_assignment_proof(),
         "release_context": example_release_context(),
         "encrypted_package": example_encrypted_package(),
         "trustee_approval": example_trustee_approval(),
@@ -350,6 +373,8 @@ FIXTURE_MODEL = {
     "centre": "Centre",
     "centre_assignment": "CentreAssignment",
     "assignment_commitment": "AssignmentCommitment",
+    "assignment_leaf": "AssignmentLeaf",
+    "assignment_proof": "AssignmentProof",
     "release_context": "ReleaseContext",
     "encrypted_package": "EncryptedPackage",
     "trustee_approval": "TrusteeApproval",

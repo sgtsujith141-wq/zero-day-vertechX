@@ -1,0 +1,9 @@
+{
+  "assignment_version": 1,
+  "centre_id": "C001",
+  "exam_id": "EX-DEMO2026",
+  "package_sha256": "92254bf6cc0d134c3509b5468879a5733c641bc9208ba5ca6d6eb1c60da9edf1",
+  "paper_sha256": "62e756f2886a20e3a44368f0ea0214137f834b5d2e8d1afc44bd9f948722a4e1",
+  "release_at": "2026-12-12T09:00:00Z",
+  "schema_version": "1.1.0"
+}
