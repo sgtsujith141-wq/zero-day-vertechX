@@ -23,6 +23,7 @@ export type RoleId =
   | 'trustee'
   | 'centre_admin'
   | 'security_ops'
+  | 'candidate'
 
 export type SecurityCapability = 'forensics' | 'audit' | 'operations'
 
@@ -71,6 +72,7 @@ export type Permission =
 export type AuthMethod =
   | 'password'
   | 'otp'
+  | 'pin'
   | 'aadhaar_sim'
   | 'recovery_code'
 
@@ -181,10 +183,21 @@ export interface PaperSummary {
   status: 'candidate' | 'selected' | 'discarded'
 }
 
+export type ExamLifecycleState =
+  | 'DRAFT'
+  | 'GENERATED'
+  | 'ALLOCATED'
+  | 'SELECTED'
+  | 'FROZEN'
+  | 'DISTRIBUTED'
+  | 'RELEASED'
+  | 'CLOSED'
+
 export interface ExamConfig {
   examId: string
   title: string
   code: string
+  lifecycleState?: ExamLifecycleState
   scheduledReleaseAt: string
   examStartAt: string
   durationMinutes: number

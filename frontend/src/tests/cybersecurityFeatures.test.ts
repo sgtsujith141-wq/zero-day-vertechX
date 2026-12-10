@@ -10,6 +10,7 @@ import { RuntimeDeviceSecurityProvider } from '@/security/capabilities/deviceSec
 import {
   DISCONTINUED_ROUTES,
   hasSecurityCapability,
+  ORDINARY_PORTAL_ROLES,
   ROLE_REGISTRY,
 } from '@/security/permissions/registry'
 import { SecurityEventPipeline } from '@/security/pipeline/securityEventPipeline'
@@ -22,16 +23,17 @@ import {
   isTrustedRendererOrigin,
 } from '../../electron/ipcSchema'
 
-describe('Cybersecurity scope cleanup, six-workspace consolidation & backend boundaries', () => {
-  it('enforces exactly 6 active roles, independent security capabilities, and zero Student/Invigilator demo accounts', async () => {
-    expect(Object.keys(ROLE_REGISTRY)).toEqual([
-      'super_admin',
+describe('Cybersecurity scope cleanup, six-role architecture & backend boundaries', () => {
+  it('enforces 6 ordinary portal roles, maintenance isolation, and zero legacy Student/Invigilator routes', async () => {
+    expect(ORDINARY_PORTAL_ROLES).toEqual([
       'exam_authority',
-      'paper_setter',
       'trustee',
       'centre_admin',
+      'paper_setter',
       'security_ops',
+      'candidate',
     ])
+    expect(Object.keys(ROLE_REGISTRY)).toContain('super_admin')
     expect(DISCONTINUED_ROUTES).toContain('/student')
     expect(DISCONTINUED_ROUTES).toContain('/invigilator')
     expect(hasSecurityCapability('security_ops', ['forensics'], 'forensics')).toBe(true)

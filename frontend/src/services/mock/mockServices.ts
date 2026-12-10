@@ -82,7 +82,10 @@ export const mockServices: ServiceRegistry = {
       const store = useAegisStore.getState()
       const user = store.users.find((u) => u.id === userId)
       if (!user) throw new Error('Account not found.')
-      const valid = secret === 'aegis-demo' || secret === 'AEGIS-DEMO-2026'
+      const valid =
+        secret === 'aegis-demo' ||
+        secret === 'AEGIS-DEMO-2026' ||
+        (user.role === 'candidate' && secret === '4829')
       if (!valid) {
         const nextFailed = user.failedAttempts + 1
         const locked = nextFailed >= 5

@@ -1,35 +1,77 @@
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
+  Building2,
   CheckCircle2,
+  FilePenLine,
+  GraduationCap,
+  KeyRound,
+  Landmark,
   Lock,
   RefreshCw,
+  Search,
   Users,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { ConnectionIndicator } from '@/components/shared/ConnectionIndicator'
 import { SimulatedBadge } from '@/components/shared/SimulatedBadge'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Drawer } from '@/components/ui/Drawer'
 import { Input } from '@/components/ui/Input'
 import { GhostIdWorkspace } from '@/features/identity/GhostIdWorkspace'
-import { getLandingRoute, ROLE_REGISTRY } from '@/security/permissions/registry'
+import {
+  getLandingRoute,
+  ORDINARY_PORTAL_ROLES,
+  ROLE_REGISTRY,
+} from '@/security/permissions/registry'
+import { getRuntimeConfig } from '@/services/config'
 import { getServices } from '@/services/factory'
 import { expireMockOtpForTest } from '@/services/mock/mockServices'
 import { useAegisStore } from '@/stores/aegisStore'
-import type { AuthMethod, AuthUser, OtpChallenge } from '@/types/generated/contracts'
+import type { AuthMethod, AuthUser, OtpChallenge, RoleId } from '@/types/generated/contracts'
 
-type AuthStep = 'identifier' | 'credential' | 'factors' | 'recovery'
+type AuthStep = 'role_select' | 'credentials' | 'factors' | 'recovery'
 
-export function LoginPortalPage() {
+const ROLE_DEFAULT_IDENTIFIER: Record<RoleId, string> = {
+  exam_authority: 'm.kulkarni',
+  trustee: 'trustee.one',
+  centre_admin: 'c001.admin',
+  paper_setter: 'r.iyer',
+  security_ops: 'sec.ops',
+  candidate: 'CAND-2026-0042',
+  super_admin: 's.deshmukh',
+}
+
+const ROLE_ICON: Record<RoleId, typeof Landmark> = {
+  exam_authority: Landmark,
+  trustee: KeyRound,
+  centre_admin: Building2,
+  paper_setter: FilePenLine,
+  security_ops: Search,
+  candidate: GraduationCap,
+  super_admin: Lock,
+}
+
+export function LoginPortalPage({ maintenanceOnly = false }: { maintenanceOnly?: boolean }) {
   const navigate = useNavigate()
   const users = useAegisStore((s) => s.users)
+  const appendAuditEvent = useAegisStore((s) => s.appendAuditEvent)
   const sessionExpiredFlag = useAegisStore((s) => s.sessionExpiredFlag)
+  const runtime = getRuntimeConfig()
+  const showDemoControls = import.meta.env.DEV || runtime.dataMode === 'mock'
 
-  const [step, setStep] = useState<AuthStep>('identifier')
-  const [identifier, setIdentifier] = useState('m.kulkarni')
+  const [selectedRole, setSelectedRole] = useState<RoleId>(
+    maintenanceOnly ? 'super_admin' : 'exam_authority'
+  )
+  const [step, setStep] = useState<AuthStep>(maintenanceOnly ? 'credentials' : 'role_select')
+  const [identifier, setIdentifier] = useState(
+    maintenanceOnly ? 's.deshmukh' : 'm.kulkarni'
+  )
+  const [centreCode, setCentreCode] = useState('C001')
+  const [examCode, setExamCode] = useState('EX-DEMO2026')
   const [resolvedUser, setResolvedUser] = useState<AuthUser | null>(null)
   const [secret, setSecret] = useState('aegis-demo')
   const [verifiedFactors, setVerifiedFactors] = useState<AuthMethod[]>([])
@@ -41,6 +83,8 @@ export function LoginPortalPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [directoryOpen, setDirectoryOpen] = useState(false)
+
+  const ordinaryDirectoryUsers = users.filter((u) => u.role !== 'super_admin')
 
   function applyOtpChallenge(challenge: OtpChallenge) {
     setOtpChallenge(challenge)
@@ -55,60 +99,94 @@ export function LoginPortalPage() {
   useEffect(() => {
     if (!otpChallenge) return
     const timer = window.setInterval(() => {
-      const ttl = Math.max(0, Math.floor((new Date(otpChallenge.expiresAt).getTime() - Date.now()) / 1000))
-      const cd = Math.max(0, Math.floor((new Date(otpChallenge.resendAvailableAt).getTime() - Date.now()) / 1000))
+      const ttl = Math.max(
+        0,
+        Math.floor((new Date(otpChallenge.expiresAt).getTime() - Date.now()) / 1000)
+      )
+      const cd = Math.max(
+        0,
+        Math.floor((new Date(otpChallenge.resendAvailableAt).getTime() - Date.now()) / 1000)
+      )
       setOtpSecondsLeft(ttl)
       setResendCooldown(cd)
     }, 500)
     return () => window.clearInterval(timer)
   }, [otpChallenge])
 
-  async function handleResolveIdentifier() {
+  function handleSelectRoleCard(role: RoleId) {
+    setSelectedRole(role)
+    setIdentifier(ROLE_DEFAULT_IDENTIFIER[role])
+    setSecret(role === 'candidate' ? '4829' : 'aegis-demo')
+    setResolvedUser(null)
+    setError(null)
+  }
+
+  function handleProceedFromRole() {
+    setError(null)
+    setStep('credentials')
+  }
+
+  async function handleValidateCredentials() {
     setLoading(true)
     setError(null)
     try {
       const user = await getServices().auth.resolveAccount(identifier)
-      setResolvedUser(user)
-      setVerifiedFactors([])
-      setOtpChallenge(null)
-      setStep('credential')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to resolve account.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function handleValidateCredential() {
-    if (!resolvedUser) return
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await getServices().auth.validateCredential(resolvedUser.id, secret)
-      if (!res.ok) {
+      if (user.role !== selectedRole) {
+        appendAuditEvent(
+          user.id,
+          user.role,
+          'role_mismatch_rejected',
+          'authentication',
+          selectedRole,
+          'denied',
+          `Role mismatch: ${user.username} (${ROLE_REGISTRY[user.role].label}) attempted login under ${ROLE_REGISTRY[selectedRole].label}.`
+        )
         setError(
-          res.remainingAttempts === 0
-            ? 'Account locked after 5 failed attempts. Reset via Demo Panel or Account Recovery.'
-            : `Invalid synthetic credential. ${res.remainingAttempts} attempt(s) remaining.`
+          `Role mismatch rejected: account "${user.username}" is assigned to ${ROLE_REGISTRY[user.role].label}, not ${ROLE_REGISTRY[selectedRole].label}. Change User Type to authenticate.`
         )
         return
       }
-      const nextFactors: AuthMethod[] = ['password']
+      if (
+        selectedRole === 'centre_admin' &&
+        user.assignedCentreId &&
+        centreCode.trim().toUpperCase() !== user.assignedCentreId.toUpperCase()
+      ) {
+        setError(
+          `Centre identifier mismatch: account "${user.username}" is bound to ${user.assignedCentreId}, not ${centreCode.trim().toUpperCase()}.`
+        )
+        return
+      }
+
+      const credRes = await getServices().auth.validateCredential(user.id, secret)
+      if (!credRes.ok) {
+        setError(
+          credRes.remainingAttempts === 0
+            ? 'Account locked after 5 failed attempts. Reset via Demo Panel or Account Recovery.'
+            : `Invalid synthetic credential. ${credRes.remainingAttempts} attempt(s) remaining.`
+        )
+        return
+      }
+
+      setResolvedUser(user)
+      const initialFactor: AuthMethod = selectedRole === 'candidate' ? 'pin' : 'password'
+      const nextFactors: AuthMethod[] = [initialFactor]
       setVerifiedFactors(nextFactors)
 
-      const remaining = resolvedUser.authPolicy.requiredFactors.filter((f) => f !== 'password')
+      const remaining = user.authPolicy.requiredFactors.filter(
+        (f) => f !== 'password' && f !== 'pin'
+      )
       if (remaining.length === 0) {
-        const session = await getServices().auth.completeLogin(resolvedUser.id, nextFactors)
+        const session = await getServices().auth.completeLogin(user.id, nextFactors)
         navigate(getLandingRoute(session.user.role), { replace: true })
         return
       }
       if (remaining.includes('otp')) {
-        const challenge = await getServices().otp.issueOtp(resolvedUser.email)
+        const challenge = await getServices().otp.issueOtp(user.email)
         applyOtpChallenge(challenge)
       }
       setStep('factors')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Credential validation failed.')
+      setError(err instanceof Error ? err.message : 'Unable to authenticate identity.')
     } finally {
       setLoading(false)
     }
@@ -132,7 +210,7 @@ export function LoginPortalPage() {
         setError(res.reason ?? 'OTP verification failed.')
         return
       }
-      markFactorVerified('otp')
+      await markFactorVerified('otp')
     } finally {
       setLoading(false)
     }
@@ -150,30 +228,42 @@ export function LoginPortalPage() {
   }
 
   async function handleRecoveryLogin() {
-    if (!resolvedUser) return
-    if (recoveryCode.trim().toUpperCase() !== 'AEGIS-REC-2026') {
-      setError('Invalid recovery code. Demonstration recovery code is AEGIS-REC-2026.')
-      return
+    setError(null)
+    try {
+      const targetUser = resolvedUser ?? (await getServices().auth.resolveAccount(identifier))
+      if (targetUser.role !== selectedRole) {
+        setError('Role mismatch rejected during recovery workflow.')
+        return
+      }
+      if (recoveryCode.trim().toUpperCase() !== 'AEGIS-REC-2026') {
+        setError('Invalid recovery code. Demonstration recovery code is AEGIS-REC-2026.')
+        return
+      }
+      const session = await getServices().auth.completeLogin(targetUser.id, ['recovery_code'])
+      navigate(getLandingRoute(session.user.role), { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Account recovery failed.')
     }
-    const session = await getServices().auth.completeLogin(resolvedUser.id, ['recovery_code'])
-    navigate(getLandingRoute(session.user.role), { replace: true })
   }
 
   function selectDemoAccount(u: AuthUser) {
+    setSelectedRole(u.role)
     setIdentifier(u.username)
-    setSecret('aegis-demo')
+    setCentreCode(u.assignedCentreId ?? 'C001')
+    setExamCode(u.assignedExamId ?? 'EX-DEMO2026')
+    setSecret(u.role === 'candidate' ? '4829' : 'aegis-demo')
     setResolvedUser(null)
     setError(null)
-    setStep('identifier')
+    setStep('credentials')
     setDirectoryOpen(false)
   }
 
-  const progressIndex = step === 'identifier' ? 1 : step === 'credential' ? 2 : 3
+  const progressIndex = step === 'role_select' ? 1 : step === 'credentials' ? 2 : 3
+  const selectedRoleDef = ROLE_REGISTRY[selectedRole]
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between bg-black px-4 py-6 text-white">
-      {/* Top bar */}
-      <header className="mx-auto flex w-full max-w-4xl items-center justify-between border-b border-white/15 pb-4">
+      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
         <div className="flex items-center gap-3">
           <span className="font-condensed text-lg font-bold tracking-[0.12em] uppercase">
             <span className="text-white">VERTEX</span>
@@ -182,151 +272,249 @@ export function LoginPortalPage() {
           </span>
           <span className="hidden h-4 w-px bg-white/25 sm:inline-block" aria-hidden="true" />
           <span className="hidden font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#A1A1AA] sm:inline">
-            EXAMINATION SECURITY PLATFORM
+            GHOST PAPER · EXAMINATION SECURITY PLATFORM
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <SimulatedBadge label="Mock Auth Mode" />
-          <Button size="sm" variant="outline" onClick={() => setDirectoryOpen(true)}>
-            <Users className="h-3.5 w-3.5" />
-            Demo Account Directory
-          </Button>
+          <SimulatedBadge label={runtime.dataMode === 'live' ? 'Live Auth' : 'Mock Auth Mode'} />
+          {showDemoControls && !maintenanceOnly && (
+            <Button size="sm" variant="outline" onClick={() => setDirectoryOpen(true)}>
+              <Users className="h-3.5 w-3.5" />
+              Demo Account Directory
+            </Button>
+          )}
         </div>
       </header>
 
-      {/* Centered Focused Glass Authentication Panel */}
-      <main className="mx-auto my-8 w-full max-w-lg">
+      <main className="mx-auto my-8 w-full max-w-4xl">
         {sessionExpiredFlag && (
           <div className="mb-4 flex items-center gap-2 rounded-[10px] border border-[#FFD60A] bg-[#080809] px-3.5 py-2.5 text-xs text-[#FFD60A]">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Your simulated session expired. Please authenticate again.</span>
+            <span>Your session expired. Authenticate again to continue.</span>
           </div>
         )}
 
         <section className="glass-panel p-6 sm:p-8">
-          <Card className="border-0 bg-transparent shadow-none p-0" style={{ border: 'none', boxShadow: 'none', backdropFilter: 'none' }}>
-          <CardHeader className="flex-col items-start gap-2 px-0 pt-0">
-            <div className="flex w-full items-center justify-between">
-              <Badge tone="accent" mono>
-                ACCESS PORTAL
-              </Badge>
-              <span className="font-mono-tech text-[11px] text-[#A1A1AA]">
-                Step {progressIndex} of 3
-              </span>
-            </div>
-            <CardTitle className="font-condensed text-xl">
-              {step === 'identifier' && 'Identify Registered Account'}
-              {step === 'credential' && 'Verify Primary Credential'}
-              {step === 'factors' && 'Complete Role Security Policy'}
-              {step === 'recovery' && 'Account Recovery Workflow'}
-            </CardTitle>
-            <CardDescription>
-              Role and permissions resolve strictly from authenticated identity. Mock auth cannot authorize production APIs.
-            </CardDescription>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <Badge tone="accent" mono>
+              {maintenanceOnly ? 'MAINTENANCE AUTHENTICATION' : 'ACCESS PORTAL'}
+            </Badge>
+            <span className="font-mono-tech text-[11px] text-[#A1A1AA]">
+              Step {progressIndex} of 3
+            </span>
+          </div>
 
-            <div className="mt-1 grid w-full grid-cols-3 gap-1.5">
-              {[1, 2, 3].map((idx) => (
-                <div
-                  key={idx}
-                  className={`h-[3px] transition-colors ${
-                    idx <= progressIndex ? 'bg-[#FFD60A]' : 'bg-white/15'
-                  }`}
-                />
-              ))}
-            </div>
-          </CardHeader>
+          <h1 className="font-condensed text-2xl font-bold uppercase tracking-[0.06em] text-white">
+            {step === 'role_select' && 'SELECT YOUR USER TYPE'}
+            {step === 'credentials' && `${selectedRoleDef.label} Authentication`}
+            {step === 'factors' && 'Complete Secondary Verification'}
+            {step === 'recovery' && 'Account Recovery Workflow'}
+          </h1>
+          <p className="mt-1 text-xs text-[#A1A1AA]">
+            Selecting a user type configures the authentication workflow only; permissions resolve strictly from the verified backend identity.
+          </p>
 
-          <CardContent className="space-y-4 px-0 pb-0">
-            {step === 'identifier' && (
-              <div className="space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
-                    Username, Email, or Registered Mobile
-                  </label>
-                  <Input
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="e.g. m.kulkarni, trustee.one, sec.ops"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleResolveIdentifier()
-                    }}
-                  />
-                </div>
+          <div className="mt-4 grid w-full grid-cols-3 gap-1.5">
+            {[1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className={`h-[3px] transition-colors ${
+                  idx <= progressIndex ? 'bg-[#FFD60A]' : 'bg-white/15'
+                }`}
+              />
+            ))}
+          </div>
 
-                <div className="flex items-center justify-between gap-2">
+          {step === 'role_select' && (
+            <div className="mt-6 space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {ORDINARY_PORTAL_ROLES.map((roleId) => {
+                  const def = ROLE_REGISTRY[roleId]
+                  const Icon = ROLE_ICON[roleId]
+                  const isSelected = selectedRole === roleId
+                  return (
+                    <button
+                      key={roleId}
+                      type="button"
+                      onClick={() => handleSelectRoleCard(roleId)}
+                      aria-pressed={isSelected}
+                      className={`flex flex-col items-start justify-between rounded-[14px] border p-4 text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'border-[#FFD60A] bg-[#FFD60A]/10'
+                          : 'border-white/20 bg-[#080809] hover:border-white/40'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-[8px] border ${
+                            isSelected
+                              ? 'border-[#FFD60A] bg-[#FFD60A] text-[#0B0B0C]'
+                              : 'border-white/20 bg-black text-[#FFD60A]'
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        {isSelected && (
+                          <span className="font-mono-tech text-[10px] uppercase tracking-[0.08em] text-[#FFD60A]">
+                            SELECTED
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-3">
+                        <p className="font-condensed text-base font-semibold tracking-wide text-white">
+                          {def.label}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
+                          {def.description}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
+                {showDemoControls ? (
                   <button
                     type="button"
                     onClick={() => setDirectoryOpen(true)}
                     className="text-xs text-[#FFD60A] hover:underline cursor-pointer"
                   >
-                    Browse 6-workspace Demo Account Directory →
+                    Browse 6-role Demo Account Directory →
                   </button>
-                  <Button variant="primary" loading={loading} onClick={handleResolveIdentifier}>
-                    Continue
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+                ) : (
+                  <span className="text-xs text-[#A1A1AA]">
+                    Authorized institutional credentials required.
+                  </span>
+                )}
+                <Button variant="primary" onClick={handleProceedFromRole}>
+                  Continue as {selectedRoleDef.label}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
               </div>
-            )}
+            </div>
+          )}
 
-            {step === 'credential' && resolvedUser && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 py-2.5 text-xs">
-                  <div>
-                    <p className="font-semibold text-[var(--aegis-text-primary)]">
-                      {resolvedUser.displayName}
-                    </p>
-                    <p className="font-mono-tech text-[11px] text-[var(--aegis-text-muted)]">
-                      {resolvedUser.username} · Policy: {resolvedUser.authPolicy.requiredFactors.join(' + ')}
-                    </p>
-                  </div>
-                  <Button size="xs" variant="ghost" onClick={() => setStep('identifier')}>
-                    Change
-                  </Button>
-                </div>
-
+          {step === 'credentials' && (
+            <div className="mt-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/20 bg-[#080809] px-3.5 py-2.5 text-xs">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--aegis-text-secondary)]">
-                    Password / Passphrase (demo: <code className="font-mono-tech">aegis-demo</code>)
+                  <span className="font-mono-tech text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA]">
+                    Selected User Type
+                  </span>
+                  <p className="font-semibold text-[#FFD60A]">{selectedRoleDef.label}</p>
+                </div>
+                {!maintenanceOnly && (
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    onClick={() => {
+                      setError(null)
+                      setStep('role_select')
+                    }}
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    Change User Type
+                  </Button>
+                )}
+              </div>
+
+              {selectedRole === 'centre_admin' && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
+                    Registered Centre Identifier
                   </label>
                   <Input
-                    type="password"
-                    value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleValidateCredential()
-                    }}
+                    value={centreCode}
+                    onChange={(e) => setCentreCode(e.target.value)}
+                    placeholder="e.g. C001"
+                    className="font-mono-tech"
                   />
                 </div>
+              )}
 
-                <div className="flex items-center justify-between">
-                  {resolvedUser.authPolicy.allowRecoveryCode ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError(null)
-                        setStep('recovery')
-                      }}
-                      className="text-xs text-[var(--aegis-text-secondary)] hover:text-[var(--aegis-text-primary)] cursor-pointer"
-                    >
-                      Use recovery code
-                    </button>
-                  ) : (
-                    <span className="text-[11px] text-[var(--aegis-text-muted)]">
-                      Recovery codes disabled for candidate role
-                    </span>
-                  )}
-                  <Button variant="primary" loading={loading} onClick={handleValidateCredential}>
-                    <Lock className="h-3.5 w-3.5" />
-                    Verify Credential
-                  </Button>
+              {selectedRole === 'candidate' && (
+                <div className="space-y-3">
+                  <ConnectionIndicator
+                    label="Local Examination Server"
+                    status={runtime.dataMode === 'live' ? 'online' : 'simulated'}
+                    detail={runtime.apiBaseUrl}
+                  />
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
+                      Examination Identifier
+                    </label>
+                    <Input
+                      value={examCode}
+                      onChange={(e) => setExamCode(e.target.value)}
+                      placeholder="e.g. EX-DEMO2026"
+                      className="font-mono-tech"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {step === 'factors' && resolvedUser && (
-              <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
+                  {selectedRole === 'candidate'
+                    ? 'Candidate ID'
+                    : 'Registered Identifier (Username, Email, or Mobile)'}
+                </label>
+                <Input
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder={ROLE_DEFAULT_IDENTIFIER[selectedRole]}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleValidateCredentials()
+                  }}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
+                  {selectedRole === 'candidate'
+                    ? 'Candidate PIN (demo: 4829)'
+                    : 'Password / Passphrase (demo: aegis-demo)'}
+                </label>
+                <Input
+                  type="password"
+                  value={secret}
+                  onChange={(e) => setSecret(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleValidateCredentials()
+                  }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                {selectedRole !== 'candidate' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null)
+                      setStep('recovery')
+                    }}
+                    className="text-xs text-[#A1A1AA] hover:text-white cursor-pointer"
+                  >
+                    Use recovery code
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-[#A1A1AA]">
+                    Candidate PIN authentication via local examination server
+                  </span>
+                )}
+                <Button variant="primary" loading={loading} onClick={handleValidateCredentials}>
+                  <Lock className="h-3.5 w-3.5" />
+                  Verify Credential
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {step === 'factors' && resolvedUser && (
+            <div className="mt-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1.5">
                   {resolvedUser.authPolicy.requiredFactors.map((factor) => {
                     const done = verifiedFactors.includes(factor)
@@ -338,166 +526,177 @@ export function LoginPortalPage() {
                     )
                   })}
                 </div>
+                <Button size="xs" variant="secondary" onClick={() => setStep('credentials')}>
+                  Back
+                </Button>
+              </div>
 
-                {/* OTP factor */}
-                {resolvedUser.authPolicy.requiredFactors.includes('otp') &&
-                  !verifiedFactors.includes('otp') && (
-                    <div className="space-y-3 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[var(--aegis-text-primary)]">
-                          Mock OTP Verification ({otpChallenge?.maskedDestination})
-                        </span>
-                        <span className="font-mono-tech text-[11px] text-[var(--aegis-text-secondary)]">
-                          Expires in {otpSecondsLeft}s
-                        </span>
+              {resolvedUser.authPolicy.requiredFactors.includes('otp') &&
+                !verifiedFactors.includes('otp') && (
+                  <div className="space-y-3 rounded-[10px] border border-white/20 bg-[#080809] p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-white">
+                        OTP Verification ({otpChallenge?.maskedDestination})
+                      </span>
+                      <span className="font-mono-tech text-[11px] text-[#E3E5E8]">
+                        Expires in {otpSecondsLeft}s
+                      </span>
+                    </div>
+
+                    {otpChallenge && (
+                      <div className="rounded border border-[#FFD60A]/40 bg-[#FFD60A]/10 px-2.5 py-1.5 font-mono-tech text-xs text-[#FFD60A]">
+                        Development-only OTP: <strong>{otpChallenge.demoCode}</strong>
                       </div>
+                    )}
 
-                      {otpChallenge && (
-                        <div className="rounded bg-[#FFD60A]/10 px-2.5 py-1.5 font-mono-tech text-xs text-[#FFD60A]">
-                          Development-only OTP: <strong>{otpChallenge.demoCode}</strong>
-                        </div>
-                      )}
+                    <div className="flex gap-2">
+                      <Input
+                        value={otpInput}
+                        onChange={(e) => setOtpInput(e.target.value)}
+                        placeholder="Enter 6-digit OTP"
+                        className="font-mono-tech"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleVerifyOtp()
+                        }}
+                      />
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={loading}
+                        disabled={
+                          !otpChallenge ||
+                          otpChallenge.attemptsRemaining <= 0 ||
+                          otpSecondsLeft <= 0
+                        }
+                        onClick={handleVerifyOtp}
+                      >
+                        Verify OTP
+                      </Button>
+                    </div>
 
-                      <div className="flex gap-2">
-                        <Input
-                          value={otpInput}
-                          onChange={(e) => setOtpInput(e.target.value)}
-                          placeholder="Enter 6-digit OTP"
-                          className="font-mono-tech"
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleVerifyOtp()
-                          }}
-                        />
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          loading={loading}
-                          disabled={!otpChallenge || otpChallenge.attemptsRemaining <= 0 || otpSecondsLeft <= 0}
-                          onClick={handleVerifyOtp}
-                        >
-                          Verify OTP
-                        </Button>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-[var(--aegis-text-muted)]">
-                        <span>Attempts left: {otpChallenge?.attemptsRemaining ?? 0}</span>
-                        <div className="flex items-center gap-3">
-                          {otpChallenge && otpSecondsLeft > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                expireMockOtpForTest(otpChallenge.challengeId)
-                                setOtpChallenge({
-                                  ...otpChallenge,
-                                  expiresAt: new Date(Date.now() - 1000).toISOString(),
-                                })
-                                setOtpSecondsLeft(0)
-                              }}
-                              className="text-[var(--aegis-text-muted)] hover:text-[#FFD60A] cursor-pointer"
-                            >
-                              Simulate Expiry
-                            </button>
-                          )}
+                    <div className="flex items-center justify-between text-[11px] text-[#A1A1AA]">
+                      <span>Attempts left: {otpChallenge?.attemptsRemaining ?? 0}</span>
+                      <div className="flex items-center gap-3">
+                        {otpChallenge && otpSecondsLeft > 0 && (
                           <button
                             type="button"
-                            disabled={resendCooldown > 0}
-                            onClick={handleIssueOtp}
-                            className="inline-flex items-center gap-1 text-[#FFD60A] disabled:opacity-40 cursor-pointer"
+                            onClick={() => {
+                              expireMockOtpForTest(otpChallenge.challengeId)
+                              setOtpChallenge({
+                                ...otpChallenge,
+                                expiresAt: new Date(Date.now() - 1000).toISOString(),
+                              })
+                              setOtpSecondsLeft(0)
+                            }}
+                            className="text-[#A1A1AA] hover:text-[#FFD60A] cursor-pointer"
                           >
-                            <RefreshCw className="h-3 w-3" />
-                            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
+                            Simulate Expiry
                           </button>
-                        </div>
+                        )}
+                        <button
+                          type="button"
+                          disabled={resendCooldown > 0}
+                          onClick={handleIssueOtp}
+                          className="inline-flex items-center gap-1 text-[#FFD60A] disabled:opacity-40 cursor-pointer"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
+                        </button>
                       </div>
                     </div>
-                  )}
+                  </div>
+                )}
 
-                {/* Synthetic Aadhaar factor (no biometrics or camera access) */}
-                {resolvedUser.authPolicy.requiredFactors.includes('aadhaar_sim') &&
-                  !verifiedFactors.includes('aadhaar_sim') && (
-                    <GhostIdWorkspace
-                      embedded
-                      userId={resolvedUser.id}
-                      syntheticAadhaarRef={resolvedUser.syntheticAadhaarRef}
-                      defaultTab="aadhaar"
-                      onVerified={(method) => markFactorVerified(method)}
-                    />
-                  )}
-              </div>
-            )}
+              {resolvedUser.authPolicy.requiredFactors.includes('aadhaar_sim') &&
+                !verifiedFactors.includes('aadhaar_sim') && (
+                  <GhostIdWorkspace
+                    embedded
+                    userId={resolvedUser.id}
+                    syntheticAadhaarRef={resolvedUser.syntheticAadhaarRef}
+                    defaultTab="aadhaar"
+                    onVerified={(method) => markFactorVerified(method)}
+                  />
+                )}
+            </div>
+          )}
 
-            {step === 'recovery' && resolvedUser && (
-              <div className="space-y-3">
-                <p className="text-xs text-[var(--aegis-text-secondary)]">
-                  Enter a synthetic backup recovery code for{' '}
-                  <strong className="text-[var(--aegis-text-primary)]">{resolvedUser.username}</strong>{' '}
-                  (demo: <code className="font-mono-tech">AEGIS-REC-2026</code>).
-                </p>
-                <Input
-                  value={recoveryCode}
-                  onChange={(e) => setRecoveryCode(e.target.value)}
-                  placeholder="AEGIS-REC-2026"
-                  className="font-mono-tech"
-                />
-                <div className="flex justify-between">
-                  <Button size="sm" variant="ghost" onClick={() => setStep('credential')}>
-                    Back
-                  </Button>
-                  <Button size="sm" variant="primary" onClick={handleRecoveryLogin}>
-                    Authenticate with Recovery Code
-                  </Button>
-                </div>
+          {step === 'recovery' && (
+            <div className="mt-6 space-y-3">
+              <p className="text-xs text-[#E3E5E8]">
+                Enter synthetic backup recovery code for{' '}
+                <strong className="text-white">{identifier}</strong> (demo:{' '}
+                <code className="font-mono-tech">AEGIS-REC-2026</code>).
+              </p>
+              <Input
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value)}
+                placeholder="AEGIS-REC-2026"
+                className="font-mono-tech"
+              />
+              <div className="flex justify-between">
+                <Button size="sm" variant="secondary" onClick={() => setStep('credentials')}>
+                  Back
+                </Button>
+                <Button size="sm" variant="primary" onClick={handleRecoveryLogin}>
+                  Authenticate with Recovery Code
+                </Button>
               </div>
-            )}
+            </div>
+          )}
 
-            {error && (
-              <div className="rounded-[6px] border border-[#FFFFFF]/40 bg-[#FFFFFF]/10 px-3 py-2 text-xs text-[#FFFFFF]">
-                {error}
-              </div>
-            )}
-          </CardContent>
-          </Card>
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 rounded-[8px] border border-white/40 bg-white/10 px-3.5 py-2.5 text-xs text-white"
+            >
+              {error}
+            </div>
+          )}
         </section>
       </main>
 
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 border-t border-[var(--aegis-border)] pt-3 text-[11px] text-[var(--aegis-text-muted)]">
-        <span>Team Zero-Day · VerteX AEGIS Offline Demonstration Build</span>
-        <span>Client-side authorization is demonstrative; backend enforcement required in production.</span>
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-3 text-[11px] text-[#A1A1AA]">
+        <span>Team Zero-Day · VerteX AEGIS Ghost Paper</span>
+        <span>
+          Client-side role checks are non-authoritative; backend enforcement applies in live mode.
+        </span>
       </footer>
 
-      <Drawer
-        open={directoryOpen}
-        onClose={() => setDirectoryOpen(false)}
-        title="Synthetic Demonstration Account Directory"
-        subtitle="Select any account to prefill its identifier. All accounts use synthetic credential: aegis-demo"
-      >
-        <div className="space-y-2">
-          {users.map((u) => {
-            const def = ROLE_REGISTRY[u.role]
-            return (
-              <div
-                key={u.id}
-                className="flex items-center justify-between gap-3 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-xs font-semibold text-[var(--aegis-text-primary)]">
-                      {u.displayName}
-                    </span>
-                    <Badge tone="accent">{def.shortLabel}</Badge>
+      {showDemoControls && (
+        <Drawer
+          open={directoryOpen}
+          onClose={() => setDirectoryOpen(false)}
+          title="Synthetic Demonstration Account Directory"
+          subtitle="Six visible user types (demo password: aegis-demo; Candidate PIN: 4829). Disabled in production mode."
+        >
+          <div className="space-y-2">
+            {ordinaryDirectoryUsers.map((u) => {
+              const def = ROLE_REGISTRY[u.role]
+              return (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between gap-3 rounded-[8px] border border-white/20 bg-[#080809] p-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-xs font-semibold text-white">
+                        {u.displayName}
+                      </span>
+                      <Badge tone="accent">{def.shortLabel}</Badge>
+                    </div>
+                    <p className="mt-0.5 font-mono-tech text-[11px] text-[#A1A1AA]">
+                      {u.username} · Factors: {u.authPolicy.requiredFactors.join(', ')}
+                    </p>
                   </div>
-                  <p className="mt-0.5 font-mono-tech text-[11px] text-[var(--aegis-text-muted)]">
-                    {u.username} · Factors: {u.authPolicy.requiredFactors.join(', ')}
-                  </p>
+                  <Button size="xs" variant="primary" onClick={() => selectDemoAccount(u)}>
+                    Use Account
+                  </Button>
                 </div>
-                <Button size="xs" variant="primary" onClick={() => selectDemoAccount(u)}>
-                  Use Account
-                </Button>
-              </div>
-            )
-          })}
-        </div>
-      </Drawer>
+              )
+            })}
+          </div>
+        </Drawer>
+      )}
     </div>
   )
 }

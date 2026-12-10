@@ -1,23 +1,20 @@
-# VerteX AEGIS — Frontend Six-Workspace & Integration Status
+# VerteX AEGIS / Ghost Paper — Feature & Architecture Status
 
-Audited against `m4/aegis-frontend` and `origin/m1/phase5-m3-integration` (`3711c36`, schema `v1.1.0` + `v1.2.0` draft `28aac11` / `forensic-1.0.0`).
+Audited against `m4/aegis-frontend`, `origin/m1/phase5-m3-integration` (`3711c36`), `origin/m1/schema-v1.2.0` (`28aac11`), and `origin/m3/ghostbrain` (`8acabde`).
 
-## Locked Visual & UI Architecture
-- **Black-and-yellow clear-glass design**: `#000000` canvas, `#FFD60A` primary yellow accent, white/grey typography, translucent `.glass-panel` containers (`border-radius: 22px`), `StatusTag` (`0px` borders), and `DotMatrixNumber` displays.
-- **Locally bundled fonts**: `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-sans-condensed`, `@fontsource/ibm-plex-mono`, `@fontsource/doto` (weights 700/800) with zero runtime Google Fonts requests.
-- **Horizontal navigation shell (`AppShell`)**: Two-row top header (`VERTEX / AEGIS | EXAMINATION SECURITY PLATFORM`, UTC clock, account menu) + role-scoped Row 2 navigation tabs.
+## Final Six Visible User Types (Ordinary Portal)
+1. **Central Authority** (`exam_authority`): Overview, Examination Management (`/examinations`), GhostForge (`/ghostforge`), Fairness (`/fairness`), Centres (`/centres`), Secure Release (`/release`), GhostLedger (`/ghostledger`), Redacted Incidents & Early Forensic Grants (`/incidents`), Compliance R01–R28 (`/compliance`).
+2. **Exam Trustee** (`trustee`): Overview (`/trustee`), Release Authorization (`/trustee/authorize`), Trustee Status (`/trustee/status`), Approval History (`/trustee/history`). All 5 independent trustee accounts preserved.
+3. **Centre Superintendent** (`centre_admin`): Overview (`/centres`), Blind Paper Selection A/B/C (`/centre/selection`), Encrypted Packages (`/centre/packages`), Paper Release (`/release`), Candidate Roster (`/centre/candidates`), Offline Server Operations (`/centre/offline`), Centre Audit (`/audit`).
+4. **Question Setter** (`paper_setter`): Overview (`/setter`, quota 75 / target 40×75=3,000), Create Question (`/setter/new`), My Questions (`/setter/questions`), Submission Review (`/setter/review`).
+5. **Investigator** (`security_ops`): Overview (`/investigator`), Evidence Vault (`/investigator/evidence`), GhostTrace (`/ghosttrace`), GhostBrain (`/incidents`), GhostResponse Advisory (`/investigator/response`), Integrity (`/ghostledger`), plus contextual Audit Trail, System Health, GhostMark, and GhostOptics Lab.
+6. **Candidate** (`candidate`): Restored isolated local examination delivery under `/candidate/instructions`, `/candidate/exam`, `/candidate/submit`, and `/candidate/complete` using `ExamLayout`, `AnswerOperationQueue`, `ExamConsoleAdapter`, and `GhostOpticsSurface` — zero administrative controls, zero answer keys, zero biometrics/webcam/GhostEye.
 
-## Consolidated Six Active Workspaces
-| Workspace (`RoleId`) | Landing Route | Scope & Primary Workflows |
-|---|---|---|
-| **Super Administrator** (`super_admin`) | `/admin/users` | Synthetic account governance, roles, security policies, audit & compliance |
-| **Examination Authority** (`exam_authority`) | `/command` | Overview (countdown, 5-trustee progress, 10-stage custody strip, R01–R28 summary), GhostForge paper generation (`papers:generate` + lock), fairness analytics, 500 centres, release |
-| **Paper Setter** (`paper_setter`) | `/setter` | Question authoring & submission history (strictly isolated to own questions) |
-| **Trustee** (`trustee`) | `/trustee` | All 5 independent trustees casting 3-of-5 release quorum decisions |
-| **Centre Administrator** (`centre_admin`) | `/centres` | Scoped centre operations, terminals, blind A/B/C selection, release & manual incident reporting |
-| **Security Operations** (`security_ops`) | `/security-ops` | Unified console for GhostTrace (v1.2.0 `heuristic_score` vs `calibrated_posterior` semantics), GhostBrain D047 review decisions (`accepted`/`rejected`/`needs_more_evidence`, `executed: false`), GhostEvidence vault, Audit Trail, Compliance R01–R28, and GhostKill containment |
+## Maintenance & Removed Scope
+- **Super Administrator** (`super_admin`): Removed from the ordinary 6-card login portal (`SELECT YOUR USER TYPE`); preserved under an independently accessible maintenance interface (`/maintenance/login` -> `/maintenance/admin`).
+- **Removed permanently**: Legacy `/student/*`, `/invigilator/*`, separate Forensics/Auditor/Tech Ops login options, biometric face/fingerprint screens, webcam surveillance, and GhostEye ML packages.
 
-## Intentionally Removed from Frontend Scope
-- **Student & Invigilator active workspaces**: Removed from frontend navigation, routes (`/student/exam`, `/invigilator` return Access Denied via `RouteGuard`), and `DEMO_USERS`; backend candidate APIs, `ExamConsoleAdapter`, and `AnswerOperationQueue` remain preserved as isolated external integration components.
-- **Forensic Investigator, Security Auditor, Technical Operator separate UI silos**: Consolidated into **Security Operations** while enforcing capability-specific authorization independently (`securityCapabilities`, never auto-aggregating backend bearer tokens).
-- **Biometrics, Camera Surveillance & ML Models**: Removed in Phase 6 cleanup (`face_sim`, `fingerprint_sim`, GhostEye, `@tensorflow/*`).
+## Missing Backend Endpoints Requested from M1
+1. **Authentication Portal (`/api/v1/auth/resolve`, `/login`, `/otp`, `/logout`)**: Multi-step credential verification, role-mismatch rejection, and token expiry. Currently functional mock only.
+2. **Question Setter (`/api/v1/exams/{id}/setter/portfolio`, `POST /questions`, `PUT /questions/{qid}`, `POST /setter:finalize`)**: Authoring, isolated topic quotas, draft editing, and lock enforcement. Currently functional mock only.
+3. **Central Candidate Roster Management (`/api/v1/exams/{id}/centres/{c}/candidates`)**: Centralized candidate registration/admit-card provisioning prior to local `offline_client/server.py` `/local/v1/sessions` runtime.

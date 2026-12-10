@@ -14,22 +14,56 @@ interface NavItem {
   path: string
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', path: '/command' },
-  { label: 'Overview', path: '/security-ops' },
-  { label: 'Exams', path: '/ghostforge' },
-  { label: 'Fairness', path: '/fairness' },
-  { label: 'Paper Vault', path: '/centres' },
-  { label: 'Secure Release', path: '/release' },
-  { label: 'Authorizations', path: '/trustee' },
-  { label: 'My Questions', path: '/setter' },
-  { label: 'Investigations', path: '/ghosttrace' },
-  { label: 'GhostBrain', path: '/incidents' },
-  { label: 'Audit', path: '/audit' },
-  { label: 'Compliance', path: '/compliance' },
-  { label: 'System Health', path: '/diagnostics' },
-  { label: 'Users', path: '/admin/users' },
-]
+const ROLE_NAV_ITEMS: Record<string, NavItem[]> = {
+  exam_authority: [
+    { label: 'Overview', path: '/command' },
+    { label: 'Examinations', path: '/examinations' },
+    { label: 'GhostForge', path: '/ghostforge' },
+    { label: 'Fairness', path: '/fairness' },
+    { label: 'Centres', path: '/centres' },
+    { label: 'Secure Release', path: '/release' },
+    { label: 'GhostLedger', path: '/ghostledger' },
+    { label: 'Incidents', path: '/incidents' },
+    { label: 'Compliance', path: '/compliance' },
+  ],
+  trustee: [
+    { label: 'Overview', path: '/trustee' },
+    { label: 'Release Authorization', path: '/trustee/authorize' },
+    { label: 'Trustee Status', path: '/trustee/status' },
+    { label: 'Approval History', path: '/trustee/history' },
+  ],
+  centre_admin: [
+    { label: 'Overview', path: '/centres' },
+    { label: 'Paper Selection', path: '/centre/selection' },
+    { label: 'Packages', path: '/centre/packages' },
+    { label: 'Secure Release', path: '/release' },
+    { label: 'Candidates', path: '/centre/candidates' },
+    { label: 'Offline Operations', path: '/centre/offline' },
+    { label: 'Audit', path: '/audit' },
+  ],
+  paper_setter: [
+    { label: 'Overview', path: '/setter' },
+    { label: 'Create Question', path: '/setter/new' },
+    { label: 'My Questions', path: '/setter/questions' },
+    { label: 'Submission Review', path: '/setter/review' },
+  ],
+  security_ops: [
+    { label: 'Overview', path: '/investigator' },
+    { label: 'Evidence Vault', path: '/investigator/evidence' },
+    { label: 'GhostTrace', path: '/ghosttrace' },
+    { label: 'GhostBrain', path: '/incidents' },
+    { label: 'GhostResponse', path: '/investigator/response' },
+    { label: 'Integrity', path: '/ghostledger' },
+  ],
+  super_admin: [
+    { label: 'Maintenance', path: '/maintenance/admin' },
+    { label: 'Users', path: '/admin/users' },
+    { label: 'Audit', path: '/audit' },
+    { label: 'Compliance', path: '/compliance' },
+    { label: 'System Health', path: '/diagnostics' },
+  ],
+  candidate: [],
+}
 
 function formatUtcHeader(date: Date): string {
   const day = date.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })
@@ -63,12 +97,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const allowedNav = useMemo(() => {
     if (!session) return []
-    return ALL_NAV_ITEMS.filter((item) => {
-      if (!canAccessRoute(session.user.role, item.path)) return false
-      if (item.path === '/security-ops' && session.user.role !== 'security_ops') return false
-      if (item.path === '/command' && session.user.role !== 'exam_authority') return false
-      return true
-    })
+    const items = ROLE_NAV_ITEMS[session.user.role] ?? []
+    return items.filter((item) => canAccessRoute(session.user.role, item.path))
   }, [session])
 
   const filteredCmdNav = useMemo(() => {
@@ -209,9 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {allowedNav.map((item) => {
             const active =
               location.pathname === item.path ||
-              (item.path !== '/command' &&
-                item.path !== '/security-ops' &&
-                location.pathname.startsWith(item.path))
+              (item.path === '/investigator' && location.pathname === '/security-ops')
             return (
               <Link
                 key={`${item.path}:${item.label}`}

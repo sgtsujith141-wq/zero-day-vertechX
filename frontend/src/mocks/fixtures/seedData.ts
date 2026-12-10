@@ -273,6 +273,29 @@ export const DEMO_USERS: AuthUser[] = [
     },
     failedAttempts: 0,
   },
+  {
+    id: 'usr-student-01',
+    username: 'CAND-2026-0042',
+    email: 'cand.0042@aegis-demo.local',
+    mobile: '+91-90000-00601',
+    displayName: 'Candidate CAND-2026-0042',
+    role: 'candidate',
+    status: 'active',
+    assignedCentreId: 'C001',
+    assignedHallId: 'HALL-A',
+    assignedExamId: 'EX-DEMO2026',
+    registeredDeviceId: 'TERM-C001-01',
+    authPolicy: {
+      requiredFactors: ['pin'],
+      allowRecoveryCode: false,
+      maxOtpAttempts: 3,
+      otpTtlSeconds: 120,
+      resendCooldownSeconds: 20,
+      sessionTtlMinutes: 240,
+      requireReauthForSensitive: false,
+    },
+    failedAttempts: 0,
+  },
 ]
 
 export const EXAM_CONFIG: ExamConfig = {

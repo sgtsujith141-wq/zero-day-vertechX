@@ -39,8 +39,8 @@ export function SecurityOperationsPage() {
       )}
 
       <PageHeader
-        title="Security Operations Overview"
-        subtitle="Unified console for investigation, assurance auditing, and runtime infrastructure monitoring."
+        title="Investigator Operations Overview"
+        subtitle="Unified Investigator workspace spanning Evidence Vault, GhostTrace, GhostBrain, GhostResponse Advisory, Integrity, and Diagnostics."
         actions={
           <Button size="sm" variant="outline" onClick={() => setContainmentPreview(true)}>
             <Lock className="h-3.5 w-3.5" />
@@ -101,11 +101,17 @@ export function SecurityOperationsPage() {
                 Leak attribution, evidence custody, and manual incident escalation.
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
+                <Button size="xs" variant="secondary" onClick={() => navigate('/investigator/evidence')}>
+                  Evidence Vault
+                </Button>
                 <Button size="xs" variant="secondary" onClick={() => navigate('/ghosttrace')}>
                   GhostTrace
                 </Button>
                 <Button size="xs" variant="secondary" onClick={() => navigate('/incidents')}>
-                  Incidents
+                  GhostBrain
+                </Button>
+                <Button size="xs" variant="secondary" onClick={() => navigate('/investigator/response')}>
+                  GhostResponse
                 </Button>
               </div>
             </div>

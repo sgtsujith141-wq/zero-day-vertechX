@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppRouter } from '@/app/router/AppRouter'
 import { DEMO_USERS, SEED_QUESTIONS } from '@/mocks/fixtures/seedData'
-import { canAccessRoute, getLandingRoute, ROLE_REGISTRY } from '@/security/permissions/registry'
+import {
+  canAccessRoute,
+  getLandingRoute,
+  ORDINARY_PORTAL_ROLES,
+} from '@/security/permissions/registry'
 import { clearMockOtpChallenges, expireMockOtpForTest, mockServices } from '@/services/mock/mockServices'
 import { useAegisStore } from '@/stores/aegisStore'
 
@@ -28,16 +32,18 @@ describe('Six-Workspace Authentication, OTP Expiry & Route Boundaries', () => {
     useAegisStore.getState().setMockLatencyMs(0)
   })
 
-  it('exposes exactly 6 active workspaces and authenticates all demo accounts including 5 trustees', async () => {
-    expect(Object.keys(ROLE_REGISTRY)).toHaveLength(6)
-    expect(DEMO_USERS.length).toBe(11)
+  it('exposes exactly 6 ordinary portal roles and authenticates all demo accounts including 5 trustees and Candidate', async () => {
+    expect(ORDINARY_PORTAL_ROLES).toHaveLength(6)
+    expect(DEMO_USERS.length).toBe(12)
     expect(DEMO_USERS.filter((u) => u.role === 'trustee')).toHaveLength(5)
     expect(DEMO_USERS.filter((u) => u.role === 'security_ops')).toHaveLength(1)
+    expect(DEMO_USERS.filter((u) => u.role === 'candidate')).toHaveLength(1)
 
     for (const demoUser of DEMO_USERS) {
       const resolved = await mockServices.auth.resolveAccount(demoUser.username)
       expect(resolved.role).toBe(demoUser.role)
-      const cred = await mockServices.auth.validateCredential(resolved.id, 'aegis-demo')
+      const secret = demoUser.role === 'candidate' ? '4829' : 'aegis-demo'
+      const cred = await mockServices.auth.validateCredential(resolved.id, secret)
       expect(cred.ok).toBe(true)
       const session = await mockServices.auth.completeLogin(
         resolved.id,
@@ -47,6 +53,21 @@ describe('Six-Workspace Authentication, OTP Expiry & Route Boundaries', () => {
       expect(getLandingRoute(session.user.role)).toBeTruthy()
       await mockServices.auth.logout(session)
     }
+  })
+
+  it('rejects role-mismatch credential attempts in LoginPortalPage without granting selected role', async () => {
+    renderAt('/login')
+    expect(screen.getByText(/SELECT YOUR USER TYPE/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Continue as Central Authority/i }))
+
+    const identifierInput = screen.getByPlaceholderText('m.kulkarni')
+    fireEvent.change(identifierInput, { target: { value: 'r.iyer' } })
+    fireEvent.click(screen.getByRole('button', { name: /Verify Credential/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Role mismatch rejected/i)).toBeInTheDocument()
+    })
+    expect(useAegisStore.getState().session).toBeNull()
   })
 
   it('rejects expired OTPs, invalid Aadhaar identity formats, and enforces session expiry', async () => {
@@ -128,16 +149,25 @@ describe('End-to-End UI & Cross-Role Workflows', () => {
     const secops = await mockServices.auth.resolveAccount('sec.ops')
     const secopsSession = await mockServices.auth.completeLogin(secops.id, ['password', 'otp'])
 
-    const secOpsView = renderAt('/security-ops')
-    expect(screen.getByText(/Security Operations Overview/i)).toBeInTheDocument()
-    expect(screen.getAllByText('Investigation').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Security Assurance').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Infrastructure').length).toBeGreaterThan(0)
+    const secOpsView = renderAt('/investigator')
+    expect(screen.getByText(/Investigator Operations Overview/i)).toBeInTheDocument()
+    expect(screen.getAllByText('Evidence Vault').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('GhostBrain').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('GhostResponse').length).toBeGreaterThan(0)
     secOpsView.unmount()
 
     const incView = renderAt('/incidents')
     expect(screen.getByText(/GhostSignal Incident Operations/i)).toBeInTheDocument()
     incView.unmount()
+
+    const cand = await mockServices.auth.resolveAccount('CAND-2026-0042')
+    await mockServices.auth.completeLogin(cand.id, ['pin'])
+    const candView = renderAt('/candidate/instructions')
+    expect(screen.getByText(/Authoritative Duration/i)).toBeInTheDocument()
+    candView.unmount()
+
+    // Re-authenticate as Investigator before verifying /ghosttrace and running forensic flow
+    await mockServices.auth.completeLogin(secops.id, ['password', 'otp'])
 
     const traceView = renderAt('/ghosttrace')
     expect(screen.getByText(/GhostTrace Forensic Intelligence/i)).toBeInTheDocument()

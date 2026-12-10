@@ -122,7 +122,7 @@ export function CentreMonitoringPage() {
               </div>
               <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
                 <span className="text-[var(--aegis-text-muted)]">Assigned Hall</span>
-                <p className="mt-0.5 font-mono-tech font-semibold">HALL-A (Invigilator: Deepak Verma)</p>
+                <p className="mt-0.5 font-mono-tech font-semibold">HALL-A (Centre Operations Desk)</p>
               </div>
               <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
                 <span className="text-[var(--aegis-text-muted)]">Blind Selection Status</span>

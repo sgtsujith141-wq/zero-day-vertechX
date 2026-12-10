@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, KeyRound, ShieldAlert, XCircle } from 'lucide-react'
 import { MetricTile } from '@/components/shared/MetricTile'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ReleaseCountdown } from '@/components/shared/ReleaseCountdown'
 import { EnforcementNotice, SimulatedBadge } from '@/components/shared/SimulatedBadge'
+import { StatusTag } from '@/components/shared/StatusTag'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -12,7 +14,11 @@ import { formatTimestamp } from '@/lib/format'
 import { getServices } from '@/services/factory'
 import { useAegisStore } from '@/stores/aegisStore'
 
-export function TrusteeQuorumPage() {
+export function TrusteeQuorumPage({
+  section = 'overview',
+}: {
+  section?: 'overview' | 'authorize' | 'status' | 'history'
+}) {
   const session = useAegisStore((s) => s.session)
   const releaseState = useAegisStore((s) => s.releaseState)
   const fairness = useAegisStore((s) => s.fairnessReport)
@@ -36,9 +42,18 @@ export function TrusteeQuorumPage() {
     (a) =>
       a.trusteeUserId === session?.user.id || a.trusteeId === session?.user.assignedTrusteeNumber
   )
+  const alreadyDecided = Boolean(myApproval && myApproval.decision !== 'pending')
 
   async function executeDecision(decision: 'approve' | 'reject') {
     if (!session) return
+    if (alreadyDecided) {
+      pushToast({
+        title: 'Duplicate Approval Prevented',
+        description: `Trustee #${myApproval?.trusteeId} already recorded ${myApproval?.decision.toUpperCase()}.`,
+        tone: 'warning',
+      })
+      return
+    }
     setLoading(true)
     try {
       await getServices().trustee.castDecision(session, decision, comment || undefined)
@@ -62,14 +77,23 @@ export function TrusteeQuorumPage() {
     <div className="space-y-5">
       <PageHeader
         title="Trustee Quorum & Release Authorization"
-        subtitle={`Exam ${releaseState.examId} · 3-of-5 Threshold Ceremony`}
+        subtitle={`Exam ${releaseState.examId} · Minimum ${releaseState.quorumRequired} valid independent approvals out of ${releaseState.approvals.length} trustees`}
         badge={<SimulatedBadge label="Simulated Key Custody" />}
       />
 
       <EnforcementNotice
         title="Trustee Governance Rules"
-        description="No single trustee can release a paper or bypass the scheduled release window. Other trustees' confidential share material is never exposed in the frontend."
+        description="Minimum three valid independent approvals out of five trustees. No single trustee can release a paper or bypass the scheduled release window; other trustees' signing material is never exposed."
       />
+
+      {(section === 'overview' || section === 'authorize') && (
+        <div className="glass-panel p-5">
+          <ReleaseCountdown
+            scheduledReleaseAt={releaseState.scheduledReleaseAt}
+            released={releaseState.released}
+          />
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <MetricTile
@@ -93,12 +117,14 @@ export function TrusteeQuorumPage() {
         />
       </div>
 
-      {myApproval && (
+      {myApproval && (section === 'overview' || section === 'authorize') && (
         <Card className="border-[#FFD60A]/30">
           <CardHeader>
             <div>
               <CardTitle>
-                Your Pending Authorization (Trustee #{myApproval.trusteeId} — {myApproval.trusteeName})
+                {alreadyDecided
+                  ? `Recorded Decision (Trustee #${myApproval.trusteeId} — ${myApproval.trusteeName})`
+                  : `Your Pending Authorization (Trustee #${myApproval.trusteeId} — ${myApproval.trusteeName})`}
               </CardTitle>
               <CardDescription>
                 Share Commitment Ref: <span className="font-mono-tech">{myApproval.shareCommitmentRef}</span>
@@ -117,31 +143,43 @@ export function TrusteeQuorumPage() {
             </Badge>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Input
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Optional ceremony verification note..."
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="primary"
-                loading={loading}
-                onClick={() => setPendingDecision('approve')}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Approve Release Commitment
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                loading={loading}
-                onClick={() => setPendingDecision('reject')}
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                Reject Release
-              </Button>
-            </div>
+            {alreadyDecided ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#FFD60A]/40 bg-[#FFD60A]/10 px-3.5 py-2.5 text-xs">
+                <span className="text-white">
+                  Decision <strong>{myApproval.decision.toUpperCase()}</strong> recorded
+                  {myApproval.decidedAt ? ` at ${formatTimestamp(myApproval.decidedAt)}` : ''}. Duplicate submission disabled.
+                </span>
+                <StatusTag tone="active">ACKNOWLEDGED</StatusTag>
+              </div>
+            ) : (
+              <>
+                <Input
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Optional ceremony verification note..."
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={loading}
+                    onClick={() => setPendingDecision('approve')}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Approve Release Commitment
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    loading={loading}
+                    onClick={() => setPendingDecision('reject')}
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Reject Release
+                  </Button>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
       )}
@@ -245,6 +283,44 @@ export function TrusteeQuorumPage() {
           ))}
         </CardContent>
       </Card>
+
+      {(section === 'overview' || section === 'history') && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Approval History</CardTitle>
+            <CardDescription>
+              Historical trustee signature verification records for {releaseState.examId}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {releaseState.approvals
+              .filter((a) => a.decision !== 'pending')
+              .map((a) => (
+                <div
+                  key={`hist-${a.trusteeId}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-white/15 bg-[#080809] px-3.5 py-2.5"
+                >
+                  <div>
+                    <p className="font-mono-tech font-semibold text-white">
+                      {releaseState.examId} · {a.shareCommitmentRef}
+                    </p>
+                    <p className="text-[11px] text-[#A1A1AA]">
+                      Trustee #{a.trusteeId} ({a.trusteeName}) · Signature Verification: VERIFIED
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <StatusTag tone="active">{a.decision.toUpperCase()}</StatusTag>
+                    {a.decidedAt && (
+                      <p className="mt-1 font-mono-tech text-[10px] text-[#A1A1AA]">
+                        {formatTimestamp(a.decidedAt)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="flex items-center gap-2 text-xs text-[var(--aegis-text-muted)]">
         <ShieldAlert className="h-4 w-4" />

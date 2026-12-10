@@ -1,5 +1,7 @@
-import { Calendar, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
+import { Calendar, ChevronRight, RefreshCw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { ConnectionIndicator } from '@/components/shared/ConnectionIndicator'
 import { DotMatrixNumber } from '@/components/shared/DotMatrixNumber'
 import { GlassPanel } from '@/components/shared/GlassPanel'
 import { LifecycleStrip, type LifecycleStageItem } from '@/components/shared/LifecycleStrip'
@@ -8,22 +10,54 @@ import { ReleaseCountdown } from '@/components/shared/ReleaseCountdown'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { TrusteeProgress } from '@/components/shared/TrusteeProgress'
 import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Input'
 import { formatNumber, formatShortTime, formatTimestamp } from '@/lib/format'
+import { getRuntimeConfig } from '@/services/config'
+import { httpExamLifecycle } from '@/services/http/httpServices'
 import { useAegisStore } from '@/stores/aegisStore'
 
 export function CommandCentrePage() {
   const navigate = useNavigate()
   const examConfig = useAegisStore((s) => s.examConfig)
   const centres = useAegisStore((s) => s.centres)
+  const questions = useAegisStore((s) => s.questions)
+  const papers = useAegisStore((s) => s.papers)
   const fairness = useAegisStore((s) => s.fairnessReport)
   const releaseState = useAegisStore((s) => s.releaseState)
   const incidents = useAegisStore((s) => s.incidents)
   const auditEvents = useAegisStore((s) => s.auditEvents)
   const complianceChecks = useAegisStore((s) => s.complianceChecks)
+  const pushToast = useAegisStore((s) => s.pushToast)
+  const isLive = getRuntimeConfig().dataMode === 'live'
 
-  const readyCentres = centres.filter((c) => c.releaseReady).length
+  const [backendStatus, setBackendStatus] = useState<'online' | 'simulated' | 'unavailable'>(
+    isLive ? 'online' : 'simulated'
+  )
+  const [refreshing, setRefreshing] = useState(false)
+
+  const onlineCentres = centres.filter((c) => c.connectivity === 'online').length
+  const offlineCentres = centres.length - onlineCentres
+  const selectedPapersCount = centres.filter((c) => Boolean(c.selectedPaperId)).length
   const approvedTrustees = releaseState.approvals.filter((a) => a.decision === 'approve').length
   const openIncidents = incidents.filter((i) => i.status !== 'resolved').length
+
+  async function handleRefreshDashboard() {
+    if (!isLive) {
+      pushToast({ title: 'Mock operational metrics refreshed', tone: 'info' })
+      return
+    }
+    setRefreshing(true)
+    try {
+      await httpExamLifecycle.getDashboard(examConfig.examId)
+      setBackendStatus('online')
+      pushToast({ title: 'Live dashboard synchronized', tone: 'success' })
+    } catch {
+      setBackendStatus('unavailable')
+      pushToast({ title: 'Backend health/dashboard unreachable', tone: 'warning' })
+    } finally {
+      setRefreshing(false)
+    }
+  }
 
   const totalCompliance = complianceChecks.length
   const passedCompliance = complianceChecks.filter((c) => c.status === 'pass').length
@@ -111,7 +145,34 @@ export function CommandCentrePage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="sr-only">Overview</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="sr-only">Overview</h1>
+          <Select
+            aria-label="Active Examination"
+            value={examConfig.examId}
+            onChange={(e) => {
+              if (e.target.value !== examConfig.examId) {
+                navigate('/examinations')
+              }
+            }}
+            className="w-56 font-mono-tech text-xs"
+          >
+            <option value={examConfig.examId}>
+              {examConfig.examId} · {examConfig.lifecycleState ?? 'DISTRIBUTED'}
+            </option>
+          </Select>
+          <ConnectionIndicator label="Backend API" status={backendStatus} />
+          <ConnectionIndicator
+            label="Time Service"
+            status={backendStatus === 'unavailable' ? 'unavailable' : backendStatus}
+          />
+        </div>
+        <Button size="xs" variant="secondary" loading={refreshing} onClick={handleRefreshDashboard}>
+          <RefreshCw className="h-3 w-3" />
+          Refresh State
+        </Button>
+      </div>
 
       {/* Row 1: 64:36 Split matching reference */}
       <div className="grid gap-5 lg:grid-cols-[1.78fr_1fr]">
@@ -167,27 +228,26 @@ export function CommandCentrePage() {
             <MetricList
               items={[
                 {
-                  label: 'Centres ready',
-                  sublabel: `${centres.length - readyCentres} pending package sync`,
-                  value: `${readyCentres}`,
-                  suffix: `/ ${centres.length}`,
+                  label: 'Registered centres',
+                  sublabel: `${onlineCentres} online · ${offlineCentres} offline`,
+                  value: formatNumber(centres.length),
+                  tone: 'white',
+                },
+                {
+                  label: 'Questions in fixture/pool',
+                  sublabel: `Target constraint: ${formatNumber(examConfig.targetQuestions)}`,
+                  value: formatNumber(questions.length),
                   tone: 'white',
                 },
                 {
                   label: 'Candidate papers',
-                  sublabel: `${examConfig.papersPerCentre} per centre`,
-                  value: formatNumber(examConfig.targetCandidatePapers),
+                  sublabel: `${selectedPapersCount} selected at centres`,
+                  value: formatNumber(papers.length),
                   tone: 'white',
                 },
                 {
-                  label: 'Fairness spread',
-                  sublabel: `Threshold ≤ ${fairness.maxPermittedSpread.toFixed(2)} (${fairness.passed ? 'Passed' : 'Failed'})`,
-                  value: fairness.observedMaxSpread.toFixed(3),
-                  tone: 'yellow',
-                },
-                {
-                  label: 'Open incidents',
-                  sublabel: `${incidents.length} total recorded`,
+                  label: 'Active security incidents',
+                  sublabel: `Fairness spread ${fairness.observedMaxSpread.toFixed(3)} ≤ ${fairness.maxPermittedSpread.toFixed(2)}`,
                   value: openIncidents,
                   tone: openIncidents > 0 ? 'yellow' : 'white',
                 },

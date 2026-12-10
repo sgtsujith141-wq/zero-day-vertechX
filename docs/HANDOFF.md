@@ -222,3 +222,19 @@ forensics, dashboard or compliance logic. All requirements pending.
   - **Verification & Visual QA**: Visually inspected Playwright screenshots across all 6 workspaces (`1440×900`, `1920×1080`, `390×844`), fixed `MetricTile` text/hash wrapping & mobile header responsiveness.
 - **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (8 files, 39 tests passed), `npm run build`, `npm run test:e2e` (3 Playwright tests passed), `npm run electron:compile`, and `npm run electron:smoke` passed.
 
+---
+- **Entry ID:** M4-FINAL-COMPLETION-SIX-USER-TYPES
+- **Author:** Member 4 (Rahul Gowda — Frontend, Exam Client & Integration)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** Final Requirements Completion, Six Visible User Types, Restored Candidate Portal & Live Adapters
+- **Summary of Changes:**
+  - **Final Six Visible User Types (`registry.ts`, `LoginPortalPage.tsx`, `seedData.ts`)**: `SELECT YOUR USER TYPE` presents **Central Authority** (`exam_authority`), **Exam Trustee** (`trustee`, 5 independent trustees), **Centre Superintendent** (`centre_admin`), **Question Setter** (`paper_setter`), **Investigator** (`security_ops`), and **Candidate** (`candidate`). Removed Super Administrator from the ordinary portal while preserving `/maintenance/login` -> `/maintenance/admin`; enforced role-mismatch rejection without elevating selected roles.
+  - **Central Authority Extensions**: Added `ExaminationsPage.tsx` (`/examinations`) with create/directory/confirmed lifecycle transitions (`close`, `allocation`, `selection:finalize`, `assignments:freeze`, `distribute`), `GhostLedgerPage.tsx` (`/ghostledger`) separating Verified / Unverified / Pending / Unavailable / Invalid / Tampered, authority redacted incident view + Early Forensic Access grants in `IncidentsPage.tsx`, and live backend/time-service indicators on `CommandCentrePage.tsx`.
+  - **Exam Trustee & Centre Superintendent**: Added section-routed Trustee views (`/trustee`, `/trustee/authorize`, `/trustee/status`, `/trustee/history`) with duplicate-approval lock & approval history; added `CentreSelectionPage.tsx` (anonymous sealed A/B/C options), `CentrePackagesPage.tsx`, `CentreCandidatesPage.tsx`, and `CentreOfflinePage.tsx` (`/local/v1/*` bridge).
+  - **Investigator & Question Setter**: Built `EvidenceVaultPage.tsx` (`/investigator/evidence`), `GhostResponsePage.tsx` (`/investigator/response` with permanent `ADVISORY — NOT EXECUTED` enforcement & D047 review decisions), and expanded `PaperSetterPage.tsx` (`/setter*`, quota 75 / draft edits / duplicate check / finalized lock).
+  - **Restored Candidate Examination Portal**: Built `ExamLayout.tsx` + `CandidateExamPage.tsx` (`/candidate/instructions`, `/candidate/exam`, `/candidate/submit`, `/candidate/complete`) with distraction-free black-and-yellow styling, `AnswerOperationQueue`, `GhostOpticsSurface`, server-reconciled timer, and zero biometric/camera/admin controls; added `/local/v1/sessions*` HTTP methods in `httpServices.ts`.
+  - **Shared Primitives & Tracking Docs**: Added `WorkspaceHeader.tsx`, `VerificationPanel.tsx`, `AuditTimeline.tsx`, `ConfirmationDialog.tsx`, `LoadingState.tsx`, `ErrorState.tsx`, `ConnectionIndicator.tsx`, and created `frontend/docs/FRONTEND_COMPLETION_CHECKLIST.md` alongside updated `FEATURE_STATUS.md` and `API_COMPATIBILITY_MATRIX.md`.
+- **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck` (0 errors), `npm test` (8 files, 40 tests passed), `npm run build` passed, `npm run test:e2e` (2 Playwright suites capturing 24+ screenshots passed, zero horizontal overflow at `1440×900`, `1920×1080`, `390×844`), `npm run electron:compile`, and `npm run electron:smoke` passed (`electron@45.7.0`, `platform: darwin`, `protectionApplied: true`).
+
+

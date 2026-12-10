@@ -2,41 +2,28 @@
 
 Verified against `origin/m1/phase5-m3-integration` (`3711c36`) and `origin/m1/schema-v1.2.0` (`28aac11`).
 
-| Method & Path | Owner | Auth Boundary | Frontend Adapter Method | Live Mode Behavior |
+| Method & Path | Owner | Auth Boundary | Frontend Adapter Method | Live / Pending Behavior |
 |---|---|---|---|---|
-| `GET /health` | M1 | Public | `httpExamLifecycle.getHealth()` | Returns service + time-service health |
-| `GET /api/v1/schemas`, `/{name}` | M1 | Public | `httpExamLifecycle.listSchemas()` | Lists JSON Schema versions |
-| `GET /api/v1/trust-anchors` | M1 | Public | `httpExamLifecycle.getTrustAnchors()` | Returns authority/coordinator/trustee public keys |
-| `POST /api/v1/exams` | M1 | Admin Bearer | `httpExamLifecycle.createExam()` | Creates exam record |
-| `GET /api/v1/exams/{id}` & `/readiness` | M1 | Public | `httpExamLifecycle.getReadiness()` | Reads lifecycle & centre readiness |
-| `POST /api/v1/exams/{id}/papers:generate` | M1/M2 | Admin Bearer | `httpExamLifecycle.generatePapers()` | Runs constraint solver (`seed`), protected by single-flight UI lock + elapsed timer + no retry on timeout |
-| `GET /api/v1/exams/{id}/analytics/papers` | M1/M2 | Public / Admin | `httpExamLifecycle.getPaperAnalytics()` | Retrieves live paper pool + spread analytics |
-| `POST /api/v1/exams/{id}/papers:ingest` | M1/M2 | Admin Bearer | `httpExamLifecycle.ingestPapers()` | Validates M2 output via M1 `paper_gate` |
-| `POST /api/v1/exams/{id}/papers:synthetic` | M1 | Admin Bearer | `httpExamLifecycle.seedSynthetic()` | Server synthetic fixtures when enabled |
-| `POST /api/v1/exams/{id}/allocation` | M1 | Admin Bearer | `httpExamLifecycle.allocateGroups()` | Runs candidate-group allocation |
-| `GET/POST /api/v1/exams/{id}/selection/{c}` | M1 | Centre Ed25519 | `httpServices.release` / `httpExamLifecycle` | Blind selection view & signed label submit |
-| `POST /api/v1/exams/{id}/selection:finalize` | M1 | Admin Bearer | `httpExamLifecycle.finalizeSelection()` | Finalizes centre selections |
-| `POST /api/v1/exams/{id}/assignments:freeze` | M1 | Admin Bearer | `httpExamLifecycle.freezeAssignments()` | Produces signed `AssignmentCommitment` |
-| `GET /api/v1/exams/{id}/assignments/commitment` | M1 | Public | `httpExamLifecycle.getCommitment()` | Returns Merkle root commitment |
-| `GET /api/v1/exams/{id}/assignments/{c}/proof` | M1 | Centre Ed25519 | `httpExamLifecycle.getAssignmentProof()` | Returns `AssignmentProof` |
-| `POST /api/v1/exams/{id}/assignments:verify-proof` | M1 | Public | `httpExamLifecycle.verifyAssignmentProof()` | Verifies centre Merkle inclusion proof |
-| `POST /api/v1/exams/{id}/distribute` | M1 | Admin Bearer | `httpExamLifecycle.distributePackages()` | Encrypts & distributes `EncryptedPackage` |
-| `GET /api/v1/exams/{id}/approvals/statement` & `/approvals` | M1 | Public / Trustee-signed | `httpServices.trustee` / `httpExamLifecycle` | Reads/submits 3-of-5 `TrusteeApproval` |
-| `POST /api/v1/exams/{id}/release/{c}` | M1 | Centre Ed25519 | `httpServices.release.attemptOnlineRelease()` | Returns `ReleaseToken` (`409` before `T`) |
-| `POST /api/v1/exams/{id}/release/{c}/offline-token` | M1 | Admin / Operator Bearer | `httpServices.release.issueOfflineReleaseToken()` | Returns `token_b64` & optional `qr_svg` |
-| `GET/POST /api/v1/exams/{id}/chain`, `:anchor`, `:checkpoint` | M1 | Public / Admin | `httpExamLifecycle.getChainStatus()`, `anchorChain()`, `checkpointAudit()` | Reads & anchors audit hash chain |
-| `GET /api/v1/exams/{id}/dashboard` & `/compliance` | M1 | Public | `httpExamLifecycle.getDashboard()`, `httpServices.compliance` | Includes 7-stage `release_evidence` |
-| `GET /api/v1/exams/{id}/forensics/{papers,bank,assignments}` | M1 | Investigator Bearer (+ `X-Forensic-Grant` pre-release) | `httpExamLifecycle.getForensicScope()` | Enforces `403 pre_release_restricted` before T |
-| `POST /api/v1/exams/{id}/forensics/early-access` | M1 | Admin Bearer | `httpExamLifecycle.issueForensicGrant()` | Issues scoped time-limited `X-Forensic-Grant` |
-| `POST/GET /api/v1/exams/{id}/evidence`, `/{eid}:verify`, `/custody`, `/content` | M1 | Investigator / Admin (content investigator-only + `purpose`) | `httpExamLifecycle.*Evidence*()` | Enforces PDF intake status (`ok`, `ocr_required`, `rejected`) |
-| `POST /api/v1/exams/{id}/leaks` | M3 | Investigator Bearer | `httpServices.forensic.submitLeakInvestigation()` | Wired when M3 `make_investigator()` present; otherwise HTTP `501` |
-| `POST/GET /api/v1/exams/{id}/incidents` (D047) | M1/M3 | Admin / Investigator Bearer | `httpExamLifecycle.createIncident()`, `listIncidents()`, `getIncident()` | Creates, lists, and reads incident envelopes (redacted for admin) |
-| `POST /api/v1/exams/{id}/incidents/{inc}/correlate` (D047) | M1/M3 | Investigator Bearer (+ `X-Forensic-Grant`) | `httpExamLifecycle.correlateIncident()` | Correlates uploaded leak evidence (`executed: false`) |
-| `POST /api/v1/exams/{id}/security-events` (D047) | M1/M3 | Centre / Admin / Investigator | `httpExamLifecycle.postSecurityEvent()` | Persists telemetry event with provenance (`executed: false`) |
-| `GET /api/v1/exams/{id}/incidents/{inc}/{timeline,assessments,hypotheses,recommendations}` (D047) | M1/M3 | Investigator Bearer | `httpExamLifecycle.getIncident*()` | Retrieves advisory timeline, risk, hypotheses, and recommendations |
-| `POST /api/v1/exams/{id}/incidents/{inc}/reviews` (D047) | M1/M3 | Investigator / Admin Bearer | `httpExamLifecycle.submitIncidentReview()` | Records human decision (`accepted`, `rejected`, `needs_more_evidence`; `executed: false`) |
-| `/local/v1/*` | M1 | `X-Operator-Token` | `LocalOperatorBridge` | Runtime in-memory operator token only |
-
-## Error & Uncertainty Handling Rules
-- `ApiHttpError` classifies HTTP `401` (`unauthorized`), `403` (`forbidden`), `404` (`not_found`), `409` (`conflict`), `422` (`validation_error`), `501` (`not_implemented`), `503` (`service_unavailable`), and `408`/`AbortError` (`timeout`) with zero mock fallback in `live` mode.
-- `GhostTracePage` distinguishes `scoreKind === 'calibrated_posterior'` (renders posterior + 95% CI) from `scoreKind === 'heuristic_score'` or uncalibrated outputs (renders `heuristic` + uncalibrated warning without fabricating a 95% CI).
+| `GET /health` | M1 | Public | `httpExamLifecycle.getHealth()` | Service + time-service health |
+| `GET /api/v1/schemas`, `/{name}` | M1 | Public | `httpExamLifecycle.listSchemas()` | JSON Schema versions (`1.1.0` / `1.2.0` draft) |
+| `GET /api/v1/trust-anchors` | M1 | Public | `httpExamLifecycle.getTrustAnchors()` | Authority/coordinator/trustee public keys |
+| `POST /api/v1/exams`, `POST /exams/{id}/close` | M1 | Admin Bearer | `httpExamLifecycle.createExam()`, `closeExam()` | Exam creation & confirmed close |
+| `GET /api/v1/exams/{id}` & `/readiness`, `/dashboard` | M1 | Public | `httpExamLifecycle.getReadiness()`, `getDashboard()` | Lifecycle & 7-stage `release_evidence` |
+| `POST /api/v1/exams/{id}/papers:generate` & `GET /analytics/papers` | M1/M2 | Admin Bearer / Public | `httpExamLifecycle.generatePapers()`, `getPaperAnalytics()` | Single-flight UI lock + 95s timeout + no auto-retry |
+| `POST /api/v1/exams/{id}/papers:ingest`, `:synthetic` | M1/M2 | Admin Bearer | `httpExamLifecycle.ingestPapers()`, `seedSynthetic()` | Server validation & gating |
+| `GET/POST /api/v1/centres` | M1 | Public / Admin Bearer | `httpServices.centres`, `httpExamLifecycle.registerCentre()` | 500-centre registry |
+| `POST /api/v1/exams/{id}/allocation` | M1 | Admin Bearer | `httpExamLifecycle.allocateGroups()` | Disjoint 3-paper allocation |
+| `GET/POST /api/v1/exams/{id}/selection/{c}` & `:finalize` | M1 | Centre Ed25519 / Admin | `httpServices.release`, `httpExamLifecycle.finalizeSelection()` | Anonymous A/B/C selection & lock |
+| `POST /assignments:freeze`, `GET /commitment`, `GET /assignments:verify`, `POST /:verify-proof` | M1 | Admin / Public / Investigator | `httpExamLifecycle.*Commitment*()`, `verifyAssignments()`, `verifyAssignmentProof()` | GhostLedger Merkle commitment verification |
+| `POST /distribute`, `GET /packages/{c}` | M1 | Admin Bearer / Centre Ed25519 | `httpExamLifecycle.distributePackages()` | Encrypted bundle distribution |
+| `GET/POST /approvals/statement`, `/approvals` | M1 | Public / Trustee-signed | `httpServices.trustee`, `httpExamLifecycle.getApprovalStatement()` | 3-of-5 trustee quorum approvals |
+| `POST /release/{c}`, `POST /release/{c}/offline-token` | M1 | Centre Ed25519 / Operator | `httpServices.release.*` | Server-gated release tokens & QR/SMS |
+| `GET/POST /chain`, `:anchor`, `:checkpoint`, `/audit/sync`, `GET /audit` | M1 | Public / Admin / Centre / Investigator | `httpExamLifecycle.getChainStatus()`, `anchorChain()`, `checkpointAudit()`, `syncCentreAudit()` | Append-only hash chain & external anchor status |
+| `GET /api/v1/exams/{id}/compliance` | M1 | Public | `httpServices.compliance` | R01–R28 requirement evaluation |
+| `GET /forensics/{papers,bank,assignments,release-evidence,audit-snapshot,checkpoints}`, `POST /forensics/early-access` | M1 | Investigator + `X-Forensic-Grant` / Admin | `httpExamLifecycle.getForensicScope()`, `issueForensicGrant()` | Pre-release `403 pre_release_restricted` & scoped grants |
+| `POST/GET /evidence`, `/{eid}:verify`, `/custody`, `/content?purpose=` | M1 | Investigator / Admin | `httpExamLifecycle.*Evidence*()` | PDF `ok` / `ocr_required` / `rejected` intake & audited retrieval |
+| `POST /api/v1/exams/{id}/leaks` | M3 | Investigator Bearer | `httpServices.forensic.submitLeakInvestigation()` | Schema v1.2.0 `heuristic_score` vs `calibrated_posterior` |
+| All 10 GhostBrain D047 routes (`/incidents*`, `/correlate`, `/security-events`, `/timeline`, `/assessments`, `/hypotheses`, `/recommendations`, `/reviews`) | M1/M3 | Investigator / Admin / Centre | `httpExamLifecycle.*Incident*()`, `submitIncidentReview()` | Advisory decisions (`accepted`, `rejected`, `needs_more_evidence`; `executed: false`) |
+| `GET /local/v1/status`, `/responses`, `/audit`; `POST /release`, `/release/online`, `/connectivity`, `/sync` | M1 | `X-Operator-Token` (in-memory only) | `LocalOperatorBridge`, `httpExamLifecycle` | Trusted local centre examination server |
+| `POST /local/v1/sessions`, `GET /paper`, `PUT /responses`, `POST /submit` | M1 | Candidate session ID (`sid`) | `httpExamLifecycle.*Candidate*()`, `ExamConsoleAdapter` | Candidate auth, paper delivery, autosave, submit |
+| Pending Auth / Setter / Roster APIs | M1 (Pending) | Bearer / Role-scoped | `mockServices.auth`, `mockServices.generation` | Mock only until Member 1 exposes endpoints |

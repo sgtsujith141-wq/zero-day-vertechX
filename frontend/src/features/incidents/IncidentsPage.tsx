@@ -29,12 +29,16 @@ const SIMULATED_EVENTS: Array<{ type: IncidentEventType; label: string }> = [
 export function IncidentsPage() {
   const session = useAegisStore((s) => s.session)
   const incidents = useAegisStore((s) => s.incidents)
+  const addForensicGrant = useAegisStore((s) => s.addForensicGrant)
   const pushToast = useAegisStore((s) => s.pushToast)
 
   const [selected, setSelected] = useState<SecurityIncident | null>(null)
   const [simType, setSimType] = useState<IncidentEventType>('suspected_external_phone')
   const [noteInput, setNoteInput] = useState('')
+  const [grantReason, setGrantReason] = useState('Pre-release triage for suspected external channel')
+  const [grantTtl, setGrantTtl] = useState('60')
 
+  const isCentralAuthority = session?.user.role === 'exam_authority'
   const canManage = hasPermission(session?.user.role, 'incident:manage')
   const scopedIncidents = useMemo(() => {
     if (hasPermission(session?.user.role, 'incident:read_all')) return incidents
@@ -137,6 +141,47 @@ export function IncidentsPage() {
     []
   )
 
+  async function handleIssueEarlyAccessGrant() {
+    if (!session || !selected) return
+    const examId = useAegisStore.getState().examConfig.examId
+    const ttlMinutes = Math.max(15, Number(grantTtl) || 60)
+    if (getRuntimeConfig().dataMode === 'live') {
+      try {
+        await httpExamLifecycle.issueForensicGrant(
+          examId,
+          {
+            incident_id: selected.incidentId,
+            reason: grantReason.trim() || 'Authorized pre-release forensic inspection',
+            scopes: ['forensics:papers', 'forensics:bank', 'forensics:assignments'],
+            ttl_minutes: ttlMinutes,
+          },
+          session.sessionId
+        )
+      } catch (err) {
+        pushToast({
+          title: 'Early Access Grant Rejected',
+          description: err instanceof Error ? err.message : 'Unable to issue backend forensic grant.',
+          tone: 'critical',
+        })
+        return
+      }
+    }
+    const grantId = `GRT-${Date.now().toString().slice(-4)}`
+    addForensicGrant({
+      grantId,
+      examId,
+      incidentId: selected.incidentId,
+      reason: grantReason.trim() || 'Authorized pre-release forensic inspection',
+      expiresAt: new Date(Date.now() + ttlMinutes * 60_000).toISOString(),
+      scopes: ['forensics:papers', 'forensics:bank', 'forensics:assignments'],
+    })
+    pushToast({
+      title: `Forensic Grant Issued (${grantId})`,
+      description: `Scoped access granted for ${selected.incidentId} (${ttlMinutes} min TTL).`,
+      tone: 'success',
+    })
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -216,9 +261,41 @@ export function IncidentsPage() {
             </div>
 
             <div className="rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3">
-              <span className="text-[var(--aegis-text-muted)]">Available Evidence</span>
-              <p className="mt-1 text-[var(--aegis-text-primary)]">{selected.availableEvidence}</p>
+              <span className="text-[var(--aegis-text-muted)]">
+                {isCentralAuthority ? 'Redacted Summary (Authority Scope)' : 'Available Evidence'}
+              </span>
+              <p className="mt-1 text-[var(--aegis-text-primary)]">
+                {isCentralAuthority
+                  ? `[REDACTED] Category: ${selected.eventType}. Original forensic evidence and detailed setter/paper hypotheses remain restricted to authorized Investigators.`
+                  : selected.availableEvidence}
+              </p>
             </div>
+
+            {isCentralAuthority && (
+              <div className="space-y-2 rounded-[6px] border border-[#FFD60A]/40 bg-[#FFD60A]/5 p-3">
+                <p className="font-mono-tech text-[11px] font-semibold uppercase text-[#FFD60A]">
+                  Grant Incident-Specific Early Forensic Access
+                </p>
+                <Input
+                  value={grantReason}
+                  onChange={(e) => setGrantReason(e.target.value)}
+                  placeholder="Justification reason for pre-release investigator grant..."
+                />
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    value={grantTtl}
+                    onChange={(e) => setGrantTtl(e.target.value)}
+                    className="w-24 font-mono-tech"
+                    aria-label="Grant TTL minutes"
+                  />
+                  <span className="text-[11px] text-[#A1A1AA]">minutes TTL</span>
+                  <Button size="xs" variant="primary" onClick={handleIssueEarlyAccessGrant}>
+                    Grant Early Access
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {canManage && (
               <div className="space-y-3 rounded-[6px] border border-[var(--aegis-border)] p-3">

@@ -331,6 +331,55 @@ export const httpExamLifecycle = {
     apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/readiness`),
   getDashboard: (examId = DEFAULT_EXAM_ID) =>
     apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/dashboard`),
+  closeExam: (examId: string, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/close`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  verifyAssignments: (examId: string, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/assignments:verify`, {
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  registerCentre: (body: Record<string, unknown>, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>('/api/v1/centres', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
+    }),
+  syncCentreAudit: (examId: string, body: { events: unknown[] }) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/audit/sync`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  startCandidateSession: (body: { candidate_id: string; pin: string }) =>
+    apiFetch<{ session_id: string; resumed: boolean }>('/local/v1/sessions', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getCandidatePaper: (sessionId: string) =>
+    apiFetch<{
+      candidate_id: string
+      marks_per_question: number
+      questions: Array<{
+        question_id: string
+        topic_id: string
+        stem: string
+        answered: boolean
+        options: Array<{ display_label: string; text: string }>
+      }>
+    }>(`/local/v1/sessions/${sessionId}/paper`),
+  saveCandidateResponse: (
+    sessionId: string,
+    body: { question_id: string; display_label: string | null }
+  ) =>
+    apiFetch<{ saved: boolean }>(`/local/v1/sessions/${sessionId}/responses`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  submitCandidateExam: (sessionId: string) =>
+    apiFetch<{ submitted: boolean }>(`/local/v1/sessions/${sessionId}/submit`, {
+      method: 'POST',
+    }),
   createExam: (body: { exam_id: string; scheduled_release_at: string }, bearerToken: string) =>
     apiFetch(`/api/v1/exams`, {
       method: 'POST',

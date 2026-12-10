@@ -1,12 +1,13 @@
 import type { HTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
 
-export type StatusTagTone = 'active' | 'outline' | 'muted'
+export type StatusTagTone = 'active' | 'outline' | 'muted' | 'danger'
 
 const toneClasses: Record<StatusTagTone, string> = {
   active: 'bg-[#FFD60A] text-[#0B0B0C] border-[#FFD60A] font-semibold',
   outline: 'bg-transparent text-[#FFD60A] border-[#FFD60A] font-medium',
   muted: 'bg-transparent text-[#A1A1AA] border-white/30 font-medium',
+  danger: 'bg-white/15 text-white border-white font-semibold',
 }
 
 export function StatusTag({
