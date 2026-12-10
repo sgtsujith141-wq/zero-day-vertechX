@@ -126,3 +126,47 @@ print(json.dumps(out))
     out = json.loads(p.stdout)
     assert all("blocked in PDF sandbox" in v for v in out.values()), out
     assert not (tmp_path / "x.txt").exists()
+
+
+# --- D043: platforms without OS resource limits (Windows) ---------------------------------------------
+
+def _run_worker_without_resource(tmp_path, allow: bool) -> dict:
+    """Run the REAL worker with `resource` made unimportable (as on Windows)."""
+    import json as _json
+    import subprocess
+    import sys
+    from backend.forensics.pdf_intake import WORKER
+    args = _json.dumps({"max_bytes": 10_000_000, "max_pages": 10, "max_chars": 100_000, "cpu_s": 5, "mem_mb": 512,
+                        "min_chars_per_page": 1, "allow_without_os_limits": allow})
+    boot = ("import sys, runpy; sys.modules['resource'] = None; "  # import resource -> ImportError
+            f"sys.argv = [{str(WORKER)!r}, {args!r}]; runpy.run_path({str(WORKER)!r}, run_name='__main__')")
+    proc = subprocess.run([sys.executable, "-c", boot], input=text_pdf(["hello sandbox text layer"]),
+                          capture_output=True, timeout=30, cwd=tmp_path)
+    return _json.loads(proc.stdout)
+
+
+def test_no_os_limits_fails_closed_by_default(tmp_path):
+    out = _run_worker_without_resource(tmp_path, allow=False)
+    assert out["status"] == "rejected" and out["reason"] == "sandbox_unavailable" and out["os_limits"] == []
+    assert "text" not in out  # nothing was parsed
+
+
+def test_no_os_limits_explicit_opt_in_is_recorded(tmp_path, monkeypatch):
+    out = _run_worker_without_resource(tmp_path, allow=True)
+    assert out["status"] == "ok" and out["os_limits"] == []
+    import subprocess
+    import json as _json
+    from backend.forensics import pdf_intake
+    monkeypatch.setattr(pdf_intake.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=_json.dumps(out).encode(), stderr=b""))
+    res = pdf_intake.extract_pdf_text(text_pdf(["hello sandbox text layer"]), pdf_intake.PdfLimits(allow_without_os_limits=True))
+    assert res.status == "ok" and "os_limits_unavailable" in res.flags
+
+
+def test_posix_run_reports_applied_limits():
+    import sys
+    if sys.platform == "win32":
+        pytest.skip("UNSUPPORTED on Windows: no POSIX rlimits (see D043)")
+    from backend.forensics import pdf_intake
+    res = pdf_intake.extract_pdf_text(text_pdf(["hello sandbox text layer"]))
+    assert res.status == "ok" and "os_limits_unavailable" not in res.flags

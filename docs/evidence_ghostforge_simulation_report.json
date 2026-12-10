@@ -1,0 +1,152 @@
+{
+  "data_source": "GhostForge (M2) export: data/ghostforge/EX-SIM500",
+  "started_at": "2026-12-10T11:13:41.094710Z",
+  "centres": 500,
+  "offline_centres": 100,
+  "time_service": {
+    "process_pid": 33661,
+    "url": "http://127.0.0.1:51889",
+    "separate_process": true
+  },
+  "centre_registration_s": 0.695,
+  "paper_load_s": 0.211,
+  "release_at": "2026-12-10T11:16:12Z",
+  "lead_s": 150.0,
+  "paper_gate": {
+    "papers": 1500,
+    "rasch_spread": {
+      "-1.0": 0.3988790733092493,
+      "0.0": 0.3988306945324709,
+      "1.0": 0.39872479443675246
+    },
+    "generator_versions": [
+      "ghostforge-1.0.0"
+    ],
+    "candidate_groups": {
+      "groups": 500,
+      "pairs": 1500,
+      "max_overlap": 0,
+      "mean_overlap": 0.0,
+      "zero_overlap_pairs": 1500
+    },
+    "seconds": 0.283
+  },
+  "allocation": {
+    "candidates_allocated": 1500,
+    "centres": 500,
+    "commitment": "412fe488c3209a297be03e950b3b0f071da9043a3fd6b44a93ea806168dc66e2",
+    "mode": "precomputed_groups",
+    "intra_centre_overlap": {
+      "pairs": 1500,
+      "max_overlap": 0,
+      "mean_overlap": 0.0,
+      "zero_overlap_pairs": 1500
+    }
+  },
+  "selection": {
+    "selected": 500,
+    "superintendent": 450,
+    "fallback": 50
+  },
+  "freeze_s": 11.457,
+  "packages": 500,
+  "frozen_assignments": 500,
+  "merkle_root": "372511fff813f8d4c62ca4acc94bf8170d2bb3fed378460dbb3e3a13815fedda",
+  "merkle_build_ms": 7.52,
+  "merkle_verify_all_500_ms": 38.25,
+  "chain_anchor": {
+    "configured": false,
+    "tx_hash": null,
+    "anchored": false,
+    "verified": false,
+    "reason": "no blockchain configured"
+  },
+  "approvals": {
+    "valid": [
+      1,
+      3,
+      5
+    ],
+    "duplicate_ignored": true
+  },
+  "provisioning_s": 26.0,
+  "seconds_before_T_when_ready": 123.3,
+  "online": {
+    "centres": 400,
+    "succeeded": 400,
+    "success_rate": 1.0,
+    "token_issue_ms_mean": 17.31,
+    "local_verify_decrypt_ms_mean": 5.89
+  },
+  "offline_token_issue_s_total": 1.416,
+  "offline_token_sizes": {
+    "raw_bytes": [
+      99
+    ],
+    "base64_bytes": [
+      132
+    ],
+    "max_transmitted_bytes": 132,
+    "limit": 200,
+    "sms_segment_chars": 160
+  },
+  "adversarial": {
+    "early_release_blocked": true,
+    "all_trustees_plus_centre_before_T": "blocked (no time factor)",
+    "wrong_centre_token_rejected": true,
+    "corrupted_token_rejected": true,
+    "wrong_credential_rejected": true,
+    "forged_centre_request_rejected": true,
+    "missing_time_factor_rejected": true,
+    "duplicate_approval_counted_once": true
+  },
+  "time_service_stopped_before_offline_decrypt": true,
+  "offline": {
+    "centres": 100,
+    "succeeded": 100,
+    "success_rate": 1.0,
+    "network_blocked_subprocess": true,
+    "subprocess_exit": 0,
+    "subprocess_total_s": 1.722,
+    "decrypt_ms_mean": 4.67
+  },
+  "assignment_verification": {
+    "ok": true,
+    "signature_valid": true,
+    "original_root": "372511fff813f8d4c62ca4acc94bf8170d2bb3fed378460dbb3e3a13815fedda",
+    "recomputed_root": "372511fff813f8d4c62ca4acc94bf8170d2bb3fed378460dbb3e3a13815fedda",
+    "assignments": 500
+  },
+  "audit": {
+    "chains": 1,
+    "all_verify": true,
+    "events": 1371,
+    "verify_s": 0.374
+  },
+  "checkpoint": {
+    "chain_id": "central-authority",
+    "sequence": 1370,
+    "head_sha256": "079ec7e3fa6ce9d39d12bcec5d4ffc884318e11ee16e33191c37ccaaccaf38d4",
+    "anchored": false
+  },
+  "dashboard": {
+    "centres": {
+      "registered": 500,
+      "offline_at_release": 100,
+      "by_status": {
+        "RELEASED_ONLINE": 400,
+        "RELEASED_OFFLINE": 100
+      }
+    },
+    "selection": {
+      "superintendent": 450,
+      "fallback": 50
+    },
+    "releases": {
+      "online": 400,
+      "offline": 100
+    }
+  },
+  "state": "RELEASED",
+  "total_s": 168.02
+}

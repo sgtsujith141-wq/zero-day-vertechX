@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -53,6 +52,7 @@ from backend.schemas.models import (
 )
 from backend.schemas.token_codec import encode_token
 from backend.security.primitives import b64d
+from backend.security.secure_files import write_secret
 from time_service.client import TimeServiceClient, TimeServiceUnavailable
 
 API_VERSION = "0.4.0"
@@ -96,11 +96,8 @@ def _load_tokens(data_dir: Path) -> dict[str, str]:
     path = data_dir / "central" / "api_tokens.json"
     if path.exists():
         return json.loads(path.read_text())
-    path.parent.mkdir(parents=True, exist_ok=True)
     tokens = {r: secrets.token_urlsafe(24) for r in ROLES}
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump(tokens, fh)
+    write_secret(path, tokens, exclusive=True)
     return tokens
 
 
@@ -122,12 +119,24 @@ class ExamIn(BaseModel):
     release_at: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 
+class CandidateGroupIn(BaseModel):
+    """GhostForge `reports/candidate_groups.json` entry shape."""
+    group_id: str = Field(max_length=32)
+    paper_ids: list[str]
+
+
 class IngestIn(BaseModel):
     bank: list[Question]
     papers: list[Paper]
     fairness_report: FairnessReport
-    candidate_groups: list[list[str]] | None = Field(
-        default=None, description="Optional (D036): triples of paper ids, each delivered to one centre")
+    candidate_groups: list[list[str]] | list[CandidateGroupIn] | None = Field(
+        default=None, description="Optional (D036): triples of paper ids, each delivered to one centre. "
+                                  "Plain lists or GhostForge {group_id, paper_ids} objects.")
+
+    def group_lists(self) -> list[list[str]] | None:
+        if self.candidate_groups is None:
+            return None
+        return [g.paper_ids if isinstance(g, CandidateGroupIn) else list(g) for g in self.candidate_groups]
 
 
 class SelectionIn(BaseModel):
@@ -296,7 +305,7 @@ def create_app(*, time_client=None, chain=None, settings: Settings | None = None
     def ingest(exam_id: str, body: IngestIn, _: str = Depends(role("admin")),
                s: GhostPaperSystem = Depends(sysd)) -> dict:
         return s.ingest(exam_id, body.bank, body.papers, body.fairness_report,
-                        candidate_groups=body.candidate_groups)
+                        candidate_groups=body.group_lists())
 
     @app.post("/api/v1/exams/{exam_id}/papers:synthetic")
     def synthetic(exam_id: str, request: Request, _: str = Depends(role("admin")),

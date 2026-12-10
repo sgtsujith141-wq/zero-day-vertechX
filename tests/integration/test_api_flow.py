@@ -77,7 +77,8 @@ def test_full_flow_over_http(api):
     assert dash["data_source"].startswith("SYNTHETIC") and dash["releases"] == {"online": 1, "offline": 2}
     comp = api.get(f"/api/v1/exams/{EXAM}/compliance").json()
     by = {c["requirement_id"]: c for c in comp["checks"]}
-    assert by["R08"]["status"] == "pending" and by["R21"]["status"] == "pending"  # teammates' stay pending
+    assert by["R08"]["status"] == "fail" and "not GhostForge" in by["R08"]["measured_value"]  # synthetic data never passes
+    assert by["R21"]["status"] == "pending"  # M3 not merged
     assert comp["overall_status"] in ("pending", "fail")
     fv = api.get(f"/api/v1/exams/{EXAM}/forensics/papers", headers=h["investigator"]).json()
     assert {p["status"] for p in fv["papers"]} == {"unselected", "selected", "released"}

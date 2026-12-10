@@ -134,7 +134,9 @@ def test_evidence_upload_limits(post):
     assert c.post(f"/api/v1/exams/{EXAM}/evidence", content=b"x", headers=c.h["operator"]).status_code == 403
 
 
-def test_leaks_endpoint_pending_without_ghosttrace(post):
+def test_leaks_endpoint_pending_without_ghosttrace(post, monkeypatch):
+    import backend.api.main as api_main
+    monkeypatch.setattr(api_main, "load_investigator", lambda: None)  # factory genuinely unavailable
     c = _client(post)
     leak = {"leak_id": "L1", "exam_id": EXAM, "received_at": "2027-03-01T10:00:00Z", "items": ["q"] * 20}
     assert c.post(f"/api/v1/exams/{EXAM}/leaks", json=leak).status_code == 401
@@ -184,3 +186,42 @@ def test_forensic_papers_separates_issuance_from_confirmation(post):
     rel = [p for p in view["papers"] if p["status"] == "released"]
     assert len(rel) == 1 and rel[0]["token_issued"] and rel[0]["decryption_confirmation"] == "unconfirmed"
     assert view["access_basis"] == "post_release" and "status_note" in view
+
+
+def test_leaks_endpoint_with_real_ghosttrace_when_merged(post):
+    """End-to-end with M3's REAL investigator over HTTP. SKIPPED when M3 is not merged."""
+    import importlib
+    if not hasattr(importlib.import_module("backend.leak_intelligence"), "make_investigator"):
+        pytest.skip("M3 GhostTrace not merged in this checkout")
+    c = _client(post)
+    assert c.app.state.investigator is not None
+    s = post.system
+    paper = s._papers(EXAM)[s._assignments(EXAM)["C001"].selected_paper_id]
+    bank = s._bank(EXAM)
+    items = [bank[q].content.stem for q in paper.question_ids[:25]]
+    leak = {"leak_id": "L-REAL", "exam_id": EXAM, "received_at": "2027-03-01T10:00:00Z", "items": items}
+    r = c.post(f"/api/v1/exams/{EXAM}/leaks", json=leak, headers=c.h["investigator"])
+    assert r.status_code == 200, r.text[:500]
+    report = LeakReport.model_validate(r.json()["report"])
+    assert report.leak_id == "L-REAL" and report.num_items == 25
+    j = r.json()
+    assert j["adapter_mode"] == "investigate_forensic_details"
+    assert j["evidence_bundle_id"] and "detailed_matches" not in r.text  # bundle vaulted, not returned
+    m = c.get(f"/api/v1/exams/{EXAM}/evidence/{j['evidence_bundle_id']}", headers=c.h["investigator"])
+    assert m.status_code == 200 and items[0] not in m.text  # metadata only, no content
+    # bundle preserved + encrypted: only the investigator may read content, with a stated purpose
+    bid = j["evidence_bundle_id"]
+    url = f"/api/v1/exams/{EXAM}/evidence/{bid}/content?purpose=bundle-review"
+    for other in ("admin", "operator", "auditor"):
+        if other in c.h:
+            assert c.get(url, headers=c.h[other]).status_code == 403, other
+    got = c.get(url, headers=c.h["investigator"])
+    assert got.status_code == 200
+    import json as _json
+    bundle = _json.loads(got.content)
+    assert bundle["report_id"] == report.report_id and bundle["exam_id"] == EXAM and bundle["leak_id"] == "L-REAL"
+    assert c.get(f"/api/v1/exams/EX-OTHER/evidence/{bid}", headers=c.h["investigator"]).status_code == 404
+    blobs = [f for f in (post.system.data_dir / "evidence").rglob("*") if f.is_file()]
+    assert blobs and not any(b"detailed_matches" in f.read_bytes() or report.report_id.encode() in f.read_bytes()
+                             for f in blobs)  # ciphertext at rest, no plaintext bundle on disk
+

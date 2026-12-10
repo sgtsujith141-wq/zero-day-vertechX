@@ -22,6 +22,7 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 - `docs/INTEGRATION.md`, `docs/HANDOFF.md`.
 
 **Tests / verification**
+- The following results were collected on M3 HEAD before incoming M1 merge commit `ce8997a`; the merged tree has not been retested here.
 - Focused production/provenance tests: `8 passed`.
 - Full regression: `.venv\Scripts\python.exe -m pytest -q` → **329 passed, 21 skipped, 5 failed, 1 warning**. All five failures are outside M3 ownership: three M1 tests still expect the pre-merge absent factory/501 behavior; two M1 filesystem-mode tests inspect POSIX permission bits on Windows. The M3 tests passed.
 - Shared schema check: `.venv\Scripts\python.exe -m backend.schemas.export --check` → schemas and fixtures up to date.
@@ -39,7 +40,40 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-P5b — M3 d107e5a integration addendum · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/phase5-m3-integration` @ `ce8997a` (merges `m3/ghostbrain` @ `d107e5a`; M3 code and tests unmodified).
+This records M1's integration state at the d107e5a merge point; the later M3 production implementation is documented in the continuation entry above.
+- **GhostTrace adapter:** prefers `investigate_forensic_details(leak, inputs)` (signature-checked) and keeps the shared `investigate` protocol. It validates that every report and bundle identifier is in the authorised exam before storing anything. The bundle is vault-encrypted, investigator-only, and has no plaintext at rest (tests).
+- **GhostBrain:** M3's factory now refuses a production context. `load_ghostbrain` → `IntegrationPending`, and the routes stay 501.
+- **Item 8 (D044):** Ed25519 approval verifier, authenticated CallerContext and signed assignment verification in ForensicInputs, all tested against M3's real gateway. Execution adapter not built (fail-closed stays). Uncertainty schema not applied (awaiting M3 sign-off).
+- **D043:** PDF worker fails closed where OS limits are unavailable (Windows), with an explicit recorded opt-in.
+- **Results (macOS):** full suite **391 passed, 7 skipped, 2 failed**. Both failures are M3-owned tests in `tests/leak_intelligence/test_forensic_integration.py` asserting the old `adapter_mode` value, which conflicts with addendum item 1; M3 needs to update them (FORENSIC_INTEGRATION §11). `backend.schemas.export --check`: up to date. The Windows ACL, factory, vault and operator-token regressions pass (33).
+- **Next:** M3 updates the two assertions and requests R19–R24; M1+M3 agree the uncertainty v1.2.0 contract and GhostBrain production dependencies; M1 wires GhostResponse to HTTP only once those exist.
+
+---
+
+## M1-P5 — Phase 5 integration and regression fixes · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+Branch `m1/phase5-integration` (from `m1/allocation-groups` d622dd9, merges M2 `m2/paper-engine` d462751 with no conflicts; M2 code is unmodified).
+- **Factory tests (D039):** the unavailable path is forced by substitution and returns 501, a protocol-violating factory is rejected, and the real GhostTrace test runs over HTTP only once merged (until then it is SKIPPED, not passed).
+- **Windows secret files (D038):** `backend/security/secure_files.py` applies POSIX 0600/0700 or a Windows `icacls` owner-only ACL, failing closed. It covers every secret file: keystore, centre credentials, api_tokens, operator_token, the vault key and directory, and the time-service epoch DB. Tests skip as UNSUPPORTED when ACLs can't be verified. The Windows branch was verified only by a parser test on macOS; ACL enforcement on a real Windows host has not been verified yet. M2 and M3 need to run it on Windows.
+- **D037 verified:** `tests/integration/test_simulation_timing.py`. A 1 s lead is reported as "not tested" (never as a pass); a 30 s lead runs the pre-T probe and blocks.
+- **M2 integration (D040):**
+  - M2 tests: 21/21 passed on the merged branch.
+  - Real export (`cli generate --exam EX-SIM500 --seed 2026`): 3,000 questions, 40 setters × 75, 10 topics, 1,500 distinct papers, 500 groups with within-group overlap 0, spreads 0.3989/0.3988/0.3987, independent validation passed, M1 gate PASSED. Generation took 96.6 s here.
+  - Live HTTP ingest (`scripts/http_ingest_ghostforge.py`, separate uvicorn process): 4.96 MB payload → 200 in 0.56 s; allocation `precomputed_groups`, intra-centre max overlap 0 (`docs/evidence_ghostforge_http_ingest.json`).
+  - 500-centre simulation on GhostForge data (`--ghostforge-dir`, lead 150 s): online 400/400, offline 100/100, provisioning 26.0 s, pre-T probe 123.3 s before T, all adversarial checks blocked, 1,371 audit events verified. No chain RPC was used in this run, so nothing is anchored (`docs/evidence_ghostforge_simulation_report.json`).
+  - R03–R09 are now implemented, with evidence. Live compliance (D041) passes R01–R09 on the real exam and FAILS them on synthetic fixtures.
+- **M3 (late):** `m3/ghostbrain` @ feb2664 reached the remote after `6533fe3` was pushed. Trial-merged on `m1/phase5-m3-integration` with the M1-side fixes (D042):
+  - real GhostTrace runs over HTTP with its bundle vaulted;
+  - the GhostBrain loader is fail-closed and non-synthetic;
+  - GhostResponse keeps M3's fail-closed defaults.
+  M1 approval verifier and execution adapters are not built yet. R19–R24 stay pending (M3 to request; R24 blocked on the uncertainty contract). See FORENSIC_INTEGRATION §10. R28 is pending (M4).
+- **Not done:** a `papers:generate` HTTP endpoint wired to M2 factories (the CLI export path is used instead); Docker is not verified.
+
+---
+
 ## M3-P5 — GhostTrace forensic and PDF integration · 2026-12-10 · Member 3 (Pranav)
+This entry records M3's earlier state at `feb2664`; the subsequent production integration is documented in the continuation entry above.
 
 **Branch / base commit:** `m3/ghostbrain` @ `feb2664` (uncommitted Phase 5 work; no commit or push).
 

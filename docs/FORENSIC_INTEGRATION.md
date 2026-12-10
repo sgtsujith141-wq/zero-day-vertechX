@@ -301,3 +301,47 @@ Candidate session endpoints still use the candidate PIN and session id.
 7. The vault encrypts evidence only, not the central question database.
 8. A centre that runs several exams shares one chain id. Separate local data directories per exam would fork that
    chain; this is recorded as a conflict.
+
+## 9. Phase 5 coordination with M3 (2026-12-10)
+**Update:** `m3/ghostbrain` @ feb2664 reached the remote late in Phase 5. It is trial-merged on `m1/phase5-m3-integration`; findings are in §10. The text below was written before then.
+Before M3 merges, M3 needs to:
+1. **Merge `m1/phase5-integration`.** It contains the fixes for 4 of the 5 failures M3 reported:
+   - factory tests no longer assume GhostTrace is absent (D039);
+   - Windows-safe secret-file protection, with platform-aware tests (D038);
+   - simulation lead 150 s / `GHOST_SIM_LEAD_S` (D037).
+   The fifth failure, the `investigate_with_evidence` signature mismatch, is M3-owned. The M1 adapter calls
+   `investigate_with_evidence(leak: LeakSubmission, inputs: ForensicInputs) -> LeakReport`; please match it, or tell M1 which signature to use.
+2. **Push `m3/ghostbrain`.** Once it's there, M1 will wire `make_investigator()` and `make_ghostbrain()` and finalise these
+   from M3's **actual** interfaces (nothing is invented before then):
+   - the GhostResponse factory, `CallerContext` authentication, signed action approvals, signed assignment
+     verification (M1 already provides `verify_assignment_commitment` and Merkle proofs), and response-execution adapters;
+   - GhostResponse stays **advisory**. Operational actions need M1-owned, separately authenticated human authorization.
+3. **Uncertainty contract (proposed v1.2.0, not yet applied).** After reviewing M3's scoring, M1 will make
+   `PaperAttribution.credible_interval` optional and add `score_kind: "heuristic_score" | "calibrated_posterior"`.
+   Heuristic scores must not fill credible intervals with arbitrary ranges. This is a shared-contract change, so it
+   needs M3's agreement and M4's frontend types to be regenerated.
+
+## 10. M3 trial merge findings (feb2664, 2026-12-10)
+- **Merge:** the only conflict was a trailing blank line in DECISIONS.md, resolved to M1's version. M3 code is unmodified.
+- **GhostTrace wired:** `make_investigator()` → `/leaks`, verified over HTTP with the real investigator.
+  - M3's actual `investigate_with_evidence(leak, bank, papers, assignments) -> (LeakReport, ForensicEvidenceBundle)` differs from M1's proposed `(leak, inputs)` form. The M1 adapter now dispatches on the **actual signature** (D042), not on the method name.
+  - The bundle is central-only and may contain matched content, so it is **stored encrypted in the vault**. HTTP returns only `evidence_bundle_id`.
+- **GhostBrain factory:** `make_ghostbrain(*, db_path, data_provider, evidence_dir, synthetic_mode=True)` is exported from `backend.leak_intelligence.brain`, and `load_ghostbrain` now looks there. Its defaults are an in-memory store plus a synthetic data provider, so `load_ghostbrain`:
+  - **refuses** without a persistent `db_path`;
+  - passes `synthetic_mode=False`;
+  - injects `GatedExamDataProvider`, which reads only through `forensic_inputs` (release gate, grants, audit).
+  
+  Under D033 the `ghostbrain` role has no content access, so the provider **fails closed**. Investigation-dependent GhostBrain features stay unavailable until M1 and M3 agree on GhostBrain's data access. The GhostBrain HTTP routes stay 501.
+- **Needed from M3:** a `make_ghostbrain` that accepts `evidence_store` and `audit_adapter`, so M1's EvidencePort and the verified read-only audit can be injected. Without them, non-synthetic mode uses M3's `FailClosedProductionEvidenceStore` and the default `ReadOnlyAuditAdapter`.
+- **GhostResponse:** `make_ghostresponse(brain, *, approval_verifier, execution_adapter, fairness_verifier)`. M3 defaults to `FailClosedApprovalVerifier` / `FailClosedExecutionAdapter`; both are left in place. No M1 approval verifier or execution adapter is wired yet, and building them (Ed25519 approvals against registered admin/trustee keys) is the next M1 task. GhostResponse is not exposed over HTTP. It stays advisory.
+- **R19–R24:** M3's tests exist and pass on the merged branch (`tests/leak_intelligence`). They stay **pending** in the matrix until M3 requests the flip with evidence. R24 is additionally blocked on the uncertainty contract: M3's own limitation text says its posteriors use "synthetic statistical priors, not calibrated real-world probabilities". Even so, `credible_interval` is filled with a Beta approximation, and calibration (ECE/Brier) is measured only on synthetic benchmarks. Proposed v1.2.0: `score_kind`, plus an optional interval set only for calibrated posteriors. Needs M3's agreement.
+
+## 11. M3 d107e5a integration (2026-12-10)
+- **Adapter preference** (signature-checked): `investigate_forensic_details(leak, inputs)` → `investigate_with_evidence(leak, inputs)` → legacy 4-arg form → shared `investigate(...)` protocol (still supported; tested with a protocol-only investigator). The response carries `adapter_mode` (method actually called) and `adapter_signature`.
+- **Scope validation** before anything is stored: report exam/leak, and every paper, centre, question and setter id must belong to the authorised exam's inputs; bundle exam/leak/report ids must match. Rejected reports store no bundle.
+- **Bundle:** stored AES-GCM-encrypted in the vault (only `evidence_bundle_id` returned). Content is readable only by `investigator` with a stated purpose (admin/operator 403, other exam 404); no plaintext on disk (tested).
+- **GhostBrain:** M3's `make_ghostbrain(context=...)` now fails closed on purpose; `load_ghostbrain` surfaces it as `IntegrationPending` and the routes stay **501**. M3 owns the constructor-level synthetic fallback and the question-bank cache isolation; M1 has not duplicated them.
+- **Item 8 (M1 side, D044):** cryptographic approval verifier, authenticated CallerContext and signed assignment verification are implemented and tested against M3's real gateway. Not done: an authorised **execution** adapter (M3's fail-closed adapter stays; no real-world action surface exists to execute against) and wiring GhostResponse to HTTP.
+- **Uncertainty contract:** still NOT applied. M3's d107e5a limitation text now states that "posterior-shaped fields are not calibrated real-world probabilities", which supports the v1.2.0 proposal (`score_kind`, interval optional and set only for calibrated posteriors). It remains a shared-contract change awaiting M3's explicit sign-off and M4's type regeneration.
+- **M3 action needed:** `tests/leak_intelligence/test_forensic_integration.py` asserts `adapter_mode == "investigate_with_evidence"` in two tests, while the adapter now calls the preferred `investigate_forensic_details` as requested. M1 did not edit M3's tests; please update both assertions to `"investigate_forensic_details"`. Also update the `ForensicInputs` limitation text: signed assignment verification is now included (`inputs.assignment_verification`).
+

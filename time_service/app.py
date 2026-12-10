@@ -11,7 +11,6 @@ service's clock reaches release_at. Epoch records are immutable.
 
 from __future__ import annotations
 
-import os
 import re
 import sqlite3
 from pathlib import Path
@@ -23,6 +22,7 @@ from pydantic import BaseModel, Field
 from backend.schemas.canonical import canonical_json
 from backend.security.keystore import load_or_create_signing
 from backend.security.package import time_commitment
+from backend.security.secure_files import restrict
 from backend.security.primitives import (CryptoError, b64d, b64e, ed25519_sign, ed25519_verify, key_id,
                                          x25519_clamp, x25519_generate)
 
@@ -70,7 +70,7 @@ class _Store:
             """
         )
         self.db.commit()
-        os.chmod(path, 0o600)
+        restrict(path)  # holds epoch private keys: owner-only on POSIX and Windows
 
     def get(self, exam_id: str):
         return self.db.execute("SELECT exam_id, release_at, public_b64, private_b64, commitment, created_at "

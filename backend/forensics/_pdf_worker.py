@@ -18,20 +18,26 @@ import sys
 LIMITS = json.loads(sys.argv[1])
 
 
+APPLIED: list[str] = []  # which OS-level limits were actually set (reported, never assumed)
+
+
 def _harden():
     try:
         import resource
+    except ImportError:  # Windows: no rlimits; only the audit hook + parent wall-clock timeout apply
+        resource = None
+    if resource is not None:
         cpu = int(LIMITS["cpu_s"])
         resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 1))
         resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        APPLIED.extend(["rlimit_cpu", "rlimit_fsize", "rlimit_core"])
         mem = int(LIMITS["mem_mb"]) * 1024 * 1024
         try:
             resource.setrlimit(resource.RLIMIT_AS, (mem, mem))
+            APPLIED.append("rlimit_as")
         except (ValueError, OSError):
             pass  # macOS does not enforce RLIMIT_AS; CPU limit + parent timeout still apply
-    except ImportError:
-        pass
 
     blocked_prefix = ("socket.", "subprocess.", "os.exec", "os.posix_spawn", "os.spawn", "os.fork",
                       "os.system", "os.kill", "ctypes.", "urllib.", "http.client.", "ftplib.", "smtplib.",
@@ -53,10 +59,12 @@ def _harden():
 def main():
     data = sys.stdin.buffer.read(int(LIMITS["max_bytes"]) + 1)
     _harden()
+    if "rlimit_cpu" not in APPLIED and not LIMITS.get("allow_without_os_limits"):
+        return {"status": "rejected", "reason": "sandbox_unavailable", "os_limits": APPLIED}  # fail closed
     import pypdf  # noqa: E402  (imported after hardening on purpose)
     from pypdf.errors import PdfReadError
 
-    out = {"pypdf_version": pypdf.__version__}
+    out = {"pypdf_version": pypdf.__version__, "os_limits": list(APPLIED)}
     try:
         reader = pypdf.PdfReader(io.BytesIO(data), strict=False)
         if reader.is_encrypted:

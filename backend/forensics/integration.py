@@ -67,6 +67,10 @@ class ForensicInputs:
     release_evidence: ReleaseEvidenceReport
     audit: AuditSnapshot
     taken_at: str = field(default_factory=utc_now)
+    # Signed-assignment verification (M1, D044): authority Ed25519 signature over the frozen Merkle root,
+    # recomputed root from stored records, and per-centre inclusion proofs against the SIGNED root.
+    # None before the exam is frozen. Advisory evidence of what was assigned, not of disclosure.
+    assignment_verification: dict | None = None
 
 
 class EvidencePort:
@@ -194,7 +198,18 @@ class ForensicContext:
             paper_fingerprints={pid: p.paper_sha256 for pid, p in papers.items()},
             setter_portfolios={k: tuple(v) for k, v in setters.items()},
             release_evidence=self.reader.release_evidence(exam_id),
-            audit=self.reader.audit_snapshot(exam_id, check_anchors=False))
+            audit=self.reader.audit_snapshot(exam_id, check_anchors=False),
+            assignment_verification=self._assignment_verification(exam_id, assigns))
+
+    def _assignment_verification(self, exam_id: str, assigns: dict) -> dict | None:
+        s = self.__system
+        if not s.conn.execute("SELECT 1 FROM assignment_roots WHERE exam_id=?", (exam_id,)).fetchone():
+            return None
+        root = s.verify_assignments(exam_id)
+        per_centre = {cid: s.verify_proof(exam_id, s.proof(exam_id, cid))["valid"] for cid in sorted(assigns)}
+        return {"signed_root_sha256": root["original_root"], "signature_valid": root["signature_valid"],
+                "recomputed_root_matches": root["ok"], "proofs_valid": per_centre,
+                "all_valid": root["ok"] and all(per_centre.values())}
 
 
 def build_forensic_context(system, *, max_upload_bytes: int = 10 * 1024 * 1024) -> ForensicContext:
@@ -208,12 +223,20 @@ def build_forensic_context(system, *, max_upload_bytes: int = 10 * 1024 * 1024) 
 
 
 # ---------------------------------------------------------------------------- M3 factories
+_FACTORY_MODULES = ("backend.leak_intelligence", "backend.leak_intelligence.brain", "backend.leak_intelligence.response")
+
+
 def _factory(name: str):
-    try:
-        mod = importlib.import_module("backend.leak_intelligence")
-    except ImportError:
-        return None
-    return getattr(mod, name, None)
+    """Find M3's factory by name in the package or its brain/response subpackages (M3 exports there)."""
+    for modname in _FACTORY_MODULES:
+        try:
+            mod = importlib.import_module(modname)
+        except ImportError:
+            continue
+        f = getattr(mod, name, None)
+        if f is not None:
+            return f
+    return None
 
 
 def load_investigator():
@@ -228,20 +251,95 @@ def load_investigator():
     return inv
 
 
-def load_ghostbrain(context: ForensicContext):
-    """Construct GhostBrain via make_ghostbrain(). Signature-agnostic: passes the context as
-    ``context=`` if the factory accepts it, else calls it bare and uses ``bind(context)`` if present."""
+class GatedExamDataProvider:
+    """M1's ExamDataProvider for GhostBrain: exam data only through ForensicContext.forensic_inputs,
+    i.e. the same release-state gate, grant rules and access audit as GhostTrace."""
+
+    def __init__(self, context: ForensicContext, actor: Actor = GHOSTBRAIN):
+        self.__context = context
+        self.__actor = actor
+
+    def get_exam_data(self, exam_id: str):
+        inputs = self.__context.forensic_inputs(exam_id, self.__actor)
+        return list(inputs.bank), list(inputs.papers), list(inputs.assignments)
+
+
+def load_ghostbrain(context: ForensicContext, *, db_path=None):
+    """Construct GhostBrain via make_ghostbrain() WITHOUT silent synthetic fallbacks.
+
+    * factory accepts ``context`` -> ``f(context=context)``
+    * factory accepts ``data_provider`` (M3 actual, feb2664) -> gated M1 provider, persistent ``db_path``
+      (required) and ``synthetic_mode=False`` when that parameter exists
+    * otherwise -> IntegrationPending (never a brain wired to synthetic data or an in-memory store)."""
     f = _factory("make_ghostbrain")
     if f is None:
         return None
     params = inspect.signature(f).parameters
     if "context" in params:
-        return f(context=context)
-    brain = f()
-    if hasattr(brain, "bind"):
-        brain.bind(context)
-    return brain
+        try:
+            return f(context=context)
+        except RuntimeError as exc:  # M3 d107e5a: ProductionGhostBrainIntegrationPending (fails closed on purpose)
+            if type(exc).__name__.endswith("IntegrationPending"):
+                raise IntegrationPending(f"GhostBrain refused production context: {exc}") from exc
+            raise
+    if "data_provider" in params:
+        if db_path is None and "db_path" in params:
+            raise IntegrationPending("GhostBrain needs a persistent db_path; refusing the in-memory default")
+        kw = {"data_provider": GatedExamDataProvider(context)}
+        if "db_path" in params:
+            kw["db_path"] = db_path
+        if "synthetic_mode" in params:
+            kw["synthetic_mode"] = False
+        return f(**kw)
+    raise IntegrationPending("make_ghostbrain() accepts neither context nor data_provider; "
+                             "refusing to construct GhostBrain on its synthetic defaults")
 
+
+
+def _positional(fn) -> int | None:
+    try:
+        return len([p for p in inspect.signature(fn).parameters.values()
+                    if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)])
+    except (TypeError, ValueError):
+        return None
+
+
+def _evidence_mode(investigator) -> str:
+    """Dispatch on the ACTUAL signature, never on the method name alone. Preference order:
+    investigate_forensic_details(leak, inputs) > investigate_with_evidence(leak, inputs)
+    > investigate_with_evidence(leak, bank, papers, assignments) > investigate(...) (shared protocol)."""
+    fn = getattr(investigator, "investigate_forensic_details", None)
+    if fn is not None and _positional(fn) == 2:
+        return "investigate_forensic_details(leak, inputs)"
+    fn = getattr(investigator, "investigate_with_evidence", None)
+    n = _positional(fn) if fn is not None else None
+    if n == 2:
+        return "investigate_with_evidence(leak, inputs)"
+    if n == 4:
+        return "investigate_with_evidence(leak, bank, papers, assignments)"
+    return "investigate"
+
+
+def _validate_report_scope(report, bundle, exam_id: str, leak: LeakSubmission, inputs: ForensicInputs) -> None:
+    """Every identifier in an M3 report must belong to the AUTHORISED exam's inputs; reject otherwise."""
+    if not isinstance(report, LeakReport) or report.exam_id != exam_id or report.leak_id != leak.leak_id:
+        raise TypeError("investigator returned an invalid LeakReport for this leak")
+    papers = {p.paper_id for p in inputs.papers}
+    centres = {a.centre_id for a in inputs.assignments}
+    questions = {q.content.question_id for q in inputs.bank}
+    setters = set(inputs.setter_portfolios)
+    bad = [f"paper {a.paper_id}" for a in report.paper_attributions if a.paper_id not in papers]
+    bad += [f"centre {c}" for a in report.paper_attributions for c in a.centre_ids if c not in centres]
+    bad += [f"question {m.question_id}" for m in report.item_matches if m.question_id and m.question_id not in questions]
+    bad += [f"setter {s.setter_id}" for s in report.setter_attributions if s.setter_id not in setters]
+    if bad:
+        raise TypeError(f"LeakReport references identifiers outside exam {exam_id}: {bad[:5]}")
+    if bundle is not None:
+        if not hasattr(bundle, "to_dict"):
+            raise TypeError("evidence bundle is not serialisable")
+        for f, want in (("exam_id", exam_id), ("leak_id", leak.leak_id), ("report_id", report.report_id)):
+            if getattr(bundle, f, want) != want:
+                raise TypeError(f"evidence bundle {f} does not match the report")
 
 class GhostTraceAdapter:
     """Runs M3's investigator on authorised, exam-scoped inputs. Does not alter its algorithm or output."""
@@ -259,19 +357,30 @@ class GhostTraceAdapter:
         submission = json.dumps(leak.model_dump(mode="json"), sort_keys=True).encode()
         stored = self.context.vault.store(exam_id, submission, actor, declared_media_type="application/json",
                                           original_name="leak_submission.json")
-        if hasattr(self.investigator, "investigate_with_evidence"):
+        bank, papers, assignments = list(inputs.bank), list(inputs.papers), list(inputs.assignments)
+        bundle = None
+        mode = _evidence_mode(self.investigator)
+        if mode == "investigate_forensic_details(leak, inputs)":   # M3 d107e5a: preferred, report + bundle
+            report, bundle = self.investigator.investigate_forensic_details(leak, inputs)
+        elif mode == "investigate_with_evidence(leak, inputs)":
             report = self.investigator.investigate_with_evidence(leak, inputs)
-            mode = "investigate_with_evidence"
-        else:
-            report = self.investigator.investigate(leak, list(inputs.bank), list(inputs.papers), list(inputs.assignments))
-            mode = "investigate"
-        if not isinstance(report, LeakReport) or report.exam_id != exam_id or report.leak_id != leak.leak_id:
-            raise TypeError("investigator returned an invalid LeakReport for this leak")
+        elif mode == "investigate_with_evidence(leak, bank, papers, assignments)":  # M3 feb2664 form
+            report, bundle = self.investigator.investigate_with_evidence(leak, bank, papers, assignments)
+        else:                                                       # shared ForensicInvestigator protocol
+            report = self.investigator.investigate(leak, bank, papers, assignments)
+        _validate_report_scope(report, bundle, exam_id, leak, inputs)
+        bundle_id = None
+        if bundle is not None:  # central-only artefact (may hold matched content): vault only, never HTTP
+            raw = json.dumps(bundle.to_dict(), sort_keys=True, default=str).encode()
+            bundle_id = self.context.vault.store(exam_id, raw, actor, declared_media_type="application/json",
+                                                 original_name="ghosttrace_evidence_bundle.json").evidence_id
         self.context._audit(exam_id, {"access_op": "leak_investigated", "leak_id": leak.leak_id,
                                       "report_id": report.report_id, "source_class": report.source_class.value,
-                                      "evidence_id": stored.evidence_id, "actor_role": actor.role})
-        return {"report": report.model_dump(mode="json"), "adapter_mode": mode,
-                "submission_evidence_id": stored.evidence_id,
+                                      "evidence_id": stored.evidence_id, "evidence_bundle_id": bundle_id,
+                                      "adapter_mode": mode.split("(")[0], "actor_role": actor.role})
+        return {"report": report.model_dump(mode="json"), "adapter_mode": mode.split("(")[0],
+                "adapter_signature": mode,
+                "submission_evidence_id": stored.evidence_id, "evidence_bundle_id": bundle_id,
                 "evidence_context": {"release_evidence_sha256": inputs.release_evidence.snapshot_sha256,
                                      "audit_snapshot_sha256": inputs.audit.snapshot_sha256,
                                      "access_basis": inputs.access_basis},
