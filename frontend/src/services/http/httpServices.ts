@@ -1,6 +1,7 @@
 import { getRuntimeConfig } from '@/services/config'
 import type { ServiceRegistry } from '@/services/contracts'
 import { mockServices } from '@/services/mock/mockServices'
+import { useAegisStore } from '@/stores/aegisStore'
 import type {
   AuditEvent as BackendAuditEvent,
   Centre as BackendCentre,
@@ -10,7 +11,7 @@ import type {
 import { fromBackendFairnessReport, toBackendTrusteeApproval } from '@/types/mappers/contractMappers'
 
 /**
- * Live HTTP adapter aligned with docs/API_CONTRACTS.md endpoints.
+ * Live HTTP adapter aligned with docs/API_CONTRACTS.md & docs/FORENSIC_INTEGRATION.md.
  * Never silently falls back to mock data when VITE_DATA_MODE=live.
  */
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -22,11 +23,33 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   })
+  if (res.status === 501) {
+    throw new Error(`HTTP 501 Not Implemented: ${path} is pending M3 integration.`)
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
     throw new Error(`HTTP ${res.status}: ${text || res.statusText}`)
   }
   return (await res.json()) as T
+}
+
+/**
+ * Authorized local operator fetch for /local/v1/* endpoints.
+ * Requires X-Operator-Token supplied at runtime by an authorized operator;
+ * never embedded in public frontend assets.
+ */
+export async function localOperatorFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = useAegisStore.getState().operatorToken
+  if (!token) {
+    throw new Error('Authorized X-Operator-Token required for /local/v1/* endpoints.')
+  }
+  return apiFetch<T>(path, {
+    ...init,
+    headers: {
+      ...(init?.headers ?? {}),
+      'X-Operator-Token': token,
+    },
+  })
 }
 
 const DEFAULT_EXAM_ID = 'EX-DEMO2026'
@@ -80,6 +103,28 @@ export const httpServices: ServiceRegistry = {
         body: JSON.stringify(payload),
       })
       return mockServices.trustee.getReleaseState(session)
+    },
+  },
+  incidents: {
+    ...mockServices.incidents,
+    async listIncidents() {
+      return apiFetch(`/api/v1/exams/${DEFAULT_EXAM_ID}/incidents`)
+    },
+  },
+  forensic: {
+    ...mockServices.forensic,
+    async submitLeakInvestigation(_session, input) {
+      return apiFetch(`/api/v1/exams/${DEFAULT_EXAM_ID}/leaks`, {
+        method: 'POST',
+        body: JSON.stringify({
+          schema_version: '1.0.0',
+          leak_id: `LK-${Date.now().toString().slice(-4)}`,
+          exam_id: DEFAULT_EXAM_ID,
+          received_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+          source_description: input.sourceDocumentName,
+          items: input.rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+        }),
+      })
     },
   },
   audit: {

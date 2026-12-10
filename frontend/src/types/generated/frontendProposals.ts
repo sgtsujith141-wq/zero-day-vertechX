@@ -269,6 +269,36 @@ export interface TrusteeApprovalView {
   statementSha256?: string
 }
 
+export interface ReleaseEvidenceSummary {
+  tokensIssued: number
+  decryptionConfirmed: number
+  decryptionUnconfirmed: number
+  decryptionRejected: number
+}
+
+export interface ForensicEarlyAccessGrant {
+  grantId: string
+  examId: string
+  incidentId: string
+  reason: string
+  expiresAt: string
+  scopes: string[]
+}
+
+export interface EvidenceRecord {
+  evidenceId: string
+  examId: string
+  incidentId?: string
+  originalName: string
+  mediaType: string
+  sha256: string
+  uploadedAt: string
+  extractionStatus: 'ok' | 'ocr_required' | 'rejected'
+  extractionReason?: string
+  integrityVerified: boolean
+  custodyEntries: Array<{ timestamp: string; actor: string; action: string }>
+}
+
 export interface ReleaseState {
   examId: string
   scheduledReleaseAt: string
@@ -278,6 +308,7 @@ export interface ReleaseState {
   releasedAt?: string
   lastAttemptError?: string
   offlineTokensIssued: number
+  releaseEvidence: ReleaseEvidenceSummary
 }
 
 export type CentreConnectivity = ConnectivityStatus | 'degraded'

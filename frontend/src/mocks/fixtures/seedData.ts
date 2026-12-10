@@ -705,6 +705,12 @@ export const SEED_RELEASE_STATE: ReleaseState = {
   approvals: SEED_TRUSTEE_APPROVALS,
   released: false,
   offlineTokensIssued: 14,
+  releaseEvidence: {
+    tokensIssued: 14,
+    decryptionConfirmed: 0,
+    decryptionUnconfirmed: 14,
+    decryptionRejected: 0,
+  },
 }
 
 export const SEED_PACKAGES: EncryptedPackageView[] = SEED_CENTRES.slice(0, 25).map((c, idx) => ({

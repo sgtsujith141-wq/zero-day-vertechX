@@ -3,7 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { AlertTriangle, Download, Plus } from 'lucide-react'
 import { DataTable } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { SimulatedBadge } from '@/components/shared/SimulatedBadge'
+import { EnforcementNotice, SimulatedBadge } from '@/components/shared/SimulatedBadge'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -91,6 +91,11 @@ export function IncidentsPage() {
         title="GhostEye & GhostSignal Incident Operations"
         subtitle="Terminal telemetry alerts, chain-of-custody tracking, and investigator dispatch."
         badge={<SimulatedBadge label="Simulated Sensor Bus" />}
+      />
+
+      <EnforcementNotice
+        title="GhostBrain HTTP Routes Pending (501)"
+        description="Live /api/v1/exams/{exam}/incidents endpoints return HTTP 501 (ghostbrain_not_integrated) until Member 3 merges; local mock incident propagation remains active."
       />
 
       <Card>

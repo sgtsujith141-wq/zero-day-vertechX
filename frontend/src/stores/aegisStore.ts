@@ -23,9 +23,11 @@ import type {
   AuthUser,
   ComplianceCheckView,
   EncryptedPackageView,
+  EvidenceRecord,
   ExamCentre,
   ExamConfig,
   FairnessReportView,
+  ForensicEarlyAccessGrant,
   ForensicInvestigationReport,
   PaperSummary,
   QuestionItem,
@@ -53,6 +55,9 @@ export interface AegisState {
 
   session: AuthSession | null
   sessionExpiredFlag: boolean
+  operatorToken: string | null // In-memory only for /local/v1/* X-Operator-Token; never persisted
+  forensicGrants: ForensicEarlyAccessGrant[]
+  evidenceRecords: EvidenceRecord[]
 
   users: AuthUser[]
   examConfig: ExamConfig
@@ -77,6 +82,10 @@ export interface AegisState {
   setMockLatencyMs: (ms: number) => void
   setSession: (session: AuthSession | null) => void
   markSessionExpired: () => void
+  setOperatorToken: (token: string | null) => void
+  addForensicGrant: (grant: ForensicEarlyAccessGrant) => void
+  addEvidenceRecord: (record: EvidenceRecord) => void
+  verifyEvidenceRecord: (evidenceId: string, actor: string) => void
   pushToast: (toast: Omit<ToastMessage, 'id' | 'createdAt'>) => void
   dismissToast: (id: string) => void
   appendAuditEvent: (
@@ -105,6 +114,25 @@ export const useAegisStore = create<AegisState>((set) => ({
 
   session: null,
   sessionExpiredFlag: false,
+  operatorToken: null,
+  forensicGrants: [],
+  evidenceRecords: [
+    {
+      evidenceId: 'EVD-0001',
+      examId: 'EX-DEMO2026',
+      incidentId: 'INC-2026-0091',
+      originalName: 'synthetic-leak-sample-20q.txt',
+      mediaType: 'text/plain',
+      sha256: toSha256Hex('EVD-0001-synthetic'),
+      uploadedAt: '2026-12-10T12:00:00Z',
+      extractionStatus: 'ok',
+      integrityVerified: true,
+      custodyEntries: [
+        { timestamp: '2026-12-10T12:00:00Z', actor: 'usr-forensic-01', action: 'evidence_uploaded' },
+        { timestamp: '2026-12-10T12:01:00Z', actor: 'usr-forensic-01', action: 'integrity_verified' },
+      ],
+    },
+  ],
 
   users: structuredClone(DEMO_USERS),
   examConfig: structuredClone(EXAM_CONFIG),
@@ -140,6 +168,30 @@ export const useAegisStore = create<AegisState>((set) => ({
   setMockLatencyMs: (mockLatencyMs) => set({ mockLatencyMs }),
   setSession: (session) => set({ session, sessionExpiredFlag: false }),
   markSessionExpired: () => set({ session: null, sessionExpiredFlag: true }),
+  setOperatorToken: (operatorToken) => set({ operatorToken }),
+  addForensicGrant: (grant) =>
+    set((state) => ({ forensicGrants: [grant, ...state.forensicGrants] })),
+  addEvidenceRecord: (record) =>
+    set((state) => ({ evidenceRecords: [record, ...state.evidenceRecords] })),
+  verifyEvidenceRecord: (evidenceId, actor) =>
+    set((state) => ({
+      evidenceRecords: state.evidenceRecords.map((ev) =>
+        ev.evidenceId === evidenceId
+          ? {
+              ...ev,
+              integrityVerified: true,
+              custodyEntries: [
+                ...ev.custodyEntries,
+                {
+                  timestamp: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+                  actor,
+                  action: 'integrity_verified',
+                },
+              ],
+            }
+          : ev
+      ),
+    })),
 
   pushToast: (toast) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`

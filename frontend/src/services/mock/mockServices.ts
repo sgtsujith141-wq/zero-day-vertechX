@@ -573,6 +573,11 @@ export const mockServices: ServiceRegistry = {
         released: true,
         releasedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
         lastAttemptError: undefined,
+        releaseEvidence: {
+          ...rel.releaseEvidence,
+          tokensIssued: rel.releaseEvidence.tokensIssued + 1,
+          decryptionUnconfirmed: rel.releaseEvidence.decryptionUnconfirmed + 1,
+        },
       }
       useAegisStore.setState({ releaseState: nextRel })
       store.appendAuditEvent(
@@ -600,6 +605,11 @@ export const mockServices: ServiceRegistry = {
         releaseState: {
           ...store.releaseState,
           offlineTokensIssued: store.releaseState.offlineTokensIssued + 1,
+          releaseEvidence: {
+            ...store.releaseState.releaseEvidence,
+            tokensIssued: store.releaseState.releaseEvidence.tokensIssued + 1,
+            decryptionUnconfirmed: store.releaseState.releaseEvidence.decryptionUnconfirmed + 1,
+          },
         },
       })
       store.appendAuditEvent(

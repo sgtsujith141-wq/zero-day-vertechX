@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Background, Controls, MiniMap, ReactFlow, type Edge, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Download, FileSearch, Play, Upload } from 'lucide-react'
+import { CheckCircle2, Download, FileSearch, KeyRound, Play, ShieldCheck, Upload } from 'lucide-react'
 import { MetricTile } from '@/components/shared/MetricTile'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EnforcementNotice, SimulatedBadge } from '@/components/shared/SimulatedBadge'
@@ -19,7 +19,15 @@ import { toBackendLeakReport } from '@/types/mappers/contractMappers'
 export function GhostTracePage() {
   const session = useAegisStore((s) => s.session)
   const reports = useAegisStore((s) => s.forensicReports)
+  const releaseState = useAegisStore((s) => s.releaseState)
+  const forensicGrants = useAegisStore((s) => s.forensicGrants)
+  const addForensicGrant = useAegisStore((s) => s.addForensicGrant)
+  const evidenceRecords = useAegisStore((s) => s.evidenceRecords)
+  const addEvidenceRecord = useAegisStore((s) => s.addEvidenceRecord)
+  const verifyEvidenceRecord = useAegisStore((s) => s.verifyEvidenceRecord)
   const pushToast = useAegisStore((s) => s.pushToast)
+
+  const hasPreReleaseAccess = releaseState.released || forensicGrants.length > 0
 
   const [activeId, setActiveId] = useState(reports[0]?.investigationId ?? '')
   const [tab, setTab] = useState('graph')
@@ -134,9 +142,45 @@ export function GhostTracePage() {
       />
 
       <EnforcementNotice
-        title="Evidentiary Standard"
-        description="Probabilistic posterior hypotheses and credible intervals reflect statistical overlap only. They NEVER establish individual guilt. Solid borders denote established links; dashed amber borders denote probabilistic hypotheses."
+        title="Evidentiary Standard & M3 Integration Status"
+        description="Probabilistic posterior hypotheses NEVER establish individual guilt. Live POST /api/v1/exams/{exam}/leaks returns HTTP 501 (ghosttrace_not_integrated) until Member 3 merges; local mock attribution remains active."
       />
+
+      {/* Pre-release Investigator Grant Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] px-3.5 py-2.5 text-xs">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-[#38BDF8]" />
+          <span>
+            Pre-Release Forensic Access:{' '}
+            <Badge tone={hasPreReleaseAccess ? 'success' : 'warning'}>
+              {releaseState.released
+                ? 'RELEASED'
+                : forensicGrants.length > 0
+                  ? `GRANTED (${forensicGrants[0].grantId})`
+                  : '403 pre_release_restricted'}
+            </Badge>
+          </span>
+        </div>
+        {!hasPreReleaseAccess && (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              addForensicGrant({
+                grantId: `GRT-${String(forensicGrants.length + 1).padStart(3, '0')}`,
+                examId: 'EX-DEMO2026',
+                incidentId: 'INC-2026-0091',
+                reason: 'Authorized pre-release leak triage (Demo Grant)',
+                expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+                scopes: ['forensics:bank', 'forensics:papers', 'forensics:assignments'],
+              })
+              pushToast({ title: 'X-Forensic-Grant activated (Demo)', tone: 'success' })
+            }}
+          >
+            Simulate Early-Access Grant (X-Forensic-Grant)
+          </Button>
+        )}
+      </div>
 
       {activeReport && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -171,6 +215,7 @@ export function GhostTracePage() {
         tabs={[
           { id: 'graph', label: 'Forensic Intelligence Graph' },
           { id: 'hypotheses', label: 'Hypotheses & Extracted Items' },
+          { id: 'evidence', label: 'Evidence Vault & Custody', count: evidenceRecords.length },
           { id: 'submit', label: 'New Leak Submission (20–90 Items)' },
         ]}
       />
@@ -306,6 +351,87 @@ export function GhostTracePage() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {tab === 'evidence' && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>GhostEvidence Vault, Sandboxed PDF Intake &amp; Custody</CardTitle>
+              <CardDescription>
+                Mirrors M1 /evidence, /evidence/&#123;id&#125;/custody, and /evidence/&#123;id&#125;:verify APIs. Scanned PDFs return ocr_required without fabricating text.
+              </CardDescription>
+            </div>
+            <Button
+              size="xs"
+              variant="primary"
+              onClick={() => {
+                const nextId = `EVD-${String(evidenceRecords.length + 1).padStart(4, '0')}`
+                addEvidenceRecord({
+                  evidenceId: nextId,
+                  examId: 'EX-DEMO2026',
+                  incidentId: 'INC-2026-0091',
+                  originalName: `captured-leak-${nextId.toLowerCase()}.pdf`,
+                  mediaType: 'application/pdf',
+                  sha256: Array.from({ length: 64 }, (_, i) => ((i * 7 + evidenceRecords.length) % 16).toString(16)).join(''),
+                  uploadedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+                  extractionStatus: 'ocr_required',
+                  extractionReason: 'no_usable_text_layer',
+                  integrityVerified: false,
+                  custodyEntries: [
+                    {
+                      timestamp: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+                      actor: session?.user.id ?? 'usr-forensic-01',
+                      action: 'evidence_uploaded',
+                    },
+                  ],
+                })
+                pushToast({ title: `Evidence ${nextId} registered (ocr_required)`, tone: 'info' })
+              }}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Register Synthetic PDF Evidence
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-2.5 text-xs">
+            {evidenceRecords.map((ev) => (
+              <div
+                key={ev.evidenceId}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-tech font-semibold">{ev.evidenceId}</span>
+                    <span>{ev.originalName}</span>
+                    <Badge tone={ev.extractionStatus === 'ok' ? 'success' : 'warning'} mono>
+                      {ev.extractionStatus}
+                    </Badge>
+                    <Badge tone={ev.integrityVerified ? 'success' : 'neutral'}>
+                      {ev.integrityVerified ? 'SHA-256 Verified' : 'Unverified'}
+                    </Badge>
+                  </div>
+                  <p className="font-mono-tech text-[10px] text-[var(--aegis-text-muted)]">
+                    SHA-256: {ev.sha256} · Custody entries: {ev.custodyEntries.length}
+                  </p>
+                </div>
+                {!ev.integrityVerified ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => verifyEvidenceRecord(ev.evidenceId, session?.user.id ?? 'usr-forensic-01')}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Verify (:verify)
+                  </Button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[#4ADE80]">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                  </span>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       )}
 
       {tab === 'submit' && (

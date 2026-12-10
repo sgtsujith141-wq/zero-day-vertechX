@@ -202,6 +202,23 @@ export function CommandCentrePage() {
                 {releaseState.released ? 'RELEASED (MOCK)' : 'LOCKED'}
               </Badge>
             </div>
+            <div className="rounded-[5px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 py-2 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--aegis-text-secondary)]">Release Evidence (D031)</span>
+                <span className="font-mono-tech text-[11px] text-[var(--aegis-text-muted)]">
+                  Issued ≠ Decrypted
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-mono-tech text-[11px]">
+                <span>Tokens Issued: {releaseState.releaseEvidence.tokensIssued}</span>
+                <span className="text-[#4ADE80]">
+                  Confirmed: {releaseState.releaseEvidence.decryptionConfirmed}
+                </span>
+                <span className="text-[#FBBF24]">
+                  Unconfirmed: {releaseState.releaseEvidence.decryptionUnconfirmed}
+                </span>
+              </div>
+            </div>
             <div className="flex items-center justify-between rounded-[5px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 py-2">
               <span>System Health (Mock Bus)</span>
               <span className="inline-flex items-center gap-1.5 text-[#4ADE80]">
