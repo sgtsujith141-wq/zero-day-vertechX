@@ -4,6 +4,46 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M4-P3 — Aligned Frontend, v1.0.0 Schema Sync, and Playwright Browser QA · 2026-12-10 · Member 4
+
+**Branch / base commit:** `m4/aegis-frontend` branched from `main` (`9c89fa3`).
+
+**What changed**
+- Migrated and reconciled Member 4's React 19 + TypeScript + Vite + Tailwind v4 frontend into `frontend/`, preserving M1's contract notes in `frontend/README.md`.
+- Generated TypeScript types for all 17 v1.0.0 shared JSON Schemas (`backend/schemas/json/*.v1.json`) into `frontend/src/types/generated/schemas/*.ts` and `backendSchemas.ts` via `npm run generate:contracts` (`scripts/generate-contracts.mjs`).
+- Isolated frontend-proposed Auth, GhostID, GhostKill, GhostSignal, and GhostOptics contracts in `frontend/src/types/generated/frontendProposals.ts` and built tested bidirectional mappers in `frontend/src/types/mappers/contractMappers.ts`.
+- Synchronized all mock fixtures and UI IDs with `backend/schemas/common.py` (`EX-DEMO2026`, `T01`–`T10`, `S01`–`S40`, `Q0001`–`Q0060`, `P0001`–`P0060`, `C001`–`C500` with 100/500 offline per R02, trustees `1`–`5`, ability levels `[-1.0, 0.0, 1.0]`, and `R01`–`R28` compliance register).
+- Updated `httpServices.ts` paths to match `docs/API_CONTRACTS.md` (kept inactive with `VITE_DATA_MODE=mock`).
+- Enhanced `GhostOpticsSurface` with deterministic sine guilloché SVG layers, microtext ribbon, and `GhostMark` overlays; added `GhostOpticsLabPage` 4-mode previews and documented manual testing in `frontend/GHOSTOPTICS_QA_PROCEDURE.md`.
+- Fixed live UI defects uncovered during Playwright QA: toast stacking blocking bottom-right actions, Recharts animation delay on initial mount, light-mode sidebar background transition lag, inline SVG favicon 404, and OTP verification button disablement during the first 500ms.
+- Added 4 Vitest unit/integration suites (`19` tests) and Playwright browser E2E + screenshot suite (`e2e/aegis.spec.ts`, `3` browser workflows, `20` screenshots saved locally in `frontend/qa-screenshots/`).
+
+**Files modified / added (Member 4 scope only)**
+- `frontend/**` (source, generated schema types, tests, E2E specs, `README.md`, `GHOSTOPTICS_QA_PROCEDURE.md`, `playwright.config.ts`, `package.json`)
+- `docs/HANDOFF.md` (this entry) and `docs/HANDOFF_M4.md`
+- Zero backend, schema, or teammate directories modified.
+
+**Test commands & actual results**
+- `cd frontend && npm run generate:contracts` → 17 schema modules generated (`0` errors)
+- `cd frontend && npm run lint` → `0` errors, `1` warning (TanStack Table `useReactTable` React Compiler notice)
+- `cd frontend && npm run typecheck` → `0` errors
+- `cd frontend && npm test` → `4` test files passed, `19` tests passed
+- `cd frontend && npm run test:e2e` → `3` Playwright browser tests passed (`19.8s`–`20.2s` against headless Chrome `158.0.8127.108`)
+- `cd frontend && npm run build` → succeeded cleanly
+
+**Incomplete / Remaining limitations**
+- Client-side guards, simulated OTP/Aadhaar/biometrics, `WM-DEMO-*` tokens, and `illustrativeHash` audit chains are mock-only; production security requires Member 1 backend endpoints.
+- Single-instance Zustand state synchronizes across role transitions in one tab, not across separate browser tabs.
+- `R01`–`R28` remain `pending` until backend/engine modules pass `pytest`.
+
+**Blockers / Dependencies**
+- Waiting on Member 1 (`backend/api` planned endpoints + auth/session contract review), Member 2 (`PaperGenerator`, `FairnessVerifier`), and Member 3 (`ForensicInvestigator`) HTTP endpoints before switching `VITE_DATA_MODE=live`.
+
+**Exact next action**
+- Review `frontend/src/types/generated/frontendProposals.ts` with Member 1, wire live FastAPI endpoints once implemented in `backend/api`, and verify end-to-end with `VITE_DATA_MODE=live`.
+
+---
+
 ## M1-P1 — Foundation and shared contracts · 2026-12-10 · Member 1 (agent: Claude Code, Opus 5.5)
 
 **Branch / commit:** `main` — "Phase 1: foundation and shared contracts" (initial commit).

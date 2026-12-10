@@ -1,0 +1,216 @@
+import { create } from 'zustand'
+import {
+  DEMO_USERS,
+  EXAM_CONFIG,
+  SEED_AUDIT_EVENTS,
+  SEED_CENTRES,
+  SEED_COMPLIANCE_CHECKS,
+  SEED_FAIRNESS_REPORT,
+  SEED_FORENSIC_REPORTS,
+  SEED_INCIDENTS,
+  SEED_PACKAGES,
+  SEED_PAPERS,
+  SEED_QUESTIONS,
+  SEED_RELEASE_STATE,
+  SEED_STUDENT_SESSIONS,
+  SEED_TERMINALS,
+  TOPIC_REQUIREMENTS,
+} from '@/mocks/fixtures/seedData'
+import { toSha256Hex } from '@/types/mappers/contractMappers'
+import type {
+  AuditEventView,
+  AuthSession,
+  AuthUser,
+  ComplianceCheckView,
+  EncryptedPackageView,
+  ExamCentre,
+  ExamConfig,
+  FairnessReportView,
+  ForensicInvestigationReport,
+  PaperSummary,
+  QuestionItem,
+  ReleaseState,
+  RoleId,
+  SecurityIncident,
+  StudentExamSession,
+  TerminalNode,
+  TopicRequirement,
+} from '@/types/generated/contracts'
+
+export interface ToastMessage {
+  id: string
+  title: string
+  description?: string
+  tone: 'info' | 'success' | 'warning' | 'critical'
+  createdAt: string
+}
+
+export interface AegisState {
+  theme: 'dark' | 'light'
+  reducedMotion: boolean
+  sidebarCollapsed: boolean
+  mockLatencyMs: number
+
+  session: AuthSession | null
+  sessionExpiredFlag: boolean
+
+  users: AuthUser[]
+  examConfig: ExamConfig
+  topicRequirements: TopicRequirement[]
+  questions: QuestionItem[]
+  papers: PaperSummary[]
+  fairnessReport: FairnessReportView
+  centres: ExamCentre[]
+  packages: EncryptedPackageView[]
+  terminals: TerminalNode[]
+  releaseState: ReleaseState
+  studentSessions: StudentExamSession[]
+  incidents: SecurityIncident[]
+  forensicReports: ForensicInvestigationReport[]
+  auditEvents: AuditEventView[]
+  complianceChecks: ComplianceCheckView[]
+  toasts: ToastMessage[]
+
+  setTheme: (theme: 'dark' | 'light') => void
+  setReducedMotion: (v: boolean) => void
+  setSidebarCollapsed: (v: boolean) => void
+  setMockLatencyMs: (ms: number) => void
+  setSession: (session: AuthSession | null) => void
+  markSessionExpired: () => void
+  pushToast: (toast: Omit<ToastMessage, 'id' | 'createdAt'>) => void
+  dismissToast: (id: string) => void
+  appendAuditEvent: (
+    actorId: string,
+    actorRole: RoleId,
+    action: string,
+    entityType: string,
+    entityId: string,
+    outcome: 'success' | 'denied' | 'warning',
+    detail: string
+  ) => void
+  resetDemoState: () => void
+}
+
+function getInitialTheme(): 'dark' | 'light' {
+  if (typeof window === 'undefined') return 'dark'
+  const saved = window.localStorage.getItem('aegis_ui_theme')
+  return saved === 'light' ? 'light' : 'dark'
+}
+
+export const useAegisStore = create<AegisState>((set) => ({
+  theme: getInitialTheme(),
+  reducedMotion: false,
+  sidebarCollapsed: false,
+  mockLatencyMs: 100,
+
+  session: null,
+  sessionExpiredFlag: false,
+
+  users: structuredClone(DEMO_USERS),
+  examConfig: structuredClone(EXAM_CONFIG),
+  topicRequirements: structuredClone(TOPIC_REQUIREMENTS),
+  questions: structuredClone(SEED_QUESTIONS),
+  papers: structuredClone(SEED_PAPERS),
+  fairnessReport: structuredClone(SEED_FAIRNESS_REPORT),
+  centres: structuredClone(SEED_CENTRES),
+  packages: structuredClone(SEED_PACKAGES),
+  terminals: structuredClone(SEED_TERMINALS),
+  releaseState: structuredClone(SEED_RELEASE_STATE),
+  studentSessions: structuredClone(SEED_STUDENT_SESSIONS),
+  incidents: structuredClone(SEED_INCIDENTS),
+  forensicReports: structuredClone(SEED_FORENSIC_REPORTS),
+  auditEvents: structuredClone(SEED_AUDIT_EVENTS),
+  complianceChecks: structuredClone(SEED_COMPLIANCE_CHECKS),
+  toasts: [],
+
+  setTheme: (theme) => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('aegis_ui_theme', theme)
+      document.documentElement.setAttribute('data-theme', theme)
+    }
+    set({ theme })
+  },
+  setReducedMotion: (reducedMotion) => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion))
+    }
+    set({ reducedMotion })
+  },
+  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+  setMockLatencyMs: (mockLatencyMs) => set({ mockLatencyMs }),
+  setSession: (session) => set({ session, sessionExpiredFlag: false }),
+  markSessionExpired: () => set({ session: null, sessionExpiredFlag: true }),
+
+  pushToast: (toast) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    set((state) => ({
+      toasts: [
+        {
+          ...toast,
+          id,
+          createdAt: new Date().toISOString(),
+        },
+        ...state.toasts,
+      ].slice(0, 2),
+    }))
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        set((state) => ({
+          toasts: state.toasts.filter((t) => t.id !== id),
+        }))
+      }, 3500)
+    }
+  },
+
+  dismissToast: (id) =>
+    set((state) => ({
+      toasts: state.toasts.filter((t) => t.id !== id),
+    })),
+
+  appendAuditEvent: (actorId, actorRole, action, entityType, entityId, outcome, detail) =>
+    set((state) => {
+      const nextSeq = state.auditEvents.length + 1
+      const eventId = `EV-${String(nextSeq).padStart(6, '0')}`
+      const prevHash = state.auditEvents[0]?.illustrativeHash ?? '0'.repeat(64)
+      const event: AuditEventView = {
+        eventId,
+        sequence: nextSeq,
+        timestamp: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+        examId: state.examConfig.examId,
+        actorId,
+        actorRole,
+        action,
+        entityType,
+        entityId,
+        outcome,
+        detail,
+        illustrativeHash: toSha256Hex(`${eventId}:${prevHash}:${detail}`),
+        prevEventHash: prevHash,
+        verificationStatus: 'unverified_mock',
+      }
+      return { auditEvents: [event, ...state.auditEvents] }
+    }),
+
+  resetDemoState: () => {
+    set({
+      session: null,
+      sessionExpiredFlag: false,
+      users: structuredClone(DEMO_USERS),
+      examConfig: structuredClone(EXAM_CONFIG),
+      topicRequirements: structuredClone(TOPIC_REQUIREMENTS),
+      questions: structuredClone(SEED_QUESTIONS),
+      papers: structuredClone(SEED_PAPERS),
+      fairnessReport: structuredClone(SEED_FAIRNESS_REPORT),
+      centres: structuredClone(SEED_CENTRES),
+      packages: structuredClone(SEED_PACKAGES),
+      terminals: structuredClone(SEED_TERMINALS),
+      releaseState: structuredClone(SEED_RELEASE_STATE),
+      studentSessions: structuredClone(SEED_STUDENT_SESSIONS),
+      incidents: structuredClone(SEED_INCIDENTS),
+      forensicReports: structuredClone(SEED_FORENSIC_REPORTS),
+      auditEvents: structuredClone(SEED_AUDIT_EVENTS),
+      complianceChecks: structuredClone(SEED_COMPLIANCE_CHECKS),
+      toasts: [],
+    })
+  },
+}))
