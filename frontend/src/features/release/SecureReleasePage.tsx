@@ -145,12 +145,12 @@ export function SecureReleasePage() {
 
       <div className="flex items-center gap-4 rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] p-3 text-xs">
         <svg width="56" height="56" viewBox="0 0 7 7" className="shrink-0 rounded-[4px] border border-[var(--aegis-border)] bg-white p-1" aria-label="Synthetic offline release token QR">
-          <rect x="0" y="0" width="2" height="2" fill="#080D14" />
-          <rect x="5" y="0" width="2" height="2" fill="#080D14" />
-          <rect x="0" y="5" width="2" height="2" fill="#080D14" />
-          <rect x="3" y="1" width="1" height="1" fill="#080D14" />
-          <rect x="2" y="3" width="3" height="1" fill="#080D14" />
-          <rect x="4" y="4" width="2" height="2" fill="#080D14" />
+          <rect x="0" y="0" width="2" height="2" fill="#000000" />
+          <rect x="5" y="0" width="2" height="2" fill="#000000" />
+          <rect x="0" y="5" width="2" height="2" fill="#000000" />
+          <rect x="3" y="1" width="1" height="1" fill="#000000" />
+          <rect x="2" y="3" width="3" height="1" fill="#000000" />
+          <rect x="4" y="4" width="2" height="2" fill="#000000" />
         </svg>
         <div className="space-y-0.5">
           <div className="font-medium text-[var(--aegis-text)]">Offline Release Token & QR Presentation (Synthetic Demo)</div>
@@ -198,8 +198,8 @@ export function SecureReleasePage() {
               <div
                 className={`flex items-center gap-2 rounded-[6px] border px-3 py-2 text-xs ${
                   statusMessage.ok
-                    ? 'border-[#22C55E]/40 bg-[#22C55E]/10 text-[#4ADE80]'
-                    : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#F87171]'
+                    ? 'border-[#FFD60A]/40 bg-[#FFD60A]/10 text-[#FFD60A]'
+                    : 'border-[#FFFFFF]/40 bg-[#FFFFFF]/10 text-[#FFFFFF]'
                 }`}
               >
                 <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -208,7 +208,7 @@ export function SecureReleasePage() {
             )}
 
             {offlineToken && (
-              <div className="rounded-[6px] border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-3 py-2 font-mono-tech text-xs text-[#38BDF8]">
+              <div className="rounded-[6px] border border-[#FFD60A]/30 bg-[#FFD60A]/10 px-3 py-2 font-mono-tech text-xs text-[#FFD60A]">
                 Offline Demonstration Token: <strong>{offlineToken}</strong>
               </div>
             )}

@@ -204,3 +204,21 @@ forensics, dashboard or compliance logic. All requirements pending.
   - Deleted `ExamLayout.tsx`, `StudentExamPage.tsx`, and `InvigilatorConsolePage.tsx`; blocked discontinued `/student/*` and `/invigilator/*` routes cleanly via `RouteGuard`; relocated manual incident reporting to `centre_admin`; preserved `GhostKill` (`FullScreenLockdown.tsx`), `GhostShield` (`electron/`), `GhostOptics`, `GhostMark`, `ExamConsoleAdapter`, `AnswerOperationQueue`, and `SecurityEventPipeline`.
   - Updated all unit/component tests and `e2e/aegis.spec.ts` to validate all 6 workspaces, Security Operations 3-section nav, discontinued route rejection, and screenshot capture.
 - **Verification:** `npm run lint`, `npm run typecheck`, `npm test` (8 files, 38 tests passed), `npm run build` (`1,580.43 kB`), `npm run electron:compile`, `npm run electron:smoke`, and `npm run test:e2e`.
+
+---
+- **Entry ID:** M4-FINAL-DESIGN-AND-LIVE-INTEGRATION
+- **Author:** Member 4 (Rahul Gowda — Frontend, Exam Client & Integration)
+- **Date:** 2026-12-10
+- **Branch:** `m4/aegis-frontend`
+- **Scope:** Locked Black-and-Yellow Clear-Glass UI & Live M1/M2/M3 Backend Integration
+- **Summary of Changes:**
+  - **Locked Black-and-Yellow Clear-Glass Design System (`src/styles/index.css`)**: Pure `#000000` canvas, `#FFD60A` primary yellow accent, `#FFFFFF` / `#E3E5E8` / `#A1A1AA` neutral hierarchy, `.glass-panel` (`border-radius: 22px`, translucent blur with `#080809` fallback), `StatusTag` (`0px` square border), `DotMatrixNumber`, `ReleaseCountdown`, `MetricList`, `TrusteeProgress`, and `LifecycleStrip`.
+  - **Offline Bundled Fonts**: Installed `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-sans-condensed`, `@fontsource/ibm-plex-mono`, and `@fontsource/doto` (`700`, `800`) locally with zero runtime Google Fonts requests.
+  - **Horizontal Two-Row `AppShell.tsx` & Flagship Screens**: Replaced the permanent left sidebar with top bar (`VERTEX / AEGIS | EXAMINATION SECURITY PLATFORM`, UTC clock, account menu) + role-scoped Row 2 nav tabs; rebuilt `CommandCentrePage.tsx` (`64:36` top release + right-now split, 10-stage lifecycle strip, Compliance R01–R28, activity, upcoming release) and `LoginPortalPage.tsx`.
+  - **Live Backend Contracts (`m1/phase5-m3-integration @ 3711c36` & `m1/schema-v1.2.0 @ 28aac11`)**:
+    - Added `ApiHttpError` + `classifyHttpStatus` (`401/403/404/409/422/501/503`, `408`/`AbortError` timeout without auto-retry) in `httpServices.ts`.
+    - Wired `httpExamLifecycle.generatePapers` (`papers:generate`), `getPaperAnalytics` (`analytics/papers`), and all 10 GhostBrain D047 routes (`/incidents`, `/correlate`, `/security-events`, `/timeline`, `/assessments`, `/hypotheses`, `/recommendations`, `/reviews`).
+    - Added single-flight generation lock + elapsed-seconds status bar in `GhostForgePage.tsx`, GhostBrain D047 human review controls (`accepted | rejected | needs_more_evidence`, `executed: false`) in `IncidentsPage.tsx`, and v1.2.0 `scoreKind` (`heuristic_score` vs `calibrated_posterior`, never fabricating 95% CI on uncalibrated scores) in `frontendProposals.ts` & `GhostTracePage.tsx`.
+  - **Verification & Visual QA**: Visually inspected Playwright screenshots across all 6 workspaces (`1440×900`, `1920×1080`, `390×844`), fixed `MetricTile` text/hash wrapping & mobile header responsiveness.
+- **Verification:** `npm run lint` (0 errors, 1 warning), `npm run typecheck`, `npm test` (8 files, 39 tests passed), `npm run build`, `npm run test:e2e` (3 Playwright tests passed), `npm run electron:compile`, and `npm run electron:smoke` passed.
+

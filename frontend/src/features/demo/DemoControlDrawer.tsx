@@ -94,7 +94,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
         {/* Scenarios */}
         <div className="space-y-2">
           <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--aegis-text-secondary)]">
-            <FlaskConical className="h-3.5 w-3.5 text-[#FF6B2B]" />
+            <FlaskConical className="h-3.5 w-3.5 text-[#FFD60A]" />
             Connected Workflow Scenarios
           </h3>
 
@@ -110,7 +110,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
                 })
               }
             >
-              <Play className="h-3 w-3 text-[#F59E0B]" />
+              <Play className="h-3 w-3 text-[#FFD60A]" />
               4. Test Unauthorized Route (Setter → /command)
             </Button>
 
@@ -128,7 +128,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
                 })
               }
             >
-              <Play className="h-3 w-3 text-[#EF4444]" />
+              <Play className="h-3 w-3 text-[#FFFFFF]" />
               6. Trigger GhostForge Fairness Failure (Spread 0.68 &gt; 0.50)
             </Button>
 
@@ -146,7 +146,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
                 })
               }
             >
-              <Play className="h-3 w-3 text-[#22C55E]" />
+              <Play className="h-3 w-3 text-[#FFD60A]" />
               7. Run GhostForge Fairness Pass (Spread 0.31 ≤ 0.50)
             </Button>
 
@@ -167,7 +167,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
                 })
               }
             >
-              <Play className="h-3 w-3 text-[#F59E0B]" />
+              <Play className="h-3 w-3 text-[#FFD60A]" />
               9. Set Future Release Window (Premature Rejection Test)
             </Button>
 
@@ -182,7 +182,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
                 })
               }
             >
-              <Play className="h-3 w-3 text-[#EF4444]" />
+              <Play className="h-3 w-3 text-[#FFFFFF]" />
               13–14. Inspect Centre Incident in Security Operations
             </Button>
           </div>
@@ -191,7 +191,7 @@ export function DemoControlDrawer({ open, onClose }: { open: boolean; onClose: (
         {/* Role Quick Switch */}
         <div className="space-y-2">
           <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--aegis-text-secondary)]">
-            <UserCheck className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <UserCheck className="h-3.5 w-3.5 text-[#FFD60A]" />
             Switch Active Synthetic Role ({users.length} accounts)
           </h3>
           <div className="space-y-1.5">

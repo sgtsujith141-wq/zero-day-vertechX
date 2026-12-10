@@ -443,11 +443,31 @@ export interface ExtractedLeakItem {
   estimatedWordEditFraction?: number | null
 }
 
+export type ScoreKind = 'heuristic_score' | 'calibrated_posterior'
+
+export interface HeuristicScore {
+  scoreKind: 'heuristic_score'
+  value: number
+  calibrationStatus: 'uncalibrated'
+  credibleInterval?: null
+}
+
+export interface CalibratedPosterior {
+  scoreKind: 'calibrated_posterior'
+  value: number
+  calibrationStatus: 'calibrated'
+  credibleInterval: [number, number]
+}
+
+export type ForensicScore = HeuristicScore | CalibratedPosterior
+
 export interface PaperHypothesis {
   paperId: string
   centreIds: string[]
   posteriorProbability: number
-  credibleInterval: [number, number]
+  credibleInterval: [number, number] | null
+  scoreKind?: ScoreKind
+  calibrationStatus?: 'uncalibrated' | 'calibrated'
   matchedCount: number
   uniqueEvidenceCount: number
 }
@@ -456,6 +476,8 @@ export interface SetterMemoryHypothesis {
   setterId: string
   setterName: string
   posteriorProbability: number
+  scoreKind?: ScoreKind
+  calibrationStatus?: 'uncalibrated' | 'calibrated'
   matchedQuestionCount: number
 }
 

@@ -58,7 +58,7 @@ export function CompliancePage() {
             >
               <div className="max-w-2xl space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono-tech font-semibold text-[#38BDF8]">{c.checkId}</span>
+                  <span className="font-mono-tech font-semibold text-[#FFD60A]">{c.checkId}</span>
                   <Badge tone="neutral">{c.owner}</Badge>
                   <span className="font-semibold text-[var(--aegis-text-primary)]">{c.requirement}</span>
                 </div>

@@ -69,7 +69,7 @@ export function DiagnosticsPage() {
         <CardHeader>
           <div>
             <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[#FF6B2B]" />
+              <KeyRound className="h-4 w-4 text-[#FFD60A]" />
               Authorized Local Operator Token (X-Operator-Token)
             </CardTitle>
             <CardDescription>
@@ -132,7 +132,7 @@ export function DiagnosticsPage() {
           <CardTitle>Deployment Modes &amp; Native Security Adapters</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
-          <div className="flex items-center justify-between rounded border border-[#22C55E]/30 bg-[#22C55E]/10 px-3 py-2">
+          <div className="flex items-center justify-between rounded border border-[#FFD60A]/30 bg-[#FFD60A]/10 px-3 py-2">
             <span><strong>Development Browser Mode</strong> (Active)</span>
             <Badge tone="success">ACTIVE</Badge>
           </div>

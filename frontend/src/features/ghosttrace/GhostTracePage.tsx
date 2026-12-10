@@ -53,14 +53,14 @@ export function GhostTracePage() {
       data: {
         label: (
           <div className="text-left">
-            <div className="text-[11px] font-semibold text-[#E8EDF3]">{n.label}</div>
+            <div className="text-[11px] font-semibold text-[#FFFFFF]">{n.label}</div>
             <div className="font-mono-tech text-[10px] text-[#94A3B8]">{n.subtitle}</div>
           </div>
         ),
       },
       style: {
-        background: '#141D28',
-        border: n.relationshipKind === 'probabilistic' ? '1px dashed #F59E0B' : '1px solid #FF6B2B',
+        background: '#080809',
+        border: n.relationshipKind === 'probabilistic' ? '1px dashed #FFD60A' : '1px solid #FFD60A',
         borderRadius: 6,
         padding: '8px 10px',
         width: 190,
@@ -79,11 +79,11 @@ export function GhostTracePage() {
         label: e.label,
         animated: e.relationshipKind === 'probabilistic',
         style: {
-          stroke: e.relationshipKind === 'probabilistic' ? '#F59E0B' : '#FF6B2B',
+          stroke: e.relationshipKind === 'probabilistic' ? '#FFD60A' : '#FFFFFF',
           strokeDasharray: e.relationshipKind === 'probabilistic' ? '5 4' : undefined,
         },
-        labelStyle: { fill: '#94A3B8', fontSize: 10 },
-        labelBgStyle: { fill: '#080D14' },
+        labelStyle: { fill: '#A1A1AA', fontSize: 10 },
+        labelBgStyle: { fill: '#000000' },
       }))
   }, [activeReport, edgeFilter])
 
@@ -142,14 +142,14 @@ export function GhostTracePage() {
       />
 
       <EnforcementNotice
-        title="Evidentiary Standard & M3 Integration Status"
-        description="Probabilistic posterior hypotheses NEVER establish individual guilt. Live POST /api/v1/exams/{exam}/leaks returns HTTP 501 (ghosttrace_not_integrated) until Member 3 merges; local mock attribution remains active."
+        title="Evidentiary Standard & M1/M3 Integration"
+        description="Heuristic or posterior attribution hypotheses NEVER establish individual guilt. Supports M1/M3 GhostTrace & D047 contracts (scoreKind, adapterMode, evidenceBundleId) with no calibrated CI fabrication on uncalibrated scores."
       />
 
       {/* Pre-release Investigator Grant Banner */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] px-3.5 py-2.5 text-xs">
         <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-[#38BDF8]" />
+          <KeyRound className="h-4 w-4 text-[#FFD60A]" />
           <span>
             Pre-Release Forensic Access:{' '}
             <Badge tone={hasPreReleaseAccess ? 'success' : 'warning'}>
@@ -248,9 +248,9 @@ export function GhostTracePage() {
                 onNodeClick={(_, node) => setSelectedNodeId(node.id)}
                 fitView
               >
-                <Background color="#253241" gap={20} />
+                <Background color="#242427" gap={20} />
                 <Controls />
-                <MiniMap style={{ background: '#080D14' }} nodeColor="#FF6B2B" />
+                <MiniMap style={{ background: '#000000' }} nodeColor="#FFD60A" />
               </ReactFlow>
             </CardContent>
           </Card>
@@ -294,29 +294,37 @@ export function GhostTracePage() {
               <CardTitle>Ranked Candidate Paper Hypotheses</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
-              {activeReport.paperHypotheses.map((h) => (
-                <div
-                  key={h.paperId}
-                  className="flex items-center justify-between rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3"
-                >
-                  <div>
-                    <p className="font-mono-tech font-semibold">
-                      {h.paperId} · {h.centreIds.join(', ')}
-                    </p>
-                    <p className="text-[11px] text-[var(--aegis-text-secondary)]">
-                      Matches: {h.matchedCount} · Unique evidence: {h.uniqueEvidenceCount}
-                    </p>
+              {activeReport.paperHypotheses.map((h) => {
+                const isCalibrated =
+                  (h.scoreKind ?? activeReport.scoreKind) === 'calibrated_posterior' &&
+                  h.calibrationStatus !== 'uncalibrated' &&
+                  Array.isArray(h.credibleInterval)
+                return (
+                  <div
+                    key={h.paperId}
+                    className="flex items-center justify-between rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3"
+                  >
+                    <div>
+                      <p className="font-mono-tech font-semibold">
+                        {h.paperId} · {h.centreIds.join(', ')}
+                      </p>
+                      <p className="text-[11px] text-[var(--aegis-text-secondary)]">
+                        Matches: {h.matchedCount} · Unique evidence: {h.uniqueEvidenceCount}
+                      </p>
+                    </div>
+                    <div className="text-right font-mono-tech">
+                      <p className="font-semibold text-[#FFD60A]">
+                        {isCalibrated ? 'posterior' : 'heuristic'} = {h.posteriorProbability.toFixed(2)}
+                      </p>
+                      <p className="text-[10px] text-[var(--aegis-text-muted)]">
+                        {isCalibrated && h.credibleInterval
+                          ? `95% CI [${h.credibleInterval[0].toFixed(2)}, ${h.credibleInterval[1].toFixed(2)}]`
+                          : 'Uncalibrated ranking signal (not statistical proof)'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right font-mono-tech">
-                    <p className="font-semibold text-[#FBBF24]">
-                      p = {h.posteriorProbability.toFixed(2)}
-                    </p>
-                    <p className="text-[10px] text-[var(--aegis-text-muted)]">
-                      95% CI [{h.credibleInterval[0].toFixed(2)}, {h.credibleInterval[1].toFixed(2)}]
-                    </p>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </CardContent>
           </Card>
 
@@ -445,7 +453,7 @@ export function GhostTracePage() {
                       Verify (:verify)
                     </Button>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[#4ADE80]">
+                    <span className="inline-flex items-center gap-1 text-[#FFD60A]">
                       <CheckCircle2 className="h-3.5 w-3.5" /> Verified
                     </span>
                   )}

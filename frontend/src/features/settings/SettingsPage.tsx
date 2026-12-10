@@ -23,7 +23,7 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Settings className="h-4 w-4 text-[#FF6B2B]" />
+              <Settings className="h-4 w-4 text-[#FFD60A]" />
               Accessibility Preferences
             </CardTitle>
           </CardHeader>

@@ -1,25 +1,15 @@
-import { useMemo, useState } from 'react'
-import { ArrowRight, CheckCircle2, Lock } from 'lucide-react'
+import { Calendar, ChevronRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { ContextInspector } from '@/components/shared/ContextInspector'
-import { PageHeader } from '@/components/shared/PageHeader'
-import { StatusDot } from '@/components/shared/StatusDot'
-import { Badge } from '@/components/ui/Badge'
+import { DotMatrixNumber } from '@/components/shared/DotMatrixNumber'
+import { GlassPanel } from '@/components/shared/GlassPanel'
+import { LifecycleStrip, type LifecycleStageItem } from '@/components/shared/LifecycleStrip'
+import { MetricList } from '@/components/shared/MetricList'
+import { ReleaseCountdown } from '@/components/shared/ReleaseCountdown'
+import { StatusTag } from '@/components/shared/StatusTag'
+import { TrusteeProgress } from '@/components/shared/TrusteeProgress'
 import { Button } from '@/components/ui/Button'
-import { formatNumber, formatShortTime } from '@/lib/format'
+import { formatNumber, formatShortTime, formatTimestamp } from '@/lib/format'
 import { useAegisStore } from '@/stores/aegisStore'
-
-const LIFECYCLE_STAGES = [
-  'Question Bank',
-  'Generation',
-  'Fairness',
-  'Blind Selection',
-  'Commitment',
-  'Distribution',
-  'Trustee Quorum',
-  'Time Release',
-  'Examination',
-]
 
 export function CommandCentrePage() {
   const navigate = useNavigate()
@@ -29,280 +19,293 @@ export function CommandCentrePage() {
   const releaseState = useAegisStore((s) => s.releaseState)
   const incidents = useAegisStore((s) => s.incidents)
   const auditEvents = useAegisStore((s) => s.auditEvents)
+  const complianceChecks = useAegisStore((s) => s.complianceChecks)
 
-  const [selectedCentreId, setSelectedCentreId] = useState<string | null>(
-    centres[0]?.centreId ?? null
-  )
-
-  const onlineCentres = centres.filter((c) => c.connectivity === 'online').length
-  const offlineCentres = centres.filter((c) => c.connectivity === 'offline').length
+  const readyCentres = centres.filter((c) => c.releaseReady).length
   const approvedTrustees = releaseState.approvals.filter((a) => a.decision === 'approve').length
   const openIncidents = incidents.filter((i) => i.status !== 'resolved').length
-  const activeStageIndex = releaseState.released ? 8 : approvedTrustees >= 3 ? 7 : 6
 
-  const selectedCentre = useMemo(
-    () => centres.find((c) => c.centreId === selectedCentreId) ?? centres[0] ?? null,
-    [centres, selectedCentreId]
-  )
+  const totalCompliance = complianceChecks.length
+  const passedCompliance = complianceChecks.filter((c) => c.status === 'pass').length
+  const nonPassCompliance = totalCompliance - passedCompliance
+  const compliancePct = totalCompliance > 0 ? Math.round((passedCompliance / totalCompliance) * 100) : 0
+
+  const lifecycleStages: LifecycleStageItem[] = [
+    {
+      number: '01',
+      name: 'Question Bank',
+      description: '3,000 items across 10 topics & 40 setters',
+      meta: `${formatNumber(examConfig.targetQuestions)} items`,
+      state: 'completed',
+    },
+    {
+      number: '02',
+      name: 'Paper Generation',
+      description: 'GhostForge constraint-verified build',
+      meta: `${formatNumber(examConfig.targetCandidatePapers)} papers`,
+      state: 'completed',
+    },
+    {
+      number: '03',
+      name: 'Fairness Verification',
+      description: 'Rasch expected-score spread ≤ 0.50',
+      meta: `Spread ${fairness.observedMaxSpread.toFixed(3)}`,
+      state: fairness.passed ? 'completed' : 'failed',
+    },
+    {
+      number: '04',
+      name: 'Centre Allocation',
+      description: 'Disjoint 3-paper groups assigned per centre',
+      meta: `${formatNumber(centres.length)} centres`,
+      state: 'completed',
+    },
+    {
+      number: '05',
+      name: 'Blind Selection',
+      description: 'Anonymous A / B / C selection at centres',
+      meta: 'Finalized',
+      state: 'completed',
+    },
+    {
+      number: '06',
+      name: 'Commitment',
+      description: 'Signed Merkle root & inclusion proofs',
+      meta: 'Root signed',
+      state: 'completed',
+    },
+    {
+      number: '07',
+      name: 'Distribution',
+      description: 'AES-256-GCM bound encrypted packages',
+      meta: `${releaseState.releaseEvidence.distributed} sent`,
+      state: 'completed',
+    },
+    {
+      number: '08',
+      name: 'Trustee Quorum',
+      description: `Requires ${releaseState.quorumRequired} of ${releaseState.approvals.length} trustees`,
+      meta: `${approvedTrustees}/${releaseState.quorumRequired} approved`,
+      state: approvedTrustees >= releaseState.quorumRequired ? 'completed' : 'current',
+    },
+    {
+      number: '09',
+      name: 'Scheduled Release',
+      description: 'Authoritative backend T-0 gate',
+      meta: releaseState.released ? 'Unlocked' : 'Awaiting T',
+      state: releaseState.released
+        ? 'completed'
+        : approvedTrustees >= releaseState.quorumRequired
+          ? 'current'
+          : 'pending',
+    },
+    {
+      number: '10',
+      name: 'Release Verification',
+      description: 'Confirmed decryption vs token issuance',
+      meta: `${releaseState.releaseEvidence.decryptionConfirmed} confirmed`,
+      state: releaseState.releaseEvidence.decryptionConfirmed > 0 ? 'completed' : 'pending',
+    },
+  ]
+
+  const completedStages = lifecycleStages.filter((s) => s.state === 'completed').length
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="Overview"
-        subtitle={`${examConfig.title} · ${examConfig.code}`}
-        actions={
-          <Button size="sm" variant="primary" onClick={() => navigate('/release')}>
-            <Lock className="h-3.5 w-3.5" />
-            Release Gate
-          </Button>
-        }
-      />
+    <div className="space-y-5">
+      <h1 className="sr-only">Overview</h1>
 
-      {/* Horizontally divided summary strip */}
-      <div className="grid grid-cols-2 divide-y divide-[var(--border)] rounded-[8px] border border-[var(--border)] bg-[var(--surface)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-        <div className="px-4 py-3">
-          <p className="text-xs text-[var(--text-muted)]">Examination Centres</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-            {formatNumber(centres.length)}
-          </p>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            {onlineCentres} online · {offlineCentres} offline
-          </p>
-        </div>
-        <div className="px-4 py-3">
-          <p className="text-xs text-[var(--text-muted)]">Candidate Papers</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-            {formatNumber(examConfig.targetCandidatePapers)}
-          </p>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            {examConfig.papersPerCentre} per centre
-          </p>
-        </div>
-        <div className="px-4 py-3">
-          <p className="text-xs text-[var(--text-muted)]">Fairness Spread</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-            {fairness.observedMaxSpread.toFixed(3)}
-          </p>
-          <p className="mt-0.5 text-xs text-[#4CAF80]">
-            Limit {fairness.maxPermittedSpread.toFixed(2)} · {fairness.passed ? 'Passed' : 'Failed'}
-          </p>
-        </div>
-        <div className="px-4 py-3">
-          <p className="text-xs text-[var(--text-muted)]">Release Authorization</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-            {approvedTrustees}/{releaseState.quorumRequired}
-          </p>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            {releaseState.released ? 'Released' : 'Awaiting release'}
-          </p>
-        </div>
-      </div>
+      {/* Row 1: 64:36 Split matching reference */}
+      <div className="grid gap-5 lg:grid-cols-[1.78fr_1fr]">
+        {/* Left Main Release Panel */}
+        <GlassPanel className="flex flex-col justify-between space-y-5">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono-tech text-xs uppercase tracking-[0.1em] text-[#A1A1AA]">
+                {examConfig.code} · {examConfig.title}
+              </p>
+              <StatusTag tone={releaseState.released ? 'active' : 'outline'}>
+                {releaseState.released ? 'RELEASED' : 'SEALED'}
+              </StatusTag>
+            </div>
 
-      {/* Compact Examination Lifecycle Strip */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
-        {LIFECYCLE_STAGES.map((stage, idx) => {
-          const isCurrent = idx === activeStageIndex
-          const isDone = idx < activeStageIndex
-          return (
-            <div key={stage} className="flex items-center gap-1.5">
-              <span
-                className={`rounded-[4px] px-2 py-1 text-xs font-medium ${
-                  isCurrent
-                    ? 'bg-[#FF6B2B]/15 text-[#FF6B2B]'
-                    : isDone
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)]'
-                }`}
-              >
-                {stage}
-              </span>
-              {idx < LIFECYCLE_STAGES.length - 1 && (
-                <ArrowRight className="h-3 w-3 text-[var(--text-muted)]" />
-              )}
-            </div>
-          )
-        })}
-      </div>
+            <ReleaseCountdown
+              scheduledReleaseAt={releaseState.scheduledReleaseAt}
+              released={releaseState.released}
+            />
 
-      {/* Main Workspace + Right Contextual Inspector */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <div className="min-w-0 flex-1 space-y-4">
-          {/* Release Evidence 7-stage strip */}
-          <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-4">
-            <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Release Evidence Pipeline
-              </h2>
-              <span className="text-xs text-[var(--text-muted)]">
-                Token issuance does not imply verified decryption
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-7">
-              <div className="rounded-[6px] bg-[var(--surface-elevated)] px-2.5 py-2">
-                <p className="text-[11px] text-[var(--text-muted)]">Assigned</p>
-                <p className="font-semibold tabular-nums">{releaseState.releaseEvidence.assigned}</p>
-              </div>
-              <div className="rounded-[6px] bg-[var(--surface-elevated)] px-2.5 py-2">
-                <p className="text-[11px] text-[var(--text-muted)]">Distributed</p>
-                <p className="font-semibold tabular-nums">{releaseState.releaseEvidence.distributed}</p>
-              </div>
-              <div className="rounded-[6px] bg-[var(--surface-elevated)] px-2.5 py-2">
-                <p className="text-[11px] text-[var(--text-muted)]">Tokens Issued</p>
-                <p className="font-semibold tabular-nums">{releaseState.releaseEvidence.tokensIssued}</p>
-              </div>
-              <div className="rounded-[6px] bg-[var(--surface-elevated)] px-2.5 py-2">
-                <p className="text-[11px] text-[var(--text-muted)]">Confirmed</p>
-                <p className="font-semibold tabular-nums text-[#4CAF80]">
-                  {releaseState.releaseEvidence.decryptionConfirmed}
-                </p>
-              </div>
-              <div className="rounded-[6px] bg-[var(--surface-elevated)] px-2.5 py-2">
-                <p className="text-[11px] text-[var(--text-muted)]">Unconfirmed</p>
-                <p className="font-semibold tabular-nums text-[#E9AA52]">
-                  {releaseState.releaseEvidence.decryptionUnconfirmed}
-                </p>
-              </div>
-              <div className="rounded-[6px] bg-[var(--surface-elevated)] px-2.5 py-2">
-                <p className="text-[11px] text-[var(--text-muted)]">Rejected</p>
-                <p className="font-semibold tabular-nums text-[#EF6262]">
-                  {releaseState.releaseEvidence.decryptionRejected}
-                </p>
-              </div>
-              <div className="rounded-[6px] bg-[var(--surface-elevated)] px-2.5 py-2">
-                <p className="text-[11px] text-[var(--text-muted)]">Started</p>
-                <p className="font-semibold tabular-nums">
-                  {releaseState.releaseEvidence.candidateSessionStarted}
-                </p>
-              </div>
-            </div>
+            <p className="max-w-2xl text-sm text-[#E3E5E8]">
+              Unlocks at <span className="font-mono-tech text-white">{formatTimestamp(releaseState.scheduledReleaseAt)}</span> once{' '}
+              <strong className="text-white">{releaseState.quorumRequired} of {releaseState.approvals.length}</strong>{' '}
+              trustees approve. Until then, no administrator or centre operator can open the paper.
+            </p>
           </div>
 
-          {/* Operational Centre Readiness Table */}
-          <div className="overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface)]">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Centre Readiness ({centres.length})
-              </h2>
-              <Button size="xs" variant="ghost" onClick={() => navigate('/centres')}>
-                View all
-              </Button>
+          <TrusteeProgress
+            approvals={releaseState.approvals}
+            quorumRequired={releaseState.quorumRequired}
+          />
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button size="md" variant="primary" onClick={() => navigate('/release')}>
+              Open Release Gate
+            </Button>
+            <Button size="md" variant="secondary" onClick={() => navigate('/centres')}>
+              Inspect Centres ({centres.length})
+            </Button>
+            <span className="font-mono-tech text-xs text-[#A1A1AA]">
+              Tokens issued: {releaseState.releaseEvidence.tokensIssued} · Confirmed decrypted:{' '}
+              {releaseState.releaseEvidence.decryptionConfirmed}
+            </span>
+          </div>
+        </GlassPanel>
+
+        {/* Right Operational Metrics List */}
+        <GlassPanel className="flex flex-col justify-between">
+          <div>
+            <p className="font-condensed mb-2 text-sm font-semibold uppercase tracking-[0.12em] text-[#FFD60A]">
+              RIGHT NOW
+            </p>
+            <MetricList
+              items={[
+                {
+                  label: 'Centres ready',
+                  sublabel: `${centres.length - readyCentres} pending package sync`,
+                  value: `${readyCentres}`,
+                  suffix: `/ ${centres.length}`,
+                  tone: 'white',
+                },
+                {
+                  label: 'Candidate papers',
+                  sublabel: `${examConfig.papersPerCentre} per centre`,
+                  value: formatNumber(examConfig.targetCandidatePapers),
+                  tone: 'white',
+                },
+                {
+                  label: 'Fairness spread',
+                  sublabel: `Threshold ≤ ${fairness.maxPermittedSpread.toFixed(2)} (${fairness.passed ? 'Passed' : 'Failed'})`,
+                  value: fairness.observedMaxSpread.toFixed(3),
+                  tone: 'yellow',
+                },
+                {
+                  label: 'Open incidents',
+                  sublabel: `${incidents.length} total recorded`,
+                  value: openIncidents,
+                  tone: openIncidents > 0 ? 'yellow' : 'white',
+                },
+              ]}
+            />
+          </div>
+          <p className="font-mono-tech mt-3 text-[11px] text-[#A1A1AA]">
+            Release Evidence Pipeline · Unconfirmed: {releaseState.releaseEvidence.decryptionUnconfirmed} · Rejected:{' '}
+            {releaseState.releaseEvidence.decryptionRejected}
+          </p>
+        </GlassPanel>
+      </div>
+
+      {/* Row 2: Full-Width Lifecycle Panel */}
+      <GlassPanel className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-condensed text-base font-semibold tracking-tight text-white">
+            Examination Security Lifecycle
+          </h2>
+          <span className="font-mono-tech text-xs text-[#A1A1AA]">
+            {completedStages} of {lifecycleStages.length} complete
+          </span>
+        </div>
+        <LifecycleStrip stages={lifecycleStages} />
+      </GlassPanel>
+
+      {/* Row 3: Compliance R01-R28, Recent Security Activity, Upcoming Release */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        {/* Compliance R01-R28 */}
+        <GlassPanel className="flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-condensed text-base font-semibold text-white">
+              Compliance <span className="font-mono-tech text-xs text-[#A1A1AA]">(R01–R28)</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('/compliance')}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-[#FFD60A] hover:underline cursor-pointer"
+            >
+              View Details <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-4 divide-x divide-white/15">
+            <div className="pr-2">
+              <DotMatrixNumber value={totalCompliance} size="lg" tone="yellow" />
+              <p className="mt-1 text-xs text-[#A1A1AA]">Total Checks</p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
-                <thead className="border-b border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
-                  <tr>
-                    <th className="px-4 py-2.5 font-medium">Centre</th>
-                    <th className="px-4 py-2.5 font-medium">Region</th>
-                    <th className="px-4 py-2.5 font-medium">Connectivity</th>
-                    <th className="px-4 py-2.5 font-medium">Package</th>
-                    <th className="px-4 py-2.5 font-medium text-right">Incidents</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {centres.slice(0, 8).map((c) => {
-                    const isSelected = c.centreId === selectedCentre?.centreId
-                    return (
-                      <tr
-                        key={c.centreId}
-                        onClick={() => setSelectedCentreId(c.centreId)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-[var(--surface-selected)]'
-                            : 'hover:bg-[var(--surface-hover)]'
-                        }`}
-                      >
-                        <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                          <div>{c.name}</div>
-                          <div className="font-mono-tech text-[11px] text-[var(--text-muted)]">
-                            {c.centreId}
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-[var(--text-secondary)]">{c.region}</td>
-                        <td className="px-4 py-2.5">
-                          <StatusDot
-                            tone={
-                              c.connectivity === 'online'
-                                ? 'success'
-                                : c.connectivity === 'degraded'
-                                  ? 'warning'
-                                  : 'neutral'
-                            }
-                            label={c.connectivity}
-                          />
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <Badge tone={c.releaseReady ? 'success' : 'warning'}>
-                            {c.releaseReady ? 'Ready' : 'Pending'}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
-                          {c.incidentCount}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+            <div className="px-2">
+              <DotMatrixNumber value={passedCompliance} size="lg" tone="yellow" />
+              <p className="mt-1 text-xs text-[#A1A1AA]">Passed</p>
+            </div>
+            <div className="px-2">
+              <DotMatrixNumber value={nonPassCompliance} size="lg" tone="white" />
+              <p className="mt-1 text-xs text-[#A1A1AA]">Pending/Fail</p>
+            </div>
+            <div className="pl-2">
+              <DotMatrixNumber value={`${compliancePct}%`} size="lg" tone="yellow" />
+              <p className="mt-1 text-xs text-[#A1A1AA]">Measured</p>
             </div>
           </div>
-        </div>
+        </GlassPanel>
 
-        {/* Right Contextual Inspector */}
-        {selectedCentre && (
-          <ContextInspector
-            title={selectedCentre.name}
-            subtitle={`${selectedCentre.centreId} · ${selectedCentre.region}`}
-            open={true}
-            footer={
-              <div className="flex gap-2">
-                <Button size="xs" variant="primary" onClick={() => navigate('/centres')}>
-                  Inspect Centre
-                </Button>
-                <Button size="xs" variant="outline" onClick={() => navigate('/incidents')}>
-                  Incidents ({openIncidents})
-                </Button>
+        {/* Recent Security Activity */}
+        <GlassPanel className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-condensed text-base font-semibold text-white">
+              Recent Security Activity
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('/audit')}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-[#FFD60A] hover:underline cursor-pointer"
+            >
+              View All <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="divide-y divide-white/15">
+            {auditEvents.slice(0, 3).map((ev) => (
+              <div key={ev.eventId} className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-1 text-xs">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="font-mono-tech shrink-0 text-[#A1A1AA]">
+                    {formatShortTime(ev.timestamp)}
+                  </span>
+                  <span className="truncate text-[#E3E5E8]">{ev.detail}</span>
+                </div>
+                <StatusTag tone={ev.outcome === 'success' ? 'outline' : 'muted'}>
+                  {ev.outcome.toUpperCase()}
+                </StatusTag>
               </div>
-            }
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--text-muted)]">Connectivity</span>
-                <StatusDot
-                  tone={selectedCentre.connectivity === 'online' ? 'success' : 'warning'}
-                  label={selectedCentre.connectivity}
-                />
+            ))}
+          </div>
+        </GlassPanel>
+
+        {/* Upcoming Scheduled Release */}
+        <GlassPanel className="flex flex-col justify-between space-y-4">
+          <h2 className="font-condensed text-base font-semibold text-white">
+            Upcoming Scheduled Release
+          </h2>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-white/25 bg-[#080809] text-[#FFD60A]">
+                <Calendar className="h-4 w-4" />
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--text-muted)]">Release Readiness</span>
-                <span className="inline-flex items-center gap-1 text-xs text-[#4CAF80]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {selectedCentre.releaseReady ? 'Ready' : 'Pending'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--text-muted)]">Registered Terminals</span>
-                <span className="tabular-nums text-xs">{selectedCentre.registeredTerminals}</span>
+              <div className="text-xs">
+                <p className="font-semibold text-[#FFD60A]">{examConfig.code}</p>
+                <p className="font-mono-tech mt-0.5 text-white">
+                  {formatTimestamp(releaseState.scheduledReleaseAt)}
+                </p>
+                <p className="mt-0.5 text-[#A1A1AA]">
+                  Requires {releaseState.quorumRequired} of {releaseState.approvals.length} trustee approvals
+                </p>
               </div>
             </div>
-
-            <div className="border-t border-[var(--border-subtle)] pt-3">
-              <p className="mb-2 text-xs font-medium text-[var(--text-primary)]">Recent Activity</p>
-              <div className="space-y-2">
-                {auditEvents.slice(0, 4).map((ev) => (
-                  <div key={ev.eventId} className="text-xs">
-                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span className="font-medium">{ev.action}</span>
-                      <span className="text-[11px] text-[var(--text-muted)]">
-                        {formatShortTime(ev.timestamp)}
-                      </span>
-                    </div>
-                    <p className="truncate text-[11px] text-[var(--text-muted)]">{ev.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </ContextInspector>
-        )}
+            <StatusTag tone="outline">
+              {approvedTrustees}/{releaseState.quorumRequired} QUORUM
+            </StatusTag>
+          </div>
+        </GlassPanel>
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { DotMatrixNumber } from '@/components/shared/DotMatrixNumber'
 import { cn } from '@/lib/cn'
 
 export interface MetricTileProps {
@@ -11,15 +12,6 @@ export interface MetricTileProps {
   className?: string
 }
 
-const toneIndicator: Record<NonNullable<MetricTileProps['tone']>, string> = {
-  default: 'border-l-[var(--aegis-border)]',
-  accent: 'border-l-[#FF6B2B]',
-  intel: 'border-l-[#38BDF8]',
-  success: 'border-l-[#22C55E]',
-  warning: 'border-l-[#F59E0B]',
-  critical: 'border-l-[#EF4444]',
-}
-
 export function MetricTile({
   label,
   value,
@@ -29,31 +21,41 @@ export function MetricTile({
   icon,
   className,
 }: MetricTileProps) {
+  const rawValue = String(value)
+  const isNumericMetric =
+    typeof value === 'number' || (/^[0-9.,:%/+\-\s≤≥<>=NA]+$/.test(rawValue) && rawValue.length <= 12)
+  const valueToneClass = tone === 'accent' || tone === 'success' ? 'text-[#FFD60A]' : 'text-white'
+
   return (
-    <div
-      className={cn(
-        'rounded-[6px] border border-[var(--aegis-border)] border-l-2 bg-[var(--aegis-bg-panel)] px-3.5 py-3',
-        toneIndicator[tone],
-        className
-      )}
-    >
+    <div className={cn('glass-panel overflow-hidden px-5 py-4', className)}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--aegis-text-secondary)]">
+        <span className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#A1A1AA]">
           {label}
         </span>
-        {icon && <span className="text-[var(--aegis-text-muted)]">{icon}</span>}
+        {icon && <span className="text-[#A1A1AA]">{icon}</span>}
       </div>
-      <div className="mt-1.5 flex items-baseline justify-between gap-2">
-        <span className="font-mono-tech text-xl font-semibold text-[var(--aegis-text-primary)]">
-          {value}
-        </span>
-        {target && (
-          <span className="font-mono-tech text-[11px] text-[var(--aegis-text-muted)]">
-            Target: {target}
+      <div className="mt-2 min-w-0">
+        {isNumericMetric ? (
+          <DotMatrixNumber
+            value={value}
+            size="lg"
+            tone={tone === 'accent' || tone === 'success' ? 'yellow' : 'white'}
+          />
+        ) : (
+          <span
+            className={cn('block truncate font-mono-tech text-lg font-semibold tracking-tight', valueToneClass)}
+            title={rawValue}
+          >
+            {rawValue}
           </span>
         )}
       </div>
-      {meta && <p className="mt-1 text-[11px] text-[var(--aegis-text-secondary)]">{meta}</p>}
+      {(meta || target) && (
+        <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#A1A1AA]">
+          {meta && <span className="truncate">{meta}</span>}
+          {target && <span className="font-mono-tech shrink-0 text-[11px]">{target}</span>}
+        </div>
+      )}
     </div>
   )
 }

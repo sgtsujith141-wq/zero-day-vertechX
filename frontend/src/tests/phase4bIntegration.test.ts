@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { getLocalOperatorBridge } from '@/services/http/httpServices'
+import { ApiHttpError, classifyHttpStatus, getLocalOperatorBridge, httpExamLifecycle } from '@/services/http/httpServices'
 import { useAegisStore } from '@/stores/aegisStore'
 import { DEMO_USERS } from '@/mocks/fixtures/seedData'
 
-describe('Phase 4B integration readiness', () => {
+describe('Phase 4B & Live Backend Integration Readiness', () => {
   beforeEach(() => {
     useAegisStore.getState().resetDemoState()
   })
@@ -77,5 +77,30 @@ describe('Phase 4B integration readiness', () => {
     expect(afterSignOut.answers['Q001']).toBe(2)
     expect(afterSignOut.suspensionReason).toBe('Policy suspension')
     expect(useAegisStore.getState().answerQueue.getPendingCount(target.sessionId)).toBe(1)
+  })
+
+  it('classifies HTTP error statuses explicitly including 401/403/404/409/422/501/503 and exposes GhostForge + D047 routes', () => {
+    expect(classifyHttpStatus(401)).toBe('unauthorized')
+    expect(classifyHttpStatus(403)).toBe('forbidden')
+    expect(classifyHttpStatus(404)).toBe('not_found')
+    expect(classifyHttpStatus(409)).toBe('conflict')
+    expect(classifyHttpStatus(422)).toBe('validation_error')
+    expect(classifyHttpStatus(501)).toBe('not_implemented')
+    expect(classifyHttpStatus(503)).toBe('service_unavailable')
+
+    const timeoutErr = new ApiHttpError({
+      status: 408,
+      code: 'timeout',
+      detail: 'Aborted',
+      path: '/api/v1/exams/EX/papers:generate',
+      isTimeout: true,
+    })
+    expect(timeoutErr.isTimeout).toBe(true)
+
+    expect(typeof httpExamLifecycle.generatePapers).toBe('function')
+    expect(typeof httpExamLifecycle.getPaperAnalytics).toBe('function')
+    expect(typeof httpExamLifecycle.createIncident).toBe('function')
+    expect(typeof httpExamLifecycle.correlateIncident).toBe('function')
+    expect(typeof httpExamLifecycle.submitIncidentReview).toBe('function')
   })
 })

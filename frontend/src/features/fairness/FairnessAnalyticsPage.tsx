@@ -96,14 +96,14 @@ export function FairnessAnalyticsPage() {
           <CardContent className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={fairness.curves}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#253241" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#242427" />
                 <XAxis dataKey="theta" stroke="#94A3B8" fontSize={12} />
                 <YAxis stroke="#94A3B8" fontSize={12} domain={[0, 90]} />
-                <Tooltip contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#080809', borderColor: '#242427', fontSize: 12 }} />
                 <Legend />
-                <Line type="monotone" dataKey="minExpectedScore" name="Min Paper" stroke="#38BDF8" strokeWidth={2} isAnimationActive={false} />
-                <Line type="monotone" dataKey="meanExpectedScore" name="Mean" stroke="#FF6B2B" strokeWidth={2} isAnimationActive={false} />
-                <Line type="monotone" dataKey="maxExpectedScore" name="Max Paper" stroke="#F59E0B" strokeWidth={2} isAnimationActive={false} />
+                <Line type="monotone" dataKey="minExpectedScore" name="Min Paper" stroke="#FFD60A" strokeWidth={2} isAnimationActive={false} />
+                <Line type="monotone" dataKey="meanExpectedScore" name="Mean" stroke="#FFD60A" strokeWidth={2} isAnimationActive={false} />
+                <Line type="monotone" dataKey="maxExpectedScore" name="Max Paper" stroke="#FFD60A" strokeWidth={2} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -121,12 +121,12 @@ export function FairnessAnalyticsPage() {
           <CardContent className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={fairness.curves}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#253241" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#242427" />
                 <XAxis dataKey="theta" stroke="#94A3B8" fontSize={12} />
                 <YAxis stroke="#94A3B8" fontSize={12} domain={[0, 0.8]} />
-                <Tooltip contentStyle={{ backgroundColor: '#141D28', borderColor: '#253241', fontSize: 12 }} />
-                <ReferenceLine y={fairness.maxPermittedSpread} stroke="#EF4444" strokeDasharray="4 4" label={{ value: 'Max 0.50', fill: '#F87171', fontSize: 11 }} />
-                <Bar dataKey="spread" name="Observed Spread" fill="#FF6B2B" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#080809', borderColor: '#242427', fontSize: 12 }} />
+                <ReferenceLine y={fairness.maxPermittedSpread} stroke="#FFFFFF" strokeDasharray="4 4" label={{ value: 'Max 0.50', fill: '#FFFFFF', fontSize: 11 }} />
+                <Bar dataKey="spread" name="Observed Spread" fill="#FFD60A" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -134,18 +134,18 @@ export function FairnessAnalyticsPage() {
       </div>
 
       {fairness.constraintViolations.length > 0 && (
-        <Card className="border-[#EF4444]/40">
+        <Card className="border-[#FFFFFF]/40">
           <CardHeader>
-            <CardTitle className="text-[#F87171]">Constraint Violations Detected</CardTitle>
+            <CardTitle className="text-[#FFFFFF]">Constraint Violations Detected</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {fairness.constraintViolations.map((v, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between rounded-[6px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-[6px] border border-[#FFFFFF]/30 bg-[#FFFFFF]/10 px-3 py-2 text-xs"
               >
                 <div>
-                  <span className="font-mono-tech font-semibold text-[#F87171]">{v.paperId}</span>
+                  <span className="font-mono-tech font-semibold text-[#FFFFFF]">{v.paperId}</span>
                   <span className="ml-2 text-[var(--aegis-text-primary)]">{v.detail}</span>
                 </div>
                 <Badge tone="critical">{v.rule}</Badge>

@@ -1,32 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import {
-  Activity,
-  AlertTriangle,
-  Bell,
-  Building2,
-  CheckSquare,
-  Command,
-  Cpu,
-  FileSearch,
-  FlaskConical,
-  KeyRound,
-  LayoutDashboard,
-  Lock,
-  LogOut,
-  Menu,
-  PenTool,
-  Scale,
-  Settings,
-  Shield,
-  ShieldCheck,
-  Users,
-  X,
-} from 'lucide-react'
+import { Bell, ChevronDown, FlaskConical, LogOut, Search, Settings } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { StatusDot } from '@/components/shared/StatusDot'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { DemoControlDrawer } from '@/features/demo/DemoControlDrawer'
 import { cn } from '@/lib/cn'
@@ -38,40 +12,33 @@ import { useAegisStore } from '@/stores/aegisStore'
 interface NavItem {
   label: string
   path: string
-  icon: ReactNode
-  group: string
 }
 
 const ALL_NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', path: '/command', icon: <LayoutDashboard className="h-4 w-4" />, group: 'Operations' },
-  { label: 'Overview', path: '/security-ops', icon: <LayoutDashboard className="h-4 w-4" />, group: 'Investigation' },
-  { label: 'GhostTrace', path: '/ghosttrace', icon: <FileSearch className="h-4 w-4" />, group: 'Investigation' },
-  { label: 'GhostBrain', path: '/incidents?view=ghostbrain', icon: <Cpu className="h-4 w-4" />, group: 'Investigation' },
-  { label: 'Evidence Vault', path: '/ghosttrace?tab=evidence', icon: <ShieldCheck className="h-4 w-4" />, group: 'Investigation' },
-  { label: 'Incidents', path: '/incidents', icon: <AlertTriangle className="h-4 w-4" />, group: 'Investigation' },
-
-  { label: 'Audit Trail', path: '/audit', icon: <CheckSquare className="h-4 w-4" />, group: 'Security Assurance' },
-  { label: 'Compliance', path: '/compliance', icon: <CheckSquare className="h-4 w-4" />, group: 'Security Assurance' },
-  { label: 'Integrity Verification', path: '/audit?view=integrity', icon: <Shield className="h-4 w-4" />, group: 'Security Assurance' },
-
-  { label: 'System Health', path: '/diagnostics', icon: <Activity className="h-4 w-4" />, group: 'Infrastructure' },
-  { label: 'Connectivity', path: '/centres', icon: <Building2 className="h-4 w-4" />, group: 'Infrastructure' },
-  { label: 'Integrations', path: '/diagnostics?view=integrations', icon: <Cpu className="h-4 w-4" />, group: 'Infrastructure' },
-
-  { label: 'Generation', path: '/ghostforge', icon: <Cpu className="h-4 w-4" />, group: 'Operations' },
-  { label: 'Fairness', path: '/fairness', icon: <Scale className="h-4 w-4" />, group: 'Operations' },
-  { label: 'Centres', path: '/centres', icon: <Building2 className="h-4 w-4" />, group: 'Operations' },
-  { label: 'Release', path: '/release', icon: <Lock className="h-4 w-4" />, group: 'Security' },
-  { label: 'Pending Authorizations', path: '/trustee', icon: <KeyRound className="h-4 w-4" />, group: 'Security' },
-  { label: 'My Questions', path: '/setter', icon: <PenTool className="h-4 w-4" />, group: 'Authoring' },
-  { label: 'Users', path: '/admin/users', icon: <Users className="h-4 w-4" />, group: 'Governance' },
-  { label: 'Settings', path: '/settings', icon: <Settings className="h-4 w-4" />, group: 'System' },
+  { label: 'Overview', path: '/command' },
+  { label: 'Overview', path: '/security-ops' },
+  { label: 'Exams', path: '/ghostforge' },
+  { label: 'Fairness', path: '/fairness' },
+  { label: 'Paper Vault', path: '/centres' },
+  { label: 'Secure Release', path: '/release' },
+  { label: 'Authorizations', path: '/trustee' },
+  { label: 'My Questions', path: '/setter' },
+  { label: 'Investigations', path: '/ghosttrace' },
+  { label: 'GhostBrain', path: '/incidents' },
+  { label: 'Audit', path: '/audit' },
+  { label: 'Compliance', path: '/compliance' },
+  { label: 'System Health', path: '/diagnostics' },
+  { label: 'Users', path: '/admin/users' },
 ]
+
+function formatUtcHeader(date: Date): string {
+  const day = date.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })
+  const time = date.toISOString().slice(11, 19)
+  return `${day} · ${time} UTC`
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useAegisStore((s) => s.session)
-  const sidebarCollapsed = useAegisStore((s) => s.sidebarCollapsed)
-  const setSidebarCollapsed = useAegisStore((s) => s.setSidebarCollapsed)
   const incidents = useAegisStore((s) => s.incidents)
   const toasts = useAegisStore((s) => s.toasts)
   const dismissToast = useAegisStore((s) => s.dismissToast)
@@ -82,49 +49,32 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const runtime = getRuntimeConfig()
 
+  const [utcNow, setUtcNow] = useState(() => new Date())
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [cmdQuery, setCmdQuery] = useState('')
   const [demoOpen, setDemoOpen] = useState(false)
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setUtcNow(new Date()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
 
   const allowedNav = useMemo(() => {
     if (!session) return []
     return ALL_NAV_ITEMS.filter((item) => {
-      const basePath = item.path.split('?')[0]!
-      if (!canAccessRoute(session.user.role, basePath)) return false
-      if (session.user.role === 'security_ops') {
-        return ['Investigation', 'Security Assurance', 'Infrastructure', 'System'].includes(item.group)
-      }
-      if (item.group === 'Investigation' || item.group === 'Security Assurance') {
-        if (session.user.role !== 'exam_authority' && session.user.role !== 'super_admin' && session.user.role !== 'centre_admin') {
-          return false
-        }
-        return !item.path.includes('?') && item.path !== '/security-ops'
-      }
-      if (item.group === 'Infrastructure') {
-        return !item.path.includes('?') && session.user.role === 'super_admin' && item.path === '/diagnostics'
-      }
+      if (!canAccessRoute(session.user.role, item.path)) return false
+      if (item.path === '/security-ops' && session.user.role !== 'security_ops') return false
+      if (item.path === '/command' && session.user.role !== 'exam_authority') return false
       return true
     })
   }, [session])
 
-  const groupedNav = useMemo(() => {
-    const groups = new Map<string, NavItem[]>()
-    for (const item of allowedNav) {
-      const list = groups.get(item.group) ?? []
-      list.push(item)
-      groups.set(item.group, list)
-    }
-    return Array.from(groups.entries())
-  }, [allowedNav])
-
   const filteredCmdNav = useMemo(() => {
     const q = cmdQuery.trim().toLowerCase()
     if (!q) return allowedNav
-    return allowedNav.filter(
-      (i) => i.label.toLowerCase().includes(q) || i.group.toLowerCase().includes(q)
-    )
+    return allowedNav.filter((i) => i.label.toLowerCase().includes(q))
   }, [allowedNav, cmdQuery])
 
   useEffect(() => {
@@ -141,311 +91,246 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!session) return null
   const roleDef = ROLE_REGISTRY[session.user.role]
   const openIncidentsCount = incidents.filter((i) => i.status === 'open').length
-  const currentNav = allowedNav.find((n) => location.pathname.startsWith(n.path))
 
   async function handleLogout() {
+    setAccountMenuOpen(false)
     await getServices().auth.logout(session)
     navigate('/login', { replace: true })
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--aegis-bg-app)] text-[var(--aegis-text-primary)]">
-      {/* Mobile Backdrop */}
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/60 md:hidden"
-          onClick={() => setMobileNavOpen(false)}
-        />
-      )}
-
-      {/* Sidebar (mobile slide-over + desktop collapsible rail) */}
-      <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col border-r border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] transition-[width,transform] duration-150 md:static',
-          mobileNavOpen ? 'translate-x-0 w-60' : '-translate-x-full md:translate-x-0',
-          sidebarCollapsed ? 'md:w-16' : 'md:w-60'
-        )}
-      >
-        <div className="flex h-12 items-center justify-between border-b border-[var(--aegis-border)] px-3">
-          {(!sidebarCollapsed || mobileNavOpen) && (
-            <div className="flex items-center gap-2 overflow-hidden">
-              <Shield className="h-4 w-4 shrink-0 text-[#FF6B2B]" />
-              <span className="font-display truncate text-sm font-bold tracking-tight">
-                VerteX AEGIS
-              </span>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              if (mobileNavOpen) {
-                setMobileNavOpen(false)
-              } else {
-                setSidebarCollapsed(!sidebarCollapsed)
-              }
-            }}
-            aria-label="Toggle sidebar"
-            className="rounded-[5px] p-1.5 text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] hover:text-[var(--aegis-text-primary)] cursor-pointer"
-          >
-            {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
-        </div>
-
-        <nav className="flex-1 space-y-4 overflow-y-auto px-2 py-3" aria-label="Role navigation">
-          {groupedNav.map(([groupName, items]) => (
-            <div key={groupName} className="space-y-0.5">
-              {(!sidebarCollapsed || mobileNavOpen) && (
-                <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--aegis-text-muted)]">
-                  {groupName}
-                </p>
-              )}
-              {items.map((item) => {
-                const active =
-                  location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    title={item.label}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-[5px] border-l-2 px-2.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B2B]/60',
-                      active
-                        ? 'border-l-[#FF6B2B] bg-[#FF6B2B]/12 text-[#FF6B2B]'
-                        : 'border-l-transparent text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] hover:text-[var(--aegis-text-primary)]'
-                    )}
-                  >
-                    <span className="shrink-0">{item.icon}</span>
-                    {(!sidebarCollapsed || mobileNavOpen) && (
-                      <span className="truncate">{item.label}</span>
-                    )}
-                  </Link>
-                )
-              })}
-            </div>
-          ))}
-        </nav>
-
-        <div className="border-t border-[var(--aegis-border)] p-2.5 text-[11px]">
-          {!sidebarCollapsed || mobileNavOpen ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--aegis-text-muted)]">Role</span>
-                <Badge tone="accent">{roleDef.shortLabel}</Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--aegis-text-muted)]">Provider</span>
-                <span className="font-mono-tech text-[var(--aegis-text-secondary)]">
-                  {runtime.dataMode.toUpperCase()}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="flex justify-center">
-              <StatusDot tone="accent" />
-            </div>
-          )}
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar */}
-        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-3 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open navigation menu"
-              className="rounded-[5px] p-1.5 text-[var(--aegis-text-secondary)] hover:bg-[var(--aegis-bg-elevated)] md:hidden cursor-pointer"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <span className="hidden text-[var(--aegis-text-muted)] sm:inline">AEGIS</span>
-            <span className="hidden text-[var(--aegis-text-muted)] sm:inline">/</span>
-            <span className="truncate font-medium text-[var(--aegis-text-primary)]">
-              {currentNav?.label ?? 'Workspace'}
+    <div className="min-h-screen bg-black text-white">
+      {/* Row 1 + Row 2 Horizontal Top Navigation */}
+      <header className="sticky top-0 z-30 border-b border-white/15 bg-black/95 backdrop-blur-md">
+        {/* Row 1: Brand + Context + Time + User Menu */}
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 shrink items-center gap-3">
+            <Link to={roleDef.landingRoute} className="font-condensed truncate text-sm font-bold tracking-[0.1em] uppercase whitespace-nowrap sm:text-lg sm:tracking-[0.12em]">
+              <span className="text-white">VERTEX</span>
+              <span className="mx-1 text-[#A1A1AA] sm:mx-1.5">/</span>
+              <span className="text-[#FFD60A]">AEGIS</span>
+            </Link>
+            <span className="hidden h-4 w-px bg-white/25 sm:inline-block" aria-hidden="true" />
+            <span className="hidden font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#A1A1AA] md:inline">
+              EXAMINATION SECURITY PLATFORM
             </span>
-            <Badge tone="warning" mono className="hidden lg:inline-flex">
-              DEV · {runtime.dataMode.toUpperCase()} MODE
-            </Badge>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Button
-              size="xs"
-              variant="outline"
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <span className="hidden font-mono-tech text-xs text-[#E3E5E8] lg:inline">
+              {formatUtcHeader(utcNow)}
+            </span>
+
+            <span className="hidden border border-[#FFD60A]/60 px-2 py-0.5 font-mono-tech text-[10px] uppercase tracking-[0.08em] text-[#FFD60A] sm:inline">
+              {runtime.dataMode === 'live' ? 'LIVE' : 'MOCK'}
+            </span>
+
+            <button
+              type="button"
               onClick={() => setCmdOpen(true)}
-              className="hidden md:inline-flex"
+              aria-label="Open command search"
+              className="hidden items-center gap-1.5 rounded-[8px] border border-white/20 bg-[#080809] px-2.5 py-1 text-xs text-[#A1A1AA] hover:border-white/40 hover:text-white xl:inline-flex cursor-pointer"
             >
-              <Command className="h-3 w-3" />
-              <span>Search</span>
-              <kbd className="font-mono-tech ml-1 rounded bg-[var(--aegis-bg-elevated)] px-1 text-[10px]">
-                Ctrl+K
-              </kbd>
-            </Button>
+              <Search className="h-3.5 w-3.5" />
+              <kbd className="font-mono-tech text-[10px]">⌘K</kbd>
+            </button>
 
-            <Button size="xs" variant="outline" onClick={() => setDemoOpen(true)}>
-              <FlaskConical className="h-3.5 w-3.5 text-[#F59E0B]" />
+            <button
+              type="button"
+              onClick={() => setDemoOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 bg-[#080809] px-2.5 py-1 text-xs text-[#E3E5E8] hover:border-white/40 hover:text-white cursor-pointer"
+            >
+              <FlaskConical className="h-3.5 w-3.5 text-[#FFD60A]" />
               <span className="hidden sm:inline">Demo Panel</span>
-            </Button>
+            </button>
 
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => setNotifOpen((v) => !v)}
-              aria-label="Notification centre"
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              aria-label="Notifications"
+              className="relative inline-flex items-center gap-1 rounded-[8px] border border-white/20 bg-[#080809] px-2.5 py-1 text-xs text-[#E3E5E8] hover:border-white/40 cursor-pointer"
             >
               <Bell className="h-3.5 w-3.5" />
               {(notifications.length > 0 || openIncidentsCount > 0) && (
-                <span className="font-mono-tech rounded-full bg-[#FF6B2B]/20 px-1.5 text-[10px] text-[#FF6B2B]">
+                <span className="font-mono-tech text-[10px] font-semibold text-[#FFD60A]">
                   {notifications.length + openIncidentsCount}
                 </span>
               )}
-            </Button>
+            </button>
 
-            <div className="flex items-center gap-2 border-l border-[var(--border)] pl-2">
-              <div className="hidden text-right leading-tight sm:block">
-                <p className="text-xs font-medium text-[var(--aegis-text-primary)]">
-                  {session.user.displayName}
-                </p>
-                <p className="font-mono-tech text-[10px] text-[var(--aegis-text-muted)]">
-                  {session.sessionId}
-                </p>
-              </div>
-              <Button size="xs" variant="ghost" onClick={handleLogout} title="Sign out" aria-label="Sign out">
-                <LogOut className="h-3.5 w-3.5" />
-              </Button>
+            {/* Account Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((o) => !o)}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 bg-[#080809] px-2.5 py-1 text-xs text-white hover:border-white/40 cursor-pointer"
+              >
+                <span className="hidden font-mono-tech text-[#A1A1AA] md:inline">
+                  {roleDef.shortLabel} ·
+                </span>
+                <span className="max-w-[84px] truncate font-medium sm:max-w-[140px]">{session.user.displayName}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-[#A1A1AA]" />
+              </button>
+
+              {accountMenuOpen && (
+                <div className="glass-panel absolute right-0 mt-2 w-52 p-2 z-50">
+                  <div className="border-b border-white/15 px-2.5 pb-2 mb-1.5 text-xs">
+                    <p className="font-semibold text-white truncate">{session.user.displayName}</p>
+                    <p className="font-mono-tech text-[11px] text-[#A1A1AA]">{session.user.username}</p>
+                  </div>
+                  <Link
+                    to="/settings"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-xs text-[#E3E5E8] hover:bg-white/10"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    Settings
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    aria-label="Sign out"
+                    className="mt-0.5 flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs text-white hover:bg-white/10 cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5 text-[#FFD60A]" />
+                    Sign Out
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        </header>
+        </div>
 
-        {/* Page Body */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
-      </div>
+        {/* Row 2: Role-Specific Horizontal Navigation with 3px Yellow Active Underline */}
+        <nav
+          aria-label="Role navigation"
+          className="mx-auto flex max-w-[1600px] items-center gap-6 overflow-x-auto border-t border-white/10 px-4 sm:px-6"
+        >
+          {allowedNav.map((item) => {
+            const active =
+              location.pathname === item.path ||
+              (item.path !== '/command' &&
+                item.path !== '/security-ops' &&
+                location.pathname.startsWith(item.path))
+            return (
+              <Link
+                key={`${item.path}:${item.label}`}
+                to={item.path}
+                className={cn(
+                  'whitespace-nowrap border-b-[3px] py-3 text-sm font-medium transition-colors',
+                  active
+                    ? 'border-[#FFD60A] text-white'
+                    : 'border-transparent text-[#A1A1AA] hover:text-white'
+                )}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+      </header>
 
-      {/* Command Palette */}
+      {/* Main Workspace */}
+      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+        {children}
+      </main>
+
+      {/* Subtle Transient Toast */}
+      {toasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="fixed bottom-4 right-4 z-40 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+        >
+          {toasts.slice(-1).map((t) => (
+            <div
+              key={t.id}
+              className="glass-panel flex items-start justify-between gap-2 px-4 py-3 text-xs"
+            >
+              <div>
+                <p className="font-semibold text-white">{t.title}</p>
+                {t.description && <p className="mt-0.5 text-[#A1A1AA]">{t.description}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => dismissToast(t.id)}
+                className="text-xs text-[#A1A1AA] hover:text-white cursor-pointer"
+                aria-label="Dismiss notification"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Command Search Modal */}
       <Modal
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
-        title="AEGIS Command Palette"
-        subtitle="Jump to any route authorized for your active role."
-        size="md"
+        title="Command Navigation"
+        subtitle={`Permitted routes for ${roleDef.label}`}
       >
         <div className="space-y-3">
-          <Input
-            autoFocus
+          <input
+            type="text"
             value={cmdQuery}
             onChange={(e) => setCmdQuery(e.target.value)}
-            placeholder="Type workspace or tool name..."
+            placeholder="Filter accessible views..."
+            className="h-10 w-full rounded-[8px] border border-white/25 bg-[#080809] px-3 text-sm text-white focus:border-[#FFD60A] focus:outline-none"
           />
           <div className="max-h-72 space-y-1 overflow-y-auto">
             {filteredCmdNav.map((item) => (
               <button
-                key={item.path}
+                key={`${item.path}:${item.label}`}
                 type="button"
                 onClick={() => {
                   navigate(item.path)
                   setCmdOpen(false)
                   setCmdQuery('')
                 }}
-                className="flex w-full items-center justify-between rounded-[6px] px-3 py-2 text-left text-xs hover:bg-[var(--aegis-bg-elevated)] cursor-pointer"
+                className="flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-sm text-white hover:bg-white/10 cursor-pointer"
               >
-                <span className="flex items-center gap-2.5 font-medium text-[var(--aegis-text-primary)]">
-                  {item.icon}
-                  {item.label}
-                </span>
-                <span className="font-mono-tech text-[10px] text-[var(--aegis-text-muted)]">
-                  {item.group}
-                </span>
+                <span>{item.label}</span>
+                <span className="font-mono-tech text-xs text-[#A1A1AA]">{item.path}</span>
               </button>
             ))}
           </div>
         </div>
       </Modal>
 
-      {/* Demo Control Drawer */}
-      <DemoControlDrawer open={demoOpen} onClose={() => setDemoOpen(false)} />
-
-      {/* Notification Centre Popover */}
-      {notifOpen && (
-        <div
-          role="region"
-          aria-label="Notification centre"
-          className="fixed top-13 right-4 z-50 w-80 rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] p-3 shadow-xl"
-        >
-          <div className="mb-2 flex items-center justify-between border-b border-[var(--aegis-border)] pb-2">
-            <span className="text-xs font-semibold">Notification Centre</span>
-            <div className="flex items-center gap-2">
-              {notifications.length > 0 && (
-                <button
-                  type="button"
-                  onClick={clearNotifications}
-                  className="text-[11px] text-[#38BDF8] hover:underline cursor-pointer"
-                >
-                  Clear
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setNotifOpen(false)}
-                aria-label="Close notification centre"
-                className="text-[var(--aegis-text-muted)] hover:text-[var(--aegis-text-primary)] cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-          <div className="max-h-64 space-y-1.5 overflow-y-auto text-xs">
-            {notifications.length === 0 ? (
-              <p className="py-4 text-center text-[var(--aegis-text-muted)]">No recent notifications.</p>
-            ) : (
-              notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] px-2.5 py-2"
-                >
-                  <p className="font-medium text-[var(--aegis-text-primary)]">{n.title}</p>
-                  {n.description && (
-                    <p className="mt-0.5 text-[11px] text-[var(--aegis-text-secondary)]">
-                      {n.description}
-                    </p>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Transient Non-Blocking Toast */}
-      {toasts.length > 0 && (
-        <div className="pointer-events-none fixed top-14 left-1/2 z-50 flex w-80 -translate-x-1/2 flex-col gap-1.5">
-          {toasts.map((t) => (
-            <div
-              key={t.id}
-              className="pointer-events-auto flex items-start justify-between gap-2 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)]/95 px-3 py-2 text-xs shadow-lg backdrop-blur-xs"
+      {/* Notification Inbox */}
+      <Modal
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        title="Notification Inbox"
+        subtitle={`${notifications.length} event(s) in current session`}
+      >
+        <div className="space-y-2.5 text-xs">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={clearNotifications}
+              className="font-mono-tech text-xs text-[#FFD60A] hover:underline cursor-pointer"
             >
-              <div>
-                <p className="font-semibold text-[var(--aegis-text-primary)]">{t.title}</p>
-                {t.description && (
-                  <p className="mt-0.5 text-[11px] text-[var(--aegis-text-secondary)]">
-                    {t.description}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissToast(t.id)}
-                aria-label="Dismiss notification"
-                className="text-[var(--aegis-text-muted)] hover:text-[var(--aegis-text-primary)] cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              Clear inbox
+            </button>
+          </div>
+          {notifications.length === 0 ? (
+            <p className="text-[#A1A1AA]">No session notifications recorded yet.</p>
+          ) : (
+            <div className="max-h-72 space-y-2 overflow-y-auto">
+              {notifications.map((n) => (
+                <div key={n.id} className="rounded-[8px] border border-white/15 bg-[#080809] p-3">
+                  <p className="font-semibold text-white">{n.title}</p>
+                  {n.description && <p className="mt-0.5 text-[#A1A1AA]">{n.description}</p>}
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
-      )}
+      </Modal>
+
+      <DemoControlDrawer open={demoOpen} onClose={() => setDemoOpen(false)} />
     </div>
   )
 }

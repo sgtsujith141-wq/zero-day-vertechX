@@ -78,23 +78,23 @@ export function GhostOpticsSurface({
               patternTransform={`translate(${phase}, ${Math.floor(phase / 2)}) scale(${patternScale})`}
             >
               {/* Orthogonal fine engineering grid */}
-              <path d="M 36 0 L 36 72 M 0 36 L 72 36" fill="none" stroke="#38BDF8" strokeWidth={strokeW * 0.7} />
+              <path d="M 36 0 L 36 72 M 0 36 L 72 36" fill="none" stroke="#FFD60A" strokeWidth={strokeW * 0.7} />
               {/* Intertwined guilloché sine waves */}
               <path
                 d="M 0 18 Q 18 2 36 18 T 72 18 M 0 54 Q 18 38 36 54 T 72 54"
                 fill="none"
-                stroke="#FF6B2B"
+                stroke="#FFD60A"
                 strokeWidth={strokeW}
               />
               <path
                 d="M 0 18 Q 18 34 36 18 T 72 18 M 0 54 Q 18 70 36 54 T 72 54"
                 fill="none"
-                stroke="#38BDF8"
+                stroke="#FFD60A"
                 strokeWidth={strokeW * 0.85}
               />
               {/* Concentric rosette guides */}
-              <ellipse cx="36" cy="36" rx="16" ry="10" fill="none" stroke="#FF6B2B" strokeWidth="0.45" />
-              <ellipse cx="36" cy="36" rx="10" ry="16" fill="none" stroke="#38BDF8" strokeWidth="0.45" />
+              <ellipse cx="36" cy="36" rx="16" ry="10" fill="none" stroke="#FFD60A" strokeWidth="0.45" />
+              <ellipse cx="36" cy="36" rx="10" ry="16" fill="none" stroke="#FFD60A" strokeWidth="0.45" />
             </pattern>
           </defs>
           <rect width="100%" height="100%" fill={`url(#guilloche-${safeId}-${mode})`} />
@@ -108,7 +108,7 @@ export function GhostOpticsSurface({
           className="pointer-events-none absolute inset-0 opacity-[0.055]"
           style={{
             backgroundImage:
-              'repeating-linear-gradient(135deg, #FF6B2B 0px, #FF6B2B 1px, transparent 1px, transparent 12px)',
+              'repeating-linear-gradient(135deg, #FFD60A 0px, #FFD60A 1px, transparent 1px, transparent 12px)',
           }}
         />
       )}

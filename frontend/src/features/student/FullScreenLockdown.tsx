@@ -22,10 +22,10 @@ export function FullScreenLockdown({
       data-testid="ghostkill-lockdown"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0C0C0D] p-6 text-[#F3F3F4]"
     >
-      <div className="w-full max-w-xl rounded-[10px] border border-[#E9AA52]/40 bg-[#111113] p-6 shadow-2xl space-y-5">
+      <div className="w-full max-w-xl rounded-[10px] border border-[#FFD60A]/40 bg-[#111113] p-6 shadow-2xl space-y-5">
         <div className="flex items-start justify-between gap-4 border-b border-[#242427] pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#E9AA52]/40 bg-[#E9AA52]/12 text-[#E9AA52]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#FFD60A]/40 bg-[#FFD60A]/12 text-[#FFD60A]">
               <Lock className="h-5 w-5" />
             </div>
             <div>
@@ -47,19 +47,19 @@ export function FullScreenLockdown({
           </div>
           <div className="rounded-[6px] border border-[#242427] bg-[#171719] p-3">
             <span className="text-[#8B8B94]">Operation Queue State</span>
-            <p className="mt-1 font-mono-tech font-semibold text-[#4CAF80]">
+            <p className="mt-1 font-mono-tech font-semibold text-[#FFD60A]">
               {answeredCount} Operation(s) Preserved
             </p>
           </div>
           <div className="rounded-[6px] border border-[#242427] bg-[#171719] p-3">
             <span className="text-[#8B8B94]">Incident Reference</span>
-            <p className="mt-1 font-mono-tech font-semibold text-[#FF6B2B]">
+            <p className="mt-1 font-mono-tech font-semibold text-[#FFD60A]">
               {incidentId ?? 'INC-PENDING'}
             </p>
           </div>
           <div className="rounded-[6px] border border-[#242427] bg-[#171719] p-3">
             <span className="text-[#8B8B94]">Authorization Status</span>
-            <p className="mt-1 font-semibold text-[#E9AA52]">Awaiting Authorized Recovery</p>
+            <p className="mt-1 font-semibold text-[#FFD60A]">Awaiting Authorized Recovery</p>
           </div>
         </div>
 
@@ -72,7 +72,7 @@ export function FullScreenLockdown({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#242427] pt-4 text-xs">
           <span className="inline-flex items-center gap-1.5 text-[#8B8B94]">
-            <ShieldAlert className="h-4 w-4 text-[#E9AA52]" />
+            <ShieldAlert className="h-4 w-4 text-[#FFD60A]" />
             Requires trusted backend recovery authorization.
           </span>
           <div className="flex items-center gap-2">

@@ -176,7 +176,7 @@ export function PaperSetterPage() {
             <div>
               <label className="mb-1 block text-xs text-[var(--aegis-text-secondary)]">Question Stem (Synthetic Only)</label>
               <Textarea rows={2} {...register('stem')} placeholder="Enter synthetic technical question..." />
-              {errors.stem && <p className="mt-1 text-xs text-[#F87171]">{errors.stem.message}</p>}
+              {errors.stem && <p className="mt-1 text-xs text-[#FFFFFF]">{errors.stem.message}</p>}
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">

@@ -126,7 +126,7 @@ export function CentreMonitoringPage() {
               </div>
               <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
                 <span className="text-[var(--aegis-text-muted)]">Blind Selection Status</span>
-                <p className="mt-0.5 font-semibold text-[#4ADE80]">Frozen (Leaf Verified)</p>
+                <p className="mt-0.5 font-semibold text-[#FFD60A]">Frozen (Leaf Verified)</p>
               </div>
               <div className="rounded border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-2.5">
                 <span className="text-[var(--aegis-text-muted)]">Offline Release Status</span>
@@ -170,10 +170,10 @@ export function CentreMonitoringPage() {
                   onClick={() => setSelectedCentre(c)}
                   className={`h-5 rounded-[3px] border text-[9px] font-mono-tech cursor-pointer ${
                     c.incidentCount > 0
-                      ? 'border-[#EF4444]/60 bg-[#EF4444]/25 text-[#F87171]'
+                      ? 'border-[#FFFFFF]/60 bg-[#FFFFFF]/25 text-[#FFFFFF]'
                       : c.connectivity === 'offline'
                         ? 'border-[#64748B]/40 bg-[#64748B]/20 text-[#94A3B8]'
-                        : 'border-[#22C55E]/40 bg-[#22C55E]/15 text-[#4ADE80]'
+                        : 'border-[#FFD60A]/40 bg-[#FFD60A]/15 text-[#FFD60A]'
                   }`}
                 >
                   {c.centreId.slice(-2)}

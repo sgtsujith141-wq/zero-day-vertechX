@@ -94,7 +94,7 @@ export function TrusteeQuorumPage() {
       </div>
 
       {myApproval && (
-        <Card className="border-[#FF6B2B]/30">
+        <Card className="border-[#FFD60A]/30">
           <CardHeader>
             <div>
               <CardTitle>
@@ -167,9 +167,9 @@ export function TrusteeQuorumPage() {
                   key={a.trusteeId}
                   className={`rounded-[6px] border p-2.5 text-center text-xs ${
                     a.decision === 'approve'
-                      ? 'border-[#22C55E]/50 bg-[#22C55E]/10'
+                      ? 'border-[#FFD60A]/50 bg-[#FFD60A]/10'
                       : a.decision === 'reject'
-                        ? 'border-[#EF4444]/50 bg-[#EF4444]/10'
+                        ? 'border-[#FFFFFF]/50 bg-[#FFFFFF]/10'
                         : 'border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)]'
                   }`}
                 >

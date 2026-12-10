@@ -86,7 +86,7 @@ export function GhostIdWorkspace({
         <CardHeader>
           <div>
             <CardTitle className="flex items-center gap-2">
-              <IdCard className="h-4 w-4 text-[#FF6B2B]" />
+              <IdCard className="h-4 w-4 text-[#FFD60A]" />
               <span>Synthetic Identity Reference &amp; OTP Verification</span>
             </CardTitle>
             <CardDescription>
@@ -127,7 +127,7 @@ export function GhostIdWorkspace({
                 </Button>
               </div>
               {issuedDemoOtp && (
-                <p className="font-mono-tech text-[11px] text-[#FF6B2B]">
+                <p className="font-mono-tech text-[11px] text-[#FFD60A]">
                   Dev-only Demo OTP issued: {issuedDemoOtp}
                 </p>
               )}
@@ -142,8 +142,8 @@ export function GhostIdWorkspace({
             <div
               className={`flex items-start gap-2 rounded-[6px] border p-3 text-xs ${
                 aadhaarResult.ok
-                  ? 'border-[#4CAF80]/40 bg-[#4CAF80]/10 text-[#4CAF80]'
-                  : 'border-[#EF6262]/40 bg-[#EF6262]/10 text-[#EF6262]'
+                  ? 'border-[#FFD60A]/40 bg-[#FFD60A]/10 text-[#FFD60A]'
+                  : 'border-[#FFFFFF]/40 bg-[#FFFFFF]/10 text-[#FFFFFF]'
               }`}
             >
               {aadhaarResult.ok ? (

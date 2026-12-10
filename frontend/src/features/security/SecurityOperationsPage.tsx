@@ -57,7 +57,7 @@ export function SecurityOperationsPage() {
             {openIncidents.length}
           </p>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            GhostBrain API: Pending (501)
+            GhostBrain D047 · Advisory (executed: false)
           </p>
         </div>
         <div className="px-4 py-3">
@@ -94,7 +94,7 @@ export function SecurityOperationsPage() {
           <div className="grid gap-3 md:grid-cols-3">
             <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <FileSearch className="h-4 w-4 text-[#FF6B2B]" />
+                <FileSearch className="h-4 w-4 text-[#FFD60A]" />
                 Investigation
               </div>
               <p className="text-xs text-[var(--text-muted)]">
@@ -112,7 +112,7 @@ export function SecurityOperationsPage() {
 
             <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheck className="h-4 w-4 text-[#FF6B2B]" />
+                <ShieldCheck className="h-4 w-4 text-[#FFD60A]" />
                 Security Assurance
               </div>
               <p className="text-xs text-[var(--text-muted)]">
@@ -130,7 +130,7 @@ export function SecurityOperationsPage() {
 
             <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <Activity className="h-4 w-4 text-[#FF6B2B]" />
+                <Activity className="h-4 w-4 text-[#FFD60A]" />
                 Infrastructure
               </div>
               <p className="text-xs text-[var(--text-muted)]">
@@ -192,7 +192,7 @@ export function SecurityOperationsPage() {
               </p>
               {openIncidents.slice(0, 3).map((inc) => (
                 <div key={inc.incidentId} className="mb-2 flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E9AA52]" />
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FFD60A]" />
                   <div>
                     <p className="font-mono-tech text-[11px]">{inc.incidentId}</p>
                     <p className="text-[11px] text-[var(--text-muted)]">

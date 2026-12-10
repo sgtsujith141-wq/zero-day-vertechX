@@ -2,22 +2,14 @@ import type { HTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        'rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)]',
-        className
-      )}
-      {...props}
-    />
-  )
+  return <div className={cn('glass-panel', className)} {...props} />
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-[var(--aegis-border)] px-4 py-3',
+        'flex items-center justify-between gap-3 border-b border-white/15 px-5 py-4',
         className
       )}
       {...props}
@@ -28,18 +20,16 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('text-sm font-semibold tracking-tight text-[var(--aegis-text-primary)]', className)}
+      className={cn('font-condensed text-base font-semibold tracking-tight text-white', className)}
       {...props}
     />
   )
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <p className={cn('text-xs text-[var(--aegis-text-secondary)]', className)} {...props} />
-  )
+  return <p className={cn('text-xs text-[#A1A1AA]', className)} {...props} />
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('p-4', className)} {...props} />
+  return <div className={cn('p-5', className)} {...props} />
 }

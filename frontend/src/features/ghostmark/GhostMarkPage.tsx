@@ -38,7 +38,7 @@ export function GhostMarkPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-[#FF6B2B]" />
+              <Shield className="h-4 w-4 text-[#FFD60A]" />
               Watermark Payload Generator
             </CardTitle>
           </CardHeader>
@@ -49,7 +49,7 @@ export function GhostMarkPage() {
               <Input value={sessionId} onChange={(e) => setSessionId(e.target.value)} placeholder="Session ID" />
             </div>
             <div className="rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3 font-mono-tech">
-              <p>Token: <strong className="text-[#FF6B2B]">{payload.token}</strong></p>
+              <p>Token: <strong className="text-[#FFD60A]">{payload.token}</strong></p>
               <p className="mt-1 text-[11px] text-[var(--aegis-text-muted)]">
                 Signature Status: {payload.signatureStatus}
               </p>
@@ -89,7 +89,7 @@ export function GhostMarkPage() {
             {verification && (
               <div className="rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-3 space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className={`h-4 w-4 ${verification.validFormat ? 'text-[#22C55E]' : 'text-[#EF4444]'}`} />
+                  <CheckCircle2 className={`h-4 w-4 ${verification.validFormat ? 'text-[#FFD60A]' : 'text-[#FFFFFF]'}`} />
                   <Badge tone={verification.validFormat ? 'success' : 'critical'}>
                     {verification.validFormat ? 'Valid Demo Format' : 'Invalid Format'}
                   </Badge>

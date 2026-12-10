@@ -10,25 +10,98 @@ import type {
 } from '@/types/generated/backendSchemas'
 import { fromBackendFairnessReport, toBackendTrusteeApproval } from '@/types/mappers/contractMappers'
 
+export type ApiErrorCode =
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'validation_error'
+  | 'not_implemented'
+  | 'service_unavailable'
+  | 'timeout'
+  | 'http_error'
+
+export class ApiHttpError extends Error {
+  readonly status: number
+  readonly code: ApiErrorCode
+  readonly detail: string
+  readonly path: string
+  readonly isTimeout: boolean
+
+  constructor(params: { status: number; code: ApiErrorCode; detail: string; path: string; isTimeout?: boolean }) {
+    super(`HTTP ${params.status} (${params.code}) at ${params.path}: ${params.detail}`)
+    this.name = 'ApiHttpError'
+    this.status = params.status
+    this.code = params.code
+    this.detail = params.detail
+    this.path = params.path
+    this.isTimeout = Boolean(params.isTimeout)
+  }
+}
+
+export function classifyHttpStatus(status: number): ApiErrorCode {
+  switch (status) {
+    case 401:
+      return 'unauthorized'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'not_found'
+    case 409:
+      return 'conflict'
+    case 422:
+      return 'validation_error'
+    case 501:
+      return 'not_implemented'
+    case 503:
+      return 'service_unavailable'
+    default:
+      return 'http_error'
+  }
+}
+
 /**
  * Live HTTP adapter aligned with docs/API_CONTRACTS.md & docs/FORENSIC_INTEGRATION.md.
  * Never silently falls back to mock data when VITE_DATA_MODE=live.
  */
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const { apiBaseUrl } = getRuntimeConfig()
-  const res = await fetch(`${apiBaseUrl}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  })
-  if (res.status === 501) {
-    throw new Error(`HTTP 501 Not Implemented: ${path} is pending M3 integration.`)
+  let res: Response
+  try {
+    res = await fetch(`${apiBaseUrl}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+    })
+  } catch (err) {
+    const isAbort = err instanceof DOMException && err.name === 'AbortError'
+    if (isAbort || (err instanceof Error && err.name === 'AbortError')) {
+      throw new ApiHttpError({
+        status: 408,
+        code: 'timeout',
+        detail: 'Request timed out or was cancelled; verify server job state before retrying.',
+        path,
+        isTimeout: true,
+      })
+    }
+    throw err
   }
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
-    throw new Error(`HTTP ${res.status}: ${text || res.statusText}`)
+    const code = classifyHttpStatus(res.status)
+    const detail =
+      res.status === 501
+        ? `${path} is pending integration (${text || 'Not Implemented'}).`
+        : res.status === 409
+          ? text || 'Duplicate or conflicting state transition rejected by backend.'
+          : res.status === 403
+            ? text || 'Insufficient authorization or missing scoped forensic grant.'
+            : res.status === 401
+              ? text || 'Authentication token missing or expired.'
+              : text || res.statusText
+    throw new ApiHttpError({ status: res.status, code, detail, path })
   }
   return (await res.json()) as T
 }
@@ -278,6 +351,135 @@ export const httpExamLifecycle = {
     apiFetch(`/api/v1/exams/${examId}/papers:synthetic`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  generatePapers: (
+    examId: string,
+    body: { seed: number; question_count?: number; paper_count?: number; centre_count?: number },
+    bearerToken: string,
+    signal?: AbortSignal
+  ) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/papers:generate`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
+      signal,
+    }),
+  getPaperAnalytics: (examId = DEFAULT_EXAM_ID, bearerToken?: string) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/analytics/papers`, {
+      headers: bearerToken ? { Authorization: `Bearer ${bearerToken}` } : undefined,
+    }),
+  createIncident: (
+    examId: string,
+    body: { dedup_key: string; summary: string },
+    bearerToken: string
+  ) =>
+    apiFetch<{ incident_id: string; exam_id: string; created: boolean }>(
+      `/api/v1/exams/${examId}/incidents`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${bearerToken}` },
+        body: JSON.stringify(body),
+      }
+    ),
+  listIncidents: (examId: string, bearerToken?: string) =>
+    apiFetch<{
+      exam_id: string
+      incidents: Array<{
+        incident_id: string
+        kind: string
+        summary: string
+        created_by: string
+        created_at: string
+      }>
+    }>(`/api/v1/exams/${examId}/incidents`, {
+      headers: bearerToken ? { Authorization: `Bearer ${bearerToken}` } : undefined,
+    }),
+  getIncident: (examId: string, incidentId: string, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/incidents/${incidentId}`, {
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  correlateIncident: (
+    examId: string,
+    incidentId: string,
+    body: { evidence_id: string },
+    bearerToken: string,
+    forensicGrant?: string
+  ) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/incidents/${incidentId}/correlate`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${bearerToken}`,
+        ...(forensicGrant ? { 'X-Forensic-Grant': forensicGrant } : {}),
+      },
+      body: JSON.stringify(body),
+    }),
+  postSecurityEvent: (
+    examId: string,
+    body: {
+      event_id: string
+      category: string
+      source_event_id: string
+      observed_at: string
+      incident_id?: string
+      actor_ref?: string
+      centre_id?: string
+      paper_id?: string
+      session_id?: string
+      device_ref?: string
+      payload?: Record<string, unknown>
+    },
+    bearerToken: string
+  ) =>
+    apiFetch<{
+      status: string
+      incident_id: string
+      event_id: string
+      provenance: string
+      persisted: boolean
+      executed: false
+    }>(`/api/v1/exams/${examId}/security-events`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
+    }),
+  getIncidentTimeline: (examId: string, incidentId: string, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>(`/api/v1/exams/${examId}/incidents/${incidentId}/timeline`, {
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    }),
+  getIncidentAssessments: (examId: string, incidentId: string, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>(
+      `/api/v1/exams/${examId}/incidents/${incidentId}/assessments`,
+      { headers: { Authorization: `Bearer ${bearerToken}` } }
+    ),
+  getIncidentHypotheses: (examId: string, incidentId: string, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>(
+      `/api/v1/exams/${examId}/incidents/${incidentId}/hypotheses`,
+      { headers: { Authorization: `Bearer ${bearerToken}` } }
+    ),
+  getIncidentRecommendations: (examId: string, incidentId: string, bearerToken: string) =>
+    apiFetch<Record<string, unknown>>(
+      `/api/v1/exams/${examId}/incidents/${incidentId}/recommendations`,
+      { headers: { Authorization: `Bearer ${bearerToken}` } }
+    ),
+  submitIncidentReview: (
+    examId: string,
+    incidentId: string,
+    body: {
+      decision: 'accepted' | 'rejected' | 'needs_more_evidence'
+      idempotency_key: string
+      comment?: string
+    },
+    bearerToken: string
+  ) =>
+    apiFetch<{
+      incident_id: string
+      sequence: number
+      created: boolean
+      executed: false
+    }>(`/api/v1/exams/${examId}/incidents/${incidentId}/reviews`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      body: JSON.stringify(body),
     }),
   allocateGroups: (examId: string, bearerToken: string) =>
     apiFetch(`/api/v1/exams/${examId}/allocation`, {

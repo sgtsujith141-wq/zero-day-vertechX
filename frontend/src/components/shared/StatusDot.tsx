@@ -3,12 +3,12 @@ import { cn } from '@/lib/cn'
 export type StatusTone = 'success' | 'warning' | 'critical' | 'intel' | 'accent' | 'neutral'
 
 const dotColors: Record<StatusTone, string> = {
-  success: 'bg-[#22C55E]',
-  warning: 'bg-[#F59E0B]',
-  critical: 'bg-[#EF4444]',
-  intel: 'bg-[#38BDF8]',
-  accent: 'bg-[#FF6B2B]',
-  neutral: 'bg-[#64748B]',
+  success: 'bg-[#FFD60A]',
+  warning: 'bg-white',
+  critical: 'bg-white ring-1 ring-[#FFD60A]',
+  intel: 'bg-[#E3E5E8]',
+  accent: 'bg-[#FFD60A]',
+  neutral: 'bg-[#66666C]',
 }
 
 export function StatusDot({
@@ -35,7 +35,7 @@ export function StatusDot({
         )}
         <span className={cn('relative inline-flex h-2 w-2 rounded-full', dotColors[tone])} />
       </span>
-      {label && <span className="text-[var(--aegis-text-secondary)]">{label}</span>}
+      {label && <span className="text-[#E3E5E8]">{label}</span>}
     </span>
   )
 }

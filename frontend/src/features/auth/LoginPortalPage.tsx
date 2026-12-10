@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Lock,
   RefreshCw,
-  Shield,
   Users,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -172,25 +171,23 @@ export function LoginPortalPage() {
   const progressIndex = step === 'identifier' ? 1 : step === 'credential' ? 2 : 3
 
   return (
-    <div className="aegis-tech-grid relative flex min-h-screen flex-col justify-between bg-[var(--aegis-bg-app)] px-4 py-6">
-      {/* Top status bar */}
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between border-b border-[var(--aegis-border)] pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#FF6B2B]/40 bg-[#FF6B2B]/10 text-[#FF6B2B]">
-            <Shield className="h-4 w-4" />
-          </div>
-          <div>
-            <span className="font-display text-sm font-bold tracking-tight text-[var(--aegis-text-primary)]">
-              VerteX AEGIS
-            </span>
-            <span className="ml-2 text-xs text-[var(--aegis-text-secondary)]">
-              Examination Integrity. From Source to Session.
-            </span>
-          </div>
+    <div className="relative flex min-h-screen flex-col justify-between bg-black px-4 py-6 text-white">
+      {/* Top bar */}
+      <header className="mx-auto flex w-full max-w-4xl items-center justify-between border-b border-white/15 pb-4">
+        <div className="flex items-center gap-3">
+          <span className="font-condensed text-lg font-bold tracking-[0.12em] uppercase">
+            <span className="text-white">VERTEX</span>
+            <span className="mx-1.5 text-[#A1A1AA]">/</span>
+            <span className="text-[#FFD60A]">AEGIS</span>
+          </span>
+          <span className="hidden h-4 w-px bg-white/25 sm:inline-block" aria-hidden="true" />
+          <span className="hidden font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#A1A1AA] sm:inline">
+            EXAMINATION SECURITY PLATFORM
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <SimulatedBadge label="Development Mode · Mock Auth" />
+          <SimulatedBadge label="Mock Auth Mode" />
           <Button size="sm" variant="outline" onClick={() => setDirectoryOpen(true)}>
             <Users className="h-3.5 w-3.5" />
             Demo Account Directory
@@ -198,135 +195,59 @@ export function LoginPortalPage() {
         </div>
       </header>
 
-      {/* Main Two-Panel Portal */}
-      <main className="mx-auto my-6 grid w-full max-w-5xl gap-0 overflow-hidden rounded-[10px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)] shadow-2xl lg:grid-cols-[1.05fr_1fr]">
-        {/* Left Identity & Security Architecture Panel */}
-        <section className="aegis-tech-grid relative hidden flex-col justify-between border-r border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-8 lg:flex">
-          <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <svg
-                width="40"
-                height="40"
-                viewBox="0 0 40 40"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <path
-                  d="M20 3L35 9V19C35 28.2 28.6 35.7 20 38C11.4 35.7 5 28.2 5 19V9L20 3Z"
-                  stroke="#FF6B2B"
-                  strokeWidth="1.75"
-                  fill="rgba(45, 212, 191, 0.08)"
-                />
-                <path
-                  d="M20 9L29 13V19.5C29 25.3 25.1 30.2 20 31.8C14.9 30.2 11 25.3 11 19.5V13L20 9Z"
-                  stroke="#38BDF8"
-                  strokeWidth="1.25"
-                />
-                <circle cx="20" cy="20" r="3" fill="#FF6B2B" />
-              </svg>
-              <div>
-                <p className="font-display text-lg font-bold tracking-tight text-[var(--aegis-text-primary)]">
-                  VerteX AEGIS
-                </p>
-                <p className="text-xs text-[var(--aegis-text-secondary)]">
-                  Examination Integrity. From Source to Session.
-                </p>
-              </div>
-            </div>
-
-            <p className="text-sm leading-relaxed text-[var(--aegis-text-secondary)]">
-              Cryptographically verifiable paper distribution, policy-driven access control, and
-              probabilistic leak attribution for high-stakes national assessments.
-            </p>
-
-            <div className="space-y-3 pt-2">
-              <div className="border-l-2 border-[#FF6B2B] pl-3">
-                <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
-                  Identity Resolution
-                </p>
-                <p className="text-xs text-[var(--aegis-text-muted)]">
-                  Role and data scope resolve strictly from authenticated identity — never client-selected.
-                </p>
-              </div>
-              <div className="border-l-2 border-[#38BDF8] pl-3">
-                <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
-                  Device &amp; Session Trust
-                </p>
-                <p className="text-xs text-[var(--aegis-text-muted)]">
-                  Policy-enforced OTP, simulated biometrics, and step-up reauthentication for privileged actions.
-                </p>
-              </div>
-              <div className="border-l-2 border-[var(--aegis-border)] pl-3">
-                <p className="text-xs font-semibold text-[var(--aegis-text-primary)]">
-                  Least-Privilege Isolation
-                </p>
-                <p className="text-xs text-[var(--aegis-text-muted)]">
-                  Centre administrators, paper setters, trustees, and candidates see strictly scoped projections.
-                </p>
-              </div>
-            </div>
+      {/* Centered Focused Glass Authentication Panel */}
+      <main className="mx-auto my-8 w-full max-w-lg">
+        {sessionExpiredFlag && (
+          <div className="mb-4 flex items-center gap-2 rounded-[10px] border border-[#FFD60A] bg-[#080809] px-3.5 py-2.5 text-xs text-[#FFD60A]">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>Your simulated session expired. Please authenticate again.</span>
           </div>
+        )}
 
-          <div className="flex items-center justify-between border-t border-[var(--aegis-border)] pt-4 text-[11px] text-[var(--aegis-text-muted)]">
-            <span className="font-mono-tech">SCHEMA v1.0.0 · MOCK ADAPTER</span>
-            <span>No external auth or PII stored</span>
-          </div>
-        </section>
-
-        {/* Right Authentication Form Panel */}
-        <section className="flex flex-col justify-center p-6 sm:p-8">
-          {sessionExpiredFlag && (
-            <div className="mb-4 flex items-center gap-2 rounded-[6px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2.5 text-xs text-[#FBBF24]">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>Your simulated session expired. Please authenticate again.</span>
-            </div>
-          )}
-
-          <Card className="border-0 bg-transparent shadow-none">
-          <CardHeader className="flex-col items-start gap-2">
+        <section className="glass-panel p-6 sm:p-8">
+          <Card className="border-0 bg-transparent shadow-none p-0" style={{ border: 'none', boxShadow: 'none', backdropFilter: 'none' }}>
+          <CardHeader className="flex-col items-start gap-2 px-0 pt-0">
             <div className="flex w-full items-center justify-between">
-              <Badge tone="intel" mono>
-                AEGIS ACCESS PORTAL
+              <Badge tone="accent" mono>
+                ACCESS PORTAL
               </Badge>
-              <span className="font-mono-tech text-[11px] text-[var(--aegis-text-muted)]">
+              <span className="font-mono-tech text-[11px] text-[#A1A1AA]">
                 Step {progressIndex} of 3
               </span>
             </div>
-            <CardTitle className="font-display text-lg">
+            <CardTitle className="font-condensed text-xl">
               {step === 'identifier' && 'Identify Registered Account'}
               {step === 'credential' && 'Verify Primary Credential'}
               {step === 'factors' && 'Complete Role Security Policy'}
               {step === 'recovery' && 'Account Recovery Workflow'}
             </CardTitle>
             <CardDescription>
-              Role and permissions are resolved strictly from your authenticated synthetic identity.
+              Role and permissions resolve strictly from authenticated identity. Mock auth cannot authorize production APIs.
             </CardDescription>
 
-            {/* Progress bar */}
             <div className="mt-1 grid w-full grid-cols-3 gap-1.5">
               {[1, 2, 3].map((idx) => (
                 <div
                   key={idx}
-                  className={`h-1 rounded-full transition-colors ${
-                    idx <= progressIndex ? 'bg-[#FF6B2B]' : 'bg-[var(--aegis-bg-elevated)]'
+                  className={`h-[3px] transition-colors ${
+                    idx <= progressIndex ? 'bg-[#FFD60A]' : 'bg-white/15'
                   }`}
                 />
               ))}
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 px-0 pb-0">
             {step === 'identifier' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--aegis-text-secondary)]">
-                    Username, Candidate ID, Email, or Mobile
+                  <label className="mb-1.5 block text-xs font-medium text-[#E3E5E8]">
+                    Username, Email, or Registered Mobile
                   </label>
                   <Input
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="e.g. m.kulkarni, CAND-2026-0042, trustee.one"
+                    placeholder="e.g. m.kulkarni, trustee.one, sec.ops"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleResolveIdentifier()
                     }}
@@ -337,7 +258,7 @@ export function LoginPortalPage() {
                   <button
                     type="button"
                     onClick={() => setDirectoryOpen(true)}
-                    className="text-xs text-[#38BDF8] hover:underline cursor-pointer"
+                    className="text-xs text-[#FFD60A] hover:underline cursor-pointer"
                   >
                     Browse 6-workspace Demo Account Directory →
                   </button>
@@ -432,7 +353,7 @@ export function LoginPortalPage() {
                       </div>
 
                       {otpChallenge && (
-                        <div className="rounded bg-[#FF6B2B]/10 px-2.5 py-1.5 font-mono-tech text-xs text-[#FF6B2B]">
+                        <div className="rounded bg-[#FFD60A]/10 px-2.5 py-1.5 font-mono-tech text-xs text-[#FFD60A]">
                           Development-only OTP: <strong>{otpChallenge.demoCode}</strong>
                         </div>
                       )}
@@ -472,7 +393,7 @@ export function LoginPortalPage() {
                                 })
                                 setOtpSecondsLeft(0)
                               }}
-                              className="text-[var(--aegis-text-muted)] hover:text-[#F59E0B] cursor-pointer"
+                              className="text-[var(--aegis-text-muted)] hover:text-[#FFD60A] cursor-pointer"
                             >
                               Simulate Expiry
                             </button>
@@ -481,7 +402,7 @@ export function LoginPortalPage() {
                             type="button"
                             disabled={resendCooldown > 0}
                             onClick={handleIssueOtp}
-                            className="inline-flex items-center gap-1 text-[#38BDF8] disabled:opacity-40 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[#FFD60A] disabled:opacity-40 cursor-pointer"
                           >
                             <RefreshCw className="h-3 w-3" />
                             {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
@@ -530,7 +451,7 @@ export function LoginPortalPage() {
             )}
 
             {error && (
-              <div className="rounded-[6px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#F87171]">
+              <div className="rounded-[6px] border border-[#FFFFFF]/40 bg-[#FFFFFF]/10 px-3 py-2 text-xs text-[#FFFFFF]">
                 {error}
               </div>
             )}

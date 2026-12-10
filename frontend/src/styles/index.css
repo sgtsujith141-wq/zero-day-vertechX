@@ -1,99 +1,92 @@
 @import "tailwindcss";
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/inter/700.css";
-@import "@fontsource/space-grotesk/500.css";
-@import "@fontsource/space-grotesk/600.css";
-@import "@fontsource/space-grotesk/700.css";
-@import "@fontsource/jetbrains-mono/400.css";
-@import "@fontsource/jetbrains-mono/500.css";
-@import "@fontsource/jetbrains-mono/600.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans/700.css";
+@import "@fontsource/ibm-plex-sans-condensed/500.css";
+@import "@fontsource/ibm-plex-sans-condensed/600.css";
+@import "@fontsource/ibm-plex-sans-condensed/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+@import "@fontsource/doto/700.css";
+@import "@fontsource/doto/800.css";
 
 @theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Space Grotesk", "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+  --font-condensed: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-doto: "Doto", "IBM Plex Mono", monospace;
 
-  --color-bg-app: var(--aegis-bg-app);
-  --color-bg-secondary: var(--aegis-bg-secondary);
-  --color-bg-panel: var(--aegis-bg-panel);
-  --color-bg-elevated: var(--aegis-bg-elevated);
-  --color-border-subtle: var(--aegis-border);
-  --color-text-primary: var(--aegis-text-primary);
-  --color-text-secondary: var(--aegis-text-secondary);
-  --color-text-muted: var(--aegis-text-muted);
-  --color-accent: #FF6B2B;
-  --color-intel: #7A9CC6;
-  --color-success: #4CAF80;
-  --color-warning: #E9AA52;
-  --color-critical: #EF6262;
+  --color-bg-app: #000000;
+  --color-bg-secondary: #080809;
+  --color-bg-panel: #080809;
+  --color-bg-elevated: #101011;
+  --color-border-subtle: rgba(255, 255, 255, 0.14);
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #E3E5E8;
+  --color-text-muted: #A1A1AA;
+  --color-accent: #FFD60A;
 }
 
 :root {
   color-scheme: dark;
 
-  --background: #0C0C0D;
-  --sidebar: #101011;
-  --surface: #111113;
-  --surface-elevated: #171719;
-  --surface-hover: #1B1B1E;
-  --surface-selected: #202023;
+  --background: #000000;
+  --surface: #080809;
+  --surface-raised: #101011;
+  --surface-hover: #171719;
+  --surface-elevated: #101011;
+  --surface-selected: #171719;
 
-  --border: #242427;
-  --border-subtle: #1D1D20;
-  --border-strong: #343438;
+  --accent: #FFD60A;
+  --accent-hover: #FFE23D;
+  --accent-pressed: #DDB800;
+  --accent-text: #0B0B0C;
 
-  --text-primary: #F3F3F4;
-  --text-secondary: #A1A1AA;
-  --text-muted: #8B8B94;
+  --text-primary: #FFFFFF;
+  --text-secondary: #E3E5E8;
+  --text-muted: #A1A1AA;
+  --text-disabled: #66666C;
 
-  --accent: #FF6B2B;
-  --accent-hover: #F45B1D;
-  --accent-active: #E95118;
-  --accent-subtle: rgba(255, 107, 43, 0.10);
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-default: rgba(255, 255, 255, 0.24);
+  --border-glass: rgba(255, 255, 255, 0.42);
+  --border: rgba(255, 255, 255, 0.24);
 
-  --success: #4CAF80;
-  --success-subtle: rgba(76, 175, 128, 0.12);
+  --radius-panel: 22px;
+  --radius-button: 10px;
+  --radius-input: 8px;
+  --radius-tag: 0px;
 
-  --warning: #E9AA52;
-  --warning-subtle: rgba(233, 170, 82, 0.12);
-
-  --danger: #EF6262;
-  --danger-subtle: rgba(239, 98, 98, 0.12);
-
-  --info: #7A9CC6;
-
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-
-  /* Compatibility aliases */
-  --aegis-bg-app: #0C0C0D;
-  --aegis-bg-secondary: #101011;
-  --aegis-bg-panel: #111113;
-  --aegis-bg-elevated: #171719;
-  --aegis-border: #242427;
-  --aegis-text-primary: #F3F3F4;
-  --aegis-text-secondary: #A1A1AA;
-  --aegis-text-muted: #8B8B94;
-  --aegis-grid-line: rgba(255, 255, 255, 0.03);
+  /* Compatibility aliases bound strictly to black/white/grey/yellow */
+  --aegis-bg-app: #000000;
+  --aegis-bg-secondary: #080809;
+  --aegis-bg-panel: #080809;
+  --aegis-bg-elevated: #101011;
+  --aegis-border: rgba(255, 255, 255, 0.24);
+  --aegis-text-primary: #FFFFFF;
+  --aegis-text-secondary: #E3E5E8;
+  --aegis-text-muted: #A1A1AA;
 }
 
 * {
-  border-color: var(--aegis-border);
+  border-color: var(--border-subtle);
 }
 
+html,
 body {
   font-family: var(--font-sans);
-  background-color: var(--aegis-bg-app);
-  color: var(--aegis-text-primary);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-color: #000000;
+  color: #FFFFFF;
+  margin: 0;
+  padding: 0;
 }
 
-.font-display {
-  font-family: var(--font-display);
+.font-display,
+.font-condensed {
+  font-family: var(--font-condensed);
 }
 
 .font-mono-tech {
@@ -101,15 +94,30 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle technical grid background for security & auth surfaces */
-.aegis-tech-grid {
-  background-image:
-    linear-gradient(to right, var(--aegis-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--aegis-grid-line) 1px, transparent 1px);
-  background-size: 28px 28px;
+.font-doto {
+  font-family: var(--font-doto);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Custom restrained scrollbars */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.025);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 0 28px rgba(255, 255, 255, 0.025),
+    0 24px 60px rgba(0, 0, 0, 0.40);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-panel {
+    background: #080809;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -118,11 +126,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.24);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(255, 255, 255, 0.42);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -130,15 +138,6 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-[data-reduced-motion="true"] *,
-[data-reduced-motion="true"] *::before,
-[data-reduced-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
 }

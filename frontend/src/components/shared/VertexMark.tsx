@@ -12,7 +12,7 @@ export function VertexMark({ className, size = 20 }: { className?: string; size?
     >
       <path
         d="M4 5.5L12 19.5L20 5.5"
-        stroke="#FF6B2B"
+        stroke="#FFD60A"
         strokeWidth="2.4"
         strokeLinecap="round"
         strokeLinejoin="round"

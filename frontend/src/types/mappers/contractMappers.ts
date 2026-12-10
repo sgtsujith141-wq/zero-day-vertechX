@@ -355,7 +355,7 @@ export function toBackendLeakReport(report: ForensicInvestigationReport, examId:
       matched_question_count: h.matchedCount,
       unique_evidence_count: h.uniqueEvidenceCount,
       posterior: h.posteriorProbability,
-      credible_interval: h.credibleInterval,
+      credible_interval: h.credibleInterval ?? [h.posteriorProbability, h.posteriorProbability],
     })),
     setter_attributions: report.setterHypotheses.map((s) => ({
       schema_version: '1.0.0',

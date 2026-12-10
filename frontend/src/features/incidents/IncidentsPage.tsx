@@ -11,7 +11,9 @@ import { Drawer } from '@/components/ui/Drawer'
 import { Input, Select } from '@/components/ui/Input'
 import { downloadJson, formatTimestamp } from '@/lib/format'
 import { hasPermission } from '@/security/permissions/registry'
+import { getRuntimeConfig } from '@/services/config'
 import { getServices } from '@/services/factory'
+import { httpExamLifecycle } from '@/services/http/httpServices'
 import { useAegisStore } from '@/stores/aegisStore'
 import type { IncidentEventType, SecurityIncident } from '@/types/generated/contracts'
 
@@ -66,6 +68,56 @@ export function IncidentsPage() {
     pushToast({ title: `Incident ${updated.incidentId} -> ${status}`, tone: 'info' })
   }
 
+  async function handleGhostBrainReview(
+    decision: 'accepted' | 'rejected' | 'needs_more_evidence'
+  ) {
+    if (!session || !selected) return
+    const examId = useAegisStore.getState().examConfig.examId
+    const reviewStatus: SecurityIncident['status'] =
+      decision === 'accepted'
+        ? 'investigating'
+        : decision === 'needs_more_evidence'
+          ? 'acknowledged'
+          : 'resolved'
+    const comment = noteInput.trim() || `GhostBrain review decision: ${decision}`
+
+    if (getRuntimeConfig().dataMode === 'live') {
+      try {
+        await httpExamLifecycle.submitIncidentReview(
+          examId,
+          selected.incidentId,
+          {
+            decision,
+            idempotency_key: `rev-${selected.incidentId}-${Date.now()}`,
+            comment,
+          },
+          session.sessionId
+        )
+      } catch (err) {
+        pushToast({
+          title: 'GhostBrain Review Failed',
+          description: err instanceof Error ? err.message : 'Unable to submit live review.',
+          tone: 'critical',
+        })
+        return
+      }
+    }
+
+    const updated = await getServices().incidents.updateIncidentStatus(
+      session,
+      selected.incidentId,
+      reviewStatus,
+      `[GhostBrain D047 review: ${decision} · executed: false] ${comment}`
+    )
+    setSelected(updated)
+    setNoteInput('')
+    pushToast({
+      title: `Review Recorded (${decision})`,
+      description: 'Advisory decision persisted; automated execution remains disabled (executed: false).',
+      tone: 'success',
+    })
+  }
+
   const columns = useMemo<ColumnDef<SecurityIncident, unknown>[]>(
     () => [
       { accessorKey: 'incidentId', header: 'Incident ID', cell: (c) => <span className="font-mono-tech font-semibold">{String(c.getValue())}</span> },
@@ -94,15 +146,15 @@ export function IncidentsPage() {
       />
 
       <EnforcementNotice
-        title="GhostBrain HTTP Routes Pending (501)"
-        description="Live /api/v1/exams/{exam}/incidents endpoints return HTTP 501 (ghostbrain_not_integrated) until Member 3 merges; local mock incident propagation remains active."
+        title="GhostBrain Advisory Correlation (D047)"
+        description="Incidents, security events, and review decisions connect via D047 routes (/incidents, /correlate, /reviews). Automated containment recommendations always remain advisory (executed: false) until an authorized human operator signs off."
       />
 
       <Card>
         <CardHeader>
           <div>
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-[#F59E0B]" />
+              <AlertTriangle className="h-4 w-4 text-[#FFD60A]" />
               Manual Incident &amp; Policy Observation Reporting
             </CardTitle>
             <CardDescription>
@@ -169,7 +221,7 @@ export function IncidentsPage() {
             </div>
 
             {canManage && (
-              <div className="space-y-2 rounded-[6px] border border-[var(--aegis-border)] p-3">
+              <div className="space-y-3 rounded-[6px] border border-[var(--aegis-border)] p-3">
                 <Input
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
@@ -193,6 +245,37 @@ export function IncidentsPage() {
                     <Download className="h-3 w-3" />
                     Export Evidence
                   </Button>
+                </div>
+                <div className="border-t border-[var(--border-subtle)] pt-2.5">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span className="font-mono-tech uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+                      GhostBrain Advisory Review (D047)
+                    </span>
+                    <span className="font-mono-tech text-[10px] text-[#FFD60A]">EXECUTED: FALSE</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="xs"
+                      variant="primary"
+                      onClick={() => handleGhostBrainReview('accepted')}
+                    >
+                      Accept Recommendation
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => handleGhostBrainReview('needs_more_evidence')}
+                    >
+                      Needs More Evidence
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="danger"
+                      onClick={() => handleGhostBrainReview('rejected')}
+                    >
+                      Reject Recommendation
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}

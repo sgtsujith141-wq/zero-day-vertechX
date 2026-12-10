@@ -68,9 +68,9 @@ export function DataTable<TData>({
         {toolbarExtra && <div className="flex flex-wrap items-center gap-2">{toolbarExtra}</div>}
       </div>
 
-      <div className="overflow-x-auto rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-panel)]">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead className="border-b border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] text-[11px] uppercase tracking-wider text-[var(--aegis-text-secondary)]">
+      <div className="glass-panel overflow-x-auto p-0">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="border-b border-white/20 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FFD60A]">
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
                 {hg.headers.map((header) => {

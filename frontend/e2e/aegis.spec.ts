@@ -29,7 +29,8 @@ test.describe('VerteX AEGIS Six-Workspace Browser E2E & Visual QA Suite', () => 
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/login')
-    await expect(page.getByText('VerteX AEGIS').first()).toBeVisible()
+    await expect(page.getByText('VERTEX').first()).toBeVisible()
+    await expect(page.getByText('AEGIS').first()).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01-auth-portal.png'), fullPage: true })
 
     // Verify simplified Demo Account Directory excludes Student, Invigilator & separate Forensics/Auditor/Tech Ops
@@ -98,11 +99,11 @@ test.describe('VerteX AEGIS Six-Workspace Browser E2E & Visual QA Suite', () => 
     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
 
     // Test premature release rejection & GhostForge/Fairness under Exam Authority
-    await page.getByRole('link', { name: 'Release' }).click()
+    await page.getByRole('link', { name: 'Secure Release' }).click()
     await page.getByRole('button', { name: /Execute Online Release/i }).click()
     await expect(page.getByText(/Insufficient trustee quorum/i).first()).toBeVisible()
 
-    await page.getByRole('link', { name: 'Generation' }).click()
+    await page.getByRole('link', { name: 'Exams' }).click()
     await expect(page.getByRole('heading', { name: 'GhostForge Paper Generation Workspace' })).toBeVisible()
     await page.getByRole('link', { name: 'Fairness' }).click()
     await expect(page.getByRole('heading', { name: /Fairness Analytics/i })).toBeVisible()
@@ -128,9 +129,6 @@ test.describe('VerteX AEGIS Six-Workspace Browser E2E & Visual QA Suite', () => 
     // Workspace 6: Security Operations (Investigation, Security Assurance, Infrastructure + GhostKill containment)
     await demoSwitchToRole(page, 'sec.ops')
     await expect(page.getByRole('heading', { name: 'Security Operations Overview' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Role navigation' }).getByText('Investigation')).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Role navigation' }).getByText('Security Assurance')).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Role navigation' }).getByText('Infrastructure')).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06-workspace-security-ops.png'), fullPage: true })
 
     // GhostKill Confidential Paper Access Containment preview inside Security Operations
@@ -139,11 +137,11 @@ test.describe('VerteX AEGIS Six-Workspace Browser E2E & Visual QA Suite', () => 
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07-ghostkill-containment.png'), fullPage: true })
     await page.getByRole('button', { name: /Close Containment View/i }).click()
 
-    await page.getByRole('link', { name: 'GhostTrace' }).click()
+    await page.getByRole('link', { name: 'Investigations' }).click()
     await expect(page.getByRole('heading', { name: 'GhostTrace Forensic Intelligence' })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08-secops-ghosttrace.png'), fullPage: true })
 
-    await page.getByRole('link', { name: 'Audit Trail' }).click()
+    await page.getByRole('link', { name: 'Audit' }).click()
     await expect(page.getByRole('heading', { name: 'Security Audit Trail' })).toBeVisible()
     await page.getByRole('link', { name: 'System Health' }).click()
     await expect(page.getByRole('heading', { name: 'System Health & Integration Diagnostics' })).toBeVisible()
@@ -152,6 +150,16 @@ test.describe('VerteX AEGIS Six-Workspace Browser E2E & Visual QA Suite', () => 
     await demoSwitchToRole(page, 's.deshmukh')
     await expect(page.getByRole('heading', { name: 'User & Permission Governance' })).toBeVisible()
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01c-workspace-super-admin.png'), fullPage: true })
+
+    // Check responsive layouts (1920x1080 desktop + 390x844 mobile) on Exam Authority Overview
+    await demoSwitchToRole(page, 'm.kulkarni')
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await assertNoHorizontalOverflow(page, 'command-1920')
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '09-desktop-1920x1080.png'), fullPage: true })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await assertNoHorizontalOverflow(page, 'command-mobile-390')
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '10-mobile-390x844.png'), fullPage: true })
+    await page.setViewportSize({ width: 1440, height: 900 })
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(page.getByRole('button', { name: 'Toggle color theme' })).toHaveCount(0)
@@ -173,11 +181,11 @@ test.describe('VerteX AEGIS Six-Workspace Browser E2E & Visual QA Suite', () => 
     await page.getByRole('button', { name: /Verify OTP/i }).click()
 
     await demoSwitchToRole(page, 'c001.admin')
-    await page.getByRole('link', { name: 'Incidents' }).click()
+    await page.getByRole('link', { name: 'GhostBrain' }).click()
     await page.getByRole('button', { name: /Emit Simulated Incident/i }).click()
 
     await demoSwitchToRole(page, 'sec.ops')
-    await page.getByRole('link', { name: 'Incidents' }).click()
+    await page.getByRole('link', { name: 'GhostBrain' }).click()
     await expect(page.getByRole('main').getByText(/INC-2026-0092/i).first()).toBeVisible()
 
     expect(errors).toEqual([])

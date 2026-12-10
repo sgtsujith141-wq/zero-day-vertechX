@@ -18,7 +18,7 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
     <div
       role="tablist"
       className={cn(
-        'inline-flex flex-wrap items-center gap-1 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-bg-secondary)] p-1',
+        'flex flex-wrap items-center gap-6 border-b border-white/15',
         className
       )}
     >
@@ -32,15 +32,15 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
             aria-selected={active}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+              'inline-flex items-center gap-2 border-b-[3px] pb-2.5 text-sm font-medium transition-colors cursor-pointer -mb-px',
               active
-                ? 'bg-[var(--aegis-bg-elevated)] text-[var(--aegis-text-primary)] shadow-xs'
-                : 'text-[var(--aegis-text-secondary)] hover:text-[var(--aegis-text-primary)]'
+                ? 'border-[#FFD60A] text-white'
+                : 'border-transparent text-[#A1A1AA] hover:text-white'
             )}
           >
             <span>{tab.label}</span>
             {tab.count !== undefined && (
-              <span className="font-mono-tech rounded bg-black/20 px-1.5 py-0.5 text-[10px]">
+              <span className="font-mono-tech border border-white/25 px-1.5 py-0.5 text-[10px] text-[#FFD60A]">
                 {tab.count}
               </span>
             )}
