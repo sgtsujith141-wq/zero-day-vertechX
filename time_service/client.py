@@ -17,6 +17,7 @@ from backend.security.primitives import (
     ed25519_sign,
     ed25519_verify,
     b64e,
+    x25519_is_canonical,
     x25519_public_from_private,
 )
 
@@ -96,6 +97,8 @@ class TimeServiceClient:
         ed25519_verify(self._pub, REVEAL_LABEL, reveal_message(exam_id, release_at, d["epoch_private_key_b64"]),
                        b64d(d["signature_b64"], expected_len=64, what="reveal signature"))
         priv = b64d(d["epoch_private_key_b64"], expected_len=32, what="time factor")
+        if not x25519_is_canonical(priv):
+            raise CryptoError("time factor not canonically encoded")
         if not ct_equal(x25519_public_from_private(priv), expected_pub):
             raise CryptoError("revealed time factor does not match published epoch key")
         return priv

@@ -4,6 +4,29 @@ Newest entry first. Every milestone appends an entry (see `AGENTS.md` §5).
 
 ---
 
+## M1-P3 — Selection, freeze, online/offline release, local exam server · 2026-12-10 · Member 1 (Claude Code, Opus 5.5)
+
+**Branch:** `m1/security-release-integrity`. Commit: "Phase 3: selection, signed freeze, online/offline release, local exam server".
+
+**Implemented**
+- `backend/core/lifecycle.py`, `backend/core/system.py` (GhostPaperSystem orchestrator), migration 2 (append-only tables).
+- `backend/integrity/selection.py` (blind A/B/C + committed fallback, D013), `paper_gate.py` (D023), `synthetic.py` (D024),
+  `audit.py` (signed hash chains, sync, checkpoints), Merkle freeze with immutable signed root.
+- `backend/api/main.py` — full /api/v1 surface with roles and centre-signed requests; `backend/core/compliance.py`.
+- `offline_client/` — `edge.py` (offline bundle/token verification + decryption), `sms.py` (simulated SMS, QR),
+  `server.py` (local exam server: sessions, safe shuffling, no-store, recovery, audit sync), CLI `python -m offline_client`.
+- `scripts/simulate_release.py` (500-centre run), `scripts/run_disconnected.py` (socket-blocked runner).
+
+**Measured (full simulation, synthetic papers):** 500 centres / 1,500 candidates / 500 frozen / 500 packages; freeze 10.5 s;
+online 400/400; offline 100/100 in a network-blocked subprocess after the time service was stopped; tokens 99 B raw / 132 B Base64.
+
+**Tests:** `.venv/bin/pytest -q` → 162 passed, 21 skipped, 0 failed (includes the ~100 s full-scale simulation).
+Newly implemented: R01, R02, R10, R14, R15.
+
+**Next:** Phase 4 — GhostChain (Hardhat + Solidity + web3 adapter), audit checkpoint anchoring, R17/R18 acceptance, docs.
+
+---
+
 ## M1-P2 — Cryptographic security core · 2026-12-10 · Member 1 (agent: Claude Code, Opus 5.5)
 
 **Branch:** `m1/security-release-integrity` (from `main` @ `9c89fa3`). Commit: "Phase 2: cryptographic security core".

@@ -12,12 +12,19 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="GHOST_", env_file=".env", extra="ignore")
 
     env: str = "development"
+    data_dir: Path = Path("data")
     database_path: Path = Path("data/ghost_paper.sqlite3")
     exam_id: str = "EX-DEMO2026"
     cors_origins: list[str] = ["http://localhost:5173"]
-    time_service_url: str = "http://localhost:8100"
-    blockchain_rpc_url: str = "http://localhost:8545"
-    # Directory for locally generated demo keys. Never commit its contents.
+    time_service_url: str = "http://127.0.0.1:8100"
+    # Pinned time-service Ed25519 public key. If empty, it is fetched once from
+    # /v1/identity and pinned to data/central/time_service_pin.json (trust on first use).
+    time_service_public_b64: str = ""
+    blockchain_rpc_url: str = "http://127.0.0.1:8545"
+    chain_enabled: bool = False
+    chain_deployment_file: Path = Path("data/chain/deployment.json")
+    # Allow POST .../papers:synthetic (clearly labelled synthetic fixtures) — demo only.
+    allow_synthetic: bool = True
     key_dir: Path = Path("data/keys")
 
 

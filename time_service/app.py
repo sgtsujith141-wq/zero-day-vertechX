@@ -23,7 +23,8 @@ from pydantic import BaseModel, Field
 from backend.schemas.canonical import canonical_json
 from backend.security.keystore import load_or_create_signing
 from backend.security.package import time_commitment
-from backend.security.primitives import CryptoError, b64d, b64e, ed25519_sign, ed25519_verify, key_id, x25519_generate
+from backend.security.primitives import (CryptoError, b64d, b64e, ed25519_sign, ed25519_verify, key_id,
+                                         x25519_clamp, x25519_generate)
 
 from .clock import Clock, SystemClock, fmt_utc, parse_utc
 
@@ -117,6 +118,7 @@ def create_app(data_dir: Path, authority_public: bytes, clock: Clock | None = No
         if t <= clock.now():
             raise HTTPException(422, "release_at must be in the future")
         priv, pub = x25519_generate()
+        priv = x25519_clamp(priv)  # canonical encoding of the 32-byte time factor
         pub_b64 = b64e(pub)
         commitment = time_commitment(req.exam_id, req.release_at, pub)
         try:

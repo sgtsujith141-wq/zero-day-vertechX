@@ -42,6 +42,7 @@ from .primitives import (
     shamir_combine,
     shamir_split,
     x25519_generate,
+    x25519_is_canonical,
     x25519_public_from_private,
     x25519_shared,
 )
@@ -198,6 +199,8 @@ def verify_share(pkg: EncryptedPackage, trustee_id: int, share: bytes) -> None:
 def verify_time_factor(pkg: EncryptedPackage, time_private: bytes) -> bytes:
     if len(time_private) != 32:
         raise CryptoError("time factor must be 32 bytes")
+    if not x25519_is_canonical(time_private):
+        raise CryptoError("non-canonical time factor encoding")
     time_pub = x25519_public_from_private(time_private)
     if not ct_equal(time_commitment(pkg.context.exam_id, pkg.context.release_at, time_pub), pkg.time_factor_commitment):
         raise CryptoError("time factor does not match signed commitment")

@@ -137,6 +137,22 @@ def _x_pub(raw: bytes) -> X25519PublicKey:
     return X25519PublicKey.from_public_bytes(raw)
 
 
+def x25519_clamp(private_raw: bytes) -> bytes:
+    """RFC 7748 scalar clamping. Clamped and unclamped forms are the same key; storing and
+    transmitting only the clamped form makes the 32-byte encoding canonical (no malleability)."""
+    if len(private_raw) != 32:
+        raise CryptoError("X25519 private key must be 32 bytes")
+    b = bytearray(private_raw)
+    b[0] &= 248
+    b[31] &= 127
+    b[31] |= 64
+    return bytes(b)
+
+
+def x25519_is_canonical(private_raw: bytes) -> bool:
+    return len(private_raw) == 32 and x25519_clamp(private_raw) == private_raw
+
+
 def x25519_public_from_private(private_raw: bytes) -> bytes:
     return _x_priv(private_raw).public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 

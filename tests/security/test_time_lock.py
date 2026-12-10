@@ -38,9 +38,10 @@ def test_all_trustees_and_centre_collude_before_T_cannot_decrypt(world):
     with pytest.raises(CryptoError, match="time factor missing"):
         decrypt_package(res.package, world.authority.public, ck.x_priv, all_shares, None)
     # Substituting any other X25519 key for the time factor is rejected by the signed commitment ...
+    from backend.security.primitives import x25519_clamp
     for _ in range(5):
-        guess, _ = x25519_generate()
-        with pytest.raises(CryptoError):
+        guess = x25519_clamp(x25519_generate()[0])  # canonically encoded wrong keys
+        with pytest.raises(CryptoError, match="does not match signed commitment"):
             decrypt_package(res.package, world.authority.public, ck.x_priv, all_shares, guess)
     # ... and the time-epoch PUBLIC key (which colluders do have) is not a usable factor.
     epoch_pub = world.ts.epoch_public(EXAM, T)

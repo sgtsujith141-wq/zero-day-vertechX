@@ -18,8 +18,8 @@ synthetic fixtures never counts toward them.
 <!-- MATRIX:BEGIN -->
 | ID | Requirement | Owner | Acceptance test | Status | Evidence |
 |---|---|---|---|---|---|
-| R01 | 500 examination centres | M1 | tests/integration/test_simulation.py | **pending** |  |
-| R02 | 100 centres offline at release | M1 | tests/integration/test_simulation.py | **pending** |  |
+| R01 | 500 examination centres | M1 | tests/integration/test_simulation.py | **implemented** | 500 centres generate own credentials and register; all 500 frozen, packaged and released in the full-scale simulation (synthetic papers) |
+| R02 | 100 centres offline at release | M1 | tests/integration/test_simulation.py | **implemented** | exactly 100 offline / 400 online; all 100 offline centres decrypt in a network-blocked subprocess with the time service stopped |
 | R03 | 3,000 questions across 10 topics | M2 | tests/paper_engine/test_bank.py | **pending** |  |
 | R04 | 40 setters contribute exactly 75 questions each | M2 | tests/paper_engine/test_bank.py | **pending** |  |
 | R05 | 90 unique questions per paper, exactly 9 per topic, 1 mark each | M2 | tests/paper_engine/test_generation.py | **pending** |  |
@@ -27,12 +27,12 @@ synthetic fixtures never counts toward them.
 | R07 | Papers are distinct | M2 | tests/paper_engine/test_generation.py | **pending** |  |
 | R08 | Rasch expected-score spread <= 0.5 at abilities -1, 0, +1 | M2 | tests/paper_engine/test_fairness.py | **pending** |  |
 | R09 | Difficulty-balanced papers with controlled setter exposure and overlap | M2 | tests/paper_engine/test_fairness.py | **pending** |  |
-| R10 | 1,500 candidates (3/centre), blind selection, 500 frozen before distribution; unselected never exposed | M1 | tests/integrity/test_selection.py | **pending** |  |
+| R10 | 1,500 candidates (3/centre), blind selection, 500 frozen before distribution; unselected never exposed | M1 | tests/integrity/test_selection.py | **implemented** | 1,500 globally unique candidates (DB-enforced), 3/centre, signed blind A/B/C choice or pre-committed fallback, 500 frozen; unselected never packaged; full scale in tests/integration/test_simulation.py |
 | R11 | Five independent trustees; at least three approvals required | M1 | tests/security/test_trustees.py | **implemented** | 5 independent Ed25519 identities; signed approvals bound to exam/root/T; all 10 3-of-5 combos; 0-2 shares, duplicates, forgeries, reuse rejected |
-| R12 | Valid centre credential required to decrypt | M1 | tests/security/test_package.py | **implemented** | Z_centre = X25519(e, centre_pub) in HKDF ikm; wrong/random credential fails; credential commitment checked at provisioning |
+| R12 | Valid centre credential required to decrypt | M1 | tests/security/test_package.py | **implemented** | Z_centre = X25519(e, centre_pub) in HKDF ikm; wrong/random credential fails; credential commitment checked at provisioning; online release also requires an Ed25519-signed, nonce-fresh centre request (tests/release/test_online.py) |
 | R13 | No decryption before T even if all trustees and centres collude (declared assumptions) | M1 | tests/security/test_time_lock.py | **implemented** | all 5 shares + centre key without time_priv_T fail; time service refuses before T on its own clock (assumes honest, isolated time service + trusted provisioning) |
-| R14 | Complete offline release payload <= 200 bytes | M1 | tests/release/test_offline.py | **pending** |  |
-| R15 | Secure retrieval during connectivity failure | M1 | tests/release/test_offline.py | **pending** |  |
+| R14 | Complete offline release payload <= 200 bytes | M1 | tests/release/test_offline.py | **implemented** | measured real tokens: 99 B raw, 132 B Base64 (max transmitted 132 <= 200; fits one 160-char SMS); every single-byte modification rejected |
+| R15 | Secure retrieval during connectivity failure | M1 | tests/release/test_offline.py | **implemented** | offline client verifies bundle + token and decrypts with sockets blocked; no backend/chain/time service needed; local server keeps sessions through connectivity loss and syncs audit after reconnection |
 | R16 | Token components authenticated and bound to exam, centre and paper | M1 | tests/security/test_package.py | **implemented** | shares/time factor checked vs signed commitments; context in HKDF info + GCM AAD; wrong exam/paper/package tokens and 11 field mutations rejected |
 | R17 | Verifiable assignment integrity (signed Merkle root, chain anchor) | M1 | tests/integrity/test_merkle.py | **pending** |  |
 | R18 | Trustworthy accountability (hash-chained signed audit log) | M1 | tests/integrity/test_audit.py | **pending** |  |

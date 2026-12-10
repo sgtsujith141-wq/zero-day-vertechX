@@ -1,0 +1,335 @@
+"""Full-scale GhostPaper release simulation (Member 1).
+
+    .venv/bin/python scripts/simulate_release.py --workdir data/sim [--lead 60] [--chain-rpc http://127.0.0.1:8545]
+
+* 500 centres generate their OWN credentials; 100 (seeded random) are offline at release.
+* 1,500 SYNTHETIC candidate papers (labelled; not GhostForge/M2 output).
+* The independent time service runs as a SEPARATE PROCESS on its own storage and clock.
+* 400 online centres: Ed25519-authenticated release request -> token -> local decryption.
+* 100 offline centres: token via simulated SMS outbox; the time service is then STOPPED and all
+  100 decrypt in a separate subprocess in which every socket operation is blocked.
+* Adversarial probes run against the real objects. Every number in the report is measured.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import random
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from backend.core.database import connect, init_db  # noqa: E402
+from backend.core.system import (  # noqa: E402
+    CENTRE_REQUEST_LABEL,
+    Conflict,
+    Forbidden,
+    GhostPaperSystem,
+    centre_request_message,
+)
+from backend.integrity import selection as sel  # noqa: E402
+from backend.integrity.audit import utc_now  # noqa: E402
+from backend.integrity.paper_gate import synthetic_fairness_report  # noqa: E402
+from backend.integrity.synthetic import synthetic_bank, synthetic_papers  # noqa: E402
+from backend.schemas.token_codec import to_base64  # noqa: E402
+from backend.security.keystore import load_or_create_signing  # noqa: E402
+from backend.security.package import decrypt_package  # noqa: E402
+from backend.security.primitives import CryptoError, b64d, b64e, ed25519_sign  # noqa: E402
+from offline_client.edge import CentreCredential, EdgeError, create_credential, release_locally, verify_bundle  # noqa: E402
+from offline_client.sms import SimulatedSmsGateway  # noqa: E402
+from time_service.client import TimeServiceClient  # noqa: E402
+
+EXAM = "EX-SIM500"
+BLOCK_NETWORK = (ROOT / "scripts" / "run_disconnected.py")
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _start_time_service(workdir: Path, authority_pub_b64: str) -> tuple[subprocess.Popen, str]:
+    port = _free_port()
+    log = open(workdir / "time_service.log", "w")
+    proc = subprocess.Popen([sys.executable, "-m", "time_service", "--port", str(port), "--data-dir",
+                             str(workdir / "time_service"), "--authority-public-b64", authority_pub_b64],
+                            cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    url = f"http://127.0.0.1:{port}"
+    import httpx
+    for _ in range(100):
+        try:
+            if httpx.get(url + "/v1/health", timeout=0.5).status_code == 200:
+                return proc, url
+        except httpx.HTTPError:
+            time.sleep(0.1)
+    proc.kill()
+    raise RuntimeError("time service did not start")
+
+
+def _signed(cred: CentreCredential, action: str) -> dict:
+    nonce = secrets.token_hex(12)
+    issued = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    sig = ed25519_sign(cred.ed25519_private, CENTRE_REQUEST_LABEL,
+                       centre_request_message(action, EXAM, cred.centre_id, nonce, issued))
+    return {"nonce": nonce, "issued_at": issued, "signature_b64": b64e(sig)}
+
+
+def run_simulation(workdir: Path, *, lead_s: float = 60.0, n_centres: int = 500, n_offline: int = 100,
+                   superintendent_fraction: float = 0.9, chain=None, seed: int = 2027) -> dict:
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    rng = random.Random(seed)
+    m: dict = {"data_source": "SYNTHETIC FIXTURES (papers/bank are not GhostForge/M2 output)",
+               "started_at": utc_now(), "centres": n_centres, "offline_centres": n_offline}
+    t_total = time.perf_counter()
+
+    authority = load_or_create_signing(workdir / "data" / "central" / "authority.json", "authority")
+    ts_proc, ts_url = _start_time_service(workdir, b64e(authority.public))
+    m["time_service"] = {"process_pid": ts_proc.pid, "url": ts_url, "separate_process": True}
+    try:
+        import httpx
+        ts_pub = b64d(httpx.get(ts_url + "/v1/identity").json()["service_public_key_b64"], expected_len=32)
+        tclient = TimeServiceClient(ts_pub, base_url=ts_url)
+        conn = connect(workdir / "data" / "central.sqlite3")
+        init_db(conn)
+        system = GhostPaperSystem(conn, workdir / "data", tclient, chain=chain)
+
+        # --- centres generate their own credentials; central registers public records only
+        t = time.perf_counter()
+        ids = [f"C{i:03d}" for i in range(1, n_centres + 1)]
+        offline = set(rng.sample(ids, n_offline))
+        creds: dict[str, Path] = {}
+        for cid in ids:
+            path = workdir / "centres" / cid / "credential.json"
+            system.register_centre(create_credential(cid, path, offline=cid in offline))
+            creds[cid] = path
+        m["centre_registration_s"] = round(time.perf_counter() - t, 3)
+
+        # --- synthetic papers
+        t = time.perf_counter()
+        bank = synthetic_bank()
+        papers = synthetic_papers(bank, EXAM, count=3 * n_centres)
+        m["paper_fixture_generation_s"] = round(time.perf_counter() - t, 3)
+
+        release_at = (datetime.now(timezone.utc) + timedelta(seconds=lead_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        system.create_exam(EXAM, release_at, synthetic=True)
+        m["release_at"] = release_at
+        t = time.perf_counter()
+        report = synthetic_fairness_report(papers, bank, EXAM, utc_now()[:19] + "Z")
+        gate = system.ingest(EXAM, bank, papers, report, expected_papers=3 * n_centres)
+        m["paper_gate"] = {**gate, "seconds": round(time.perf_counter() - t, 3)}
+        alloc = system.allocate(EXAM)
+        m["allocation"] = {"candidates_allocated": conn.execute("SELECT COUNT(*) FROM allocation_papers").fetchone()[0],
+                           "centres": alloc["centres"], "commitment": alloc["allocation_commitment"]}
+
+        # --- blind selection: most superintendents choose, the rest fall back
+        choosers = rng.sample(ids, int(superintendent_fraction * n_centres))
+        for cid in choosers:
+            cred = CentreCredential.load(creds[cid])
+            label = rng.choice(sel.LABELS)
+            lc = system.selection_options(EXAM, cid)["label_commitment"]
+            system.submit_selection(EXAM, cid, label, b64e(ed25519_sign(
+                cred.ed25519_private, sel.SELECTION_LABEL, sel.selection_message(EXAM, cid, label, lc))))
+        m["selection"] = system.finalize_selection(EXAM)
+
+        # --- freeze: 500 packages + deposits + signed Merkle root
+        t = time.perf_counter()
+        commitment = system.freeze(EXAM)
+        m["freeze_s"] = round(time.perf_counter() - t, 3)
+        m["packages"] = conn.execute("SELECT COUNT(*) FROM packages WHERE exam_id=?", (EXAM,)).fetchone()[0]
+        m["frozen_assignments"] = commitment.num_assignments
+        m["merkle_root"] = commitment.merkle_root_sha256
+        t = time.perf_counter()
+        from backend.integrity.merkle import MerkleTree
+        MerkleTree(system._tree(EXAM).leaves)
+        m["merkle_build_ms"] = round((time.perf_counter() - t) * 1000, 2)
+        t = time.perf_counter()
+        from backend.integrity.merkle import verify_proof
+        assert all(verify_proof(system.proof(EXAM, cid), commitment.merkle_root_sha256) for cid in ids)
+        m["merkle_verify_all_500_ms"] = round((time.perf_counter() - t) * 1000, 2)
+        m["chain_anchor"] = system.chain_verification(EXAM)
+        system.distribute(EXAM)
+
+        # --- trustees: 1 rejects, 3 approve; a duplicate submission is ignored
+        system.submit_approval(system.trustee_sign(EXAM, 2, approve=False))
+        for i in (1, 3, 5):
+            system.submit_approval(system.trustee_sign(EXAM, i))
+        dup = system.submit_approval(system.approvals(EXAM)[0])
+        m["approvals"] = {"valid": sorted(system._valid_approvers(EXAM)), "duplicate_ignored": dup["duplicate"]}
+
+        # --- adversarial before T
+        adv: dict = {}
+        before = datetime.strptime(release_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) > datetime.now(timezone.utc)
+        if before:
+            try:
+                system.release_online(EXAM, ids[0])
+                adv["early_release_blocked"] = False
+            except Conflict as exc:
+                adv["early_release_blocked"] = exc.code == "before_release_time"
+            # all five trustees' shares + centre credential, still before T: no time factor
+            # Collusion model: every trustee opens its OWN share store with its OWN key (bypassing all
+            # policy), and the centre contributes its private credential.
+            pkg = system.package(EXAM, ids[0])
+            from backend.release.trustee import SEAL_LABEL
+            from backend.security.primitives import unseal
+            shares = []
+            for i, tr in system.trustees.items():
+                sealed = json.loads(tr._db.execute("SELECT sealed_json FROM shares WHERE package_id=?",
+                                                   (pkg.context.package_id,)).fetchone()[0])
+                shares.append((i, unseal(tr.sealing.private, SEAL_LABEL, sealed, aad=pkg.context.package_id.encode())))
+            try:
+                decrypt_package(pkg, system.authority.public, CentreCredential.load(creds[ids[0]]).x25519_private,
+                                shares, None)
+                adv["all_trustees_plus_centre_before_T"] = "DECRYPTED (FAIL)"
+            except CryptoError:
+                adv["all_trustees_plus_centre_before_T"] = "blocked (no time factor)"
+        else:
+            adv["early_release_blocked"] = "not tested: provisioning finished after T; increase --lead"
+        m["seconds_before_T_when_ready"] = round(
+            (datetime.strptime(release_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+             - datetime.now(timezone.utc)).total_seconds(), 1)
+
+        # --- wait for T (the time service decides; we only sleep)
+        while True:
+            try:
+                tclient.reveal(EXAM, release_at)
+                break
+            except Exception:
+                time.sleep(0.5)
+
+        # --- 400 online centres
+        online_ids = [c for c in ids if c not in offline]
+        ok, issue_ms, dec_ms = 0, [], []
+        bundles = {}
+        for cid in online_ids:
+            cred = CentreCredential.load(creds[cid])
+            t = time.perf_counter()
+            system.authenticate_centre("release", EXAM, cid, **_signed(cred, "release"))
+            tok = system.release_online(EXAM, cid)
+            issue_ms.append((time.perf_counter() - t) * 1000)
+            vb = verify_bundle(json.loads((workdir / "data" / "distribution" / EXAM / f"{cid}.bundle.json").read_text()))
+            bundles[cid] = vb
+            t = time.perf_counter()
+            paper = release_locally(vb, cred, to_base64(tok), channel="online")
+            dec_ms.append((time.perf_counter() - t) * 1000)
+            ok += paper.paper_id == system._assignments(EXAM)[cid].selected_paper_id and len(paper.questions) == 90
+        m["online"] = {"centres": len(online_ids), "succeeded": ok, "success_rate": ok / len(online_ids),
+                       "token_issue_ms_mean": round(sum(issue_ms) / len(issue_ms), 2),
+                       "local_verify_decrypt_ms_mean": round(sum(dec_ms) / len(dec_ms), 2)}
+
+        # --- 100 offline centres: tokens via simulated SMS
+        sms = SimulatedSmsGateway(workdir / "sms_outbox.jsonl")
+        sizes = []
+        t = time.perf_counter()
+        for cid in sorted(offline):
+            info = system.issue_offline_token(EXAM, cid)
+            sizes.append((info["raw_bytes"], info["encoded_bytes"]))
+            sms.send(cid, info["token_b64"])
+        m["offline_token_issue_s_total"] = round(time.perf_counter() - t, 3)
+        m["offline_token_sizes"] = {"raw_bytes": sorted({s[0] for s in sizes}), "base64_bytes": sorted({s[1] for s in sizes}),
+                                    "max_transmitted_bytes": max(s[1] for s in sizes), "limit": 200,
+                                    "sms_segment_chars": 160}
+
+        # --- adversarial after T (real objects)
+        a, b = sorted(offline)[:2]
+        ta, tb = sms.receive(a), sms.receive(b)
+        vba = verify_bundle(json.loads((workdir / "data" / "distribution" / EXAM / f"{a}.bundle.json").read_text()))
+        cred_a, cred_b = CentreCredential.load(creds[a]), CentreCredential.load(creds[b])
+
+        def rejected(fn) -> bool:
+            try:
+                fn()
+                return False
+            except (EdgeError, CryptoError, Forbidden, Conflict):
+                return True
+
+        raw = bytearray(base64.b64decode(ta))
+        raw[30] ^= 0x40
+        adv.update({
+            "wrong_centre_token_rejected": rejected(lambda: release_locally(vba, cred_a, tb)),
+            "corrupted_token_rejected": rejected(lambda: release_locally(vba, cred_a, base64.b64encode(bytes(raw)).decode())),
+            "wrong_credential_rejected": rejected(lambda: release_locally(vba, CentreCredential(a, cred_b.x25519_private, cred_b.ed25519_private), ta)),
+            "forged_centre_request_rejected": rejected(lambda: system.authenticate_centre(
+                "release", EXAM, a, **_signed(cred_b, "release"))),
+            "missing_time_factor_rejected": rejected(lambda: decrypt_package(
+                vba.package, vba.authority_public, cred_a.x25519_private,
+                [(s.trustee_id, bytes.fromhex(s.share_hex)) for s in __import__("offline_client.edge", fromlist=["x"]).parse_token_text(ta).shares], None)),
+            "duplicate_approval_counted_once": m["approvals"]["valid"] == [1, 3, 5],
+        })
+        m["adversarial"] = adv
+
+        # --- stop the time service; offline centres decrypt in a network-blocked subprocess
+        ts_proc.send_signal(signal.SIGTERM)
+        ts_proc.wait(timeout=10)
+        m["time_service_stopped_before_offline_decrypt"] = True
+        manifest = [{"centre_id": cid, "bundle": str(workdir / "data" / "distribution" / EXAM / f"{cid}.bundle.json"),
+                     "credential": str(creds[cid]), "token": sms.receive(cid)} for cid in sorted(offline)]
+        (workdir / "offline_manifest.json").write_text(json.dumps(manifest))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GHOST_")}
+        env["PYTHONPATH"] = str(ROOT)
+        t = time.perf_counter()
+        proc = subprocess.run([sys.executable, str(BLOCK_NETWORK), "batch-release", "--manifest",
+                               str(workdir / "offline_manifest.json")], capture_output=True, text=True, env=env,
+                              cwd=workdir, timeout=600)
+        res = json.loads(proc.stdout) if proc.stdout.strip().startswith("{") else {"results": [], "error": proc.stderr[-500:]}
+        good = sum(r.get("ok", False) and r["paper_id"] == system._assignments(EXAM)[r["centre_id"]].selected_paper_id
+                   for r in res["results"])
+        m["offline"] = {"centres": len(offline), "succeeded": good, "success_rate": good / len(offline),
+                        "network_blocked_subprocess": True, "subprocess_exit": proc.returncode,
+                        "subprocess_total_s": round(time.perf_counter() - t, 3),
+                        "decrypt_ms_mean": round(sum(r.get("decrypt_ms", 0) for r in res["results"]) / max(1, len(res["results"])), 2)}
+
+        # --- integrity + audit
+        m["assignment_verification"] = system.verify_assignments(EXAM)
+        t = time.perf_counter()
+        reports = {c: system.audit.verify(c).ok for c in system.audit.chains()}
+        m["audit"] = {"chains": len(reports), "all_verify": all(reports.values()),
+                      "events": conn.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0],
+                      "verify_s": round(time.perf_counter() - t, 3)}
+        m["checkpoint"] = system.anchor_checkpoint(EXAM, "central-authority")
+        m["dashboard"] = {k: v for k, v in system.dashboard(EXAM).items() if k in ("centres", "selection", "releases")}
+        m["state"] = system.state(EXAM).value
+    finally:
+        if ts_proc.poll() is None:
+            ts_proc.kill()
+    m["total_s"] = round(time.perf_counter() - t_total, 2)
+    (workdir / "simulation_report.json").write_text(json.dumps(m, indent=2, default=str))
+    return m
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workdir", default="data/sim")
+    ap.add_argument("--lead", type=float, default=60.0, help="seconds from exam creation to T")
+    ap.add_argument("--centres", type=int, default=500)
+    ap.add_argument("--offline", type=int, default=100)
+    ap.add_argument("--chain-rpc", help="deploy GhostLedger to this RPC and anchor the root")
+    a = ap.parse_args()
+    chain = None
+    if a.chain_rpc:
+        from backend.integrity.chain import GhostChain
+        chain = GhostChain.deploy(a.chain_rpc, Path(a.workdir) / "chain_deployment.json")
+    wd = Path(a.workdir)
+    if wd.exists() and any(wd.iterdir()):
+        print(f"refusing to reuse non-empty workdir {wd}", file=sys.stderr)
+        return 2
+    m = run_simulation(wd, lead_s=a.lead, n_centres=a.centres, n_offline=a.offline, chain=chain)
+    print(json.dumps(m, indent=2, default=str))
+    ok = m["online"]["success_rate"] == 1.0 and m["offline"]["success_rate"] == 1.0
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
