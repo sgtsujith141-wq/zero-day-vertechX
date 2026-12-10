@@ -15,13 +15,10 @@ Change the last column of rows R03–R09 from `pending` to `implemented`. Keep i
 | `PaperGenerator` (OR-Tools) → 1,500 papers | R05–R07, R09 | done |
 | `FairnessVerifier` (independent recomputation) | R08, R09 | done |
 | `render()` → `DistributedPaper` without protected metadata | R25 | done (M2 side; R25 owner M1) |
-| Isolated SQLite ingestion via `GhostPaperSystem.ingest` | — | pending M1 merge |
+| SQLite + HTTP ingestion via `GhostPaperSystem.ingest` with candidate_groups | — | done |
 
 ## docs/HANDOFF.md — append entry
 See docs/paper_engine/handoff.md "Milestone entry" section (copy verbatim).
 
-## M1 code change requested (not done by M2)
-`GhostPaperSystem.allocate()` sorts + shuffles all candidate ids into triples, discarding GhostForge's
-overlap-minimised groups. Proposal: accept an optional `groups: list[list[str]]` (from
-`reports/candidate_groups.json`) and shuffle **which group goes to which centre** (secrets.SystemRandom)
-instead of shuffling papers. Preserves blindness and gives 0 shared questions within each centre.
+## M1 allocation change
+Done by M1 in d622dd9 (optional `candidate_groups`, D036) and verified by M2 tests. Nothing pending.

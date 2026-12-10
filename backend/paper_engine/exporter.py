@@ -92,13 +92,13 @@ def run_pipeline(exam_id: str, seed: int, num_papers: int = 1500, out_dir: Path 
     _w(r / "answer_key.json", {q.content.question_id: q.protected.correct_option.value for q in bank})
     _w(r / "papers.json", [p.model_dump(mode="json") for p in papers])
     _w(r / "forensic_index.json", forensic_index(bank, papers))
-    _w(r / "ingest_request.json", ingest_request(exam_id, bank, papers, report))
+    _w(r / "ingest_request.json", ingest_request(exam_id, bank, papers, report, groups))
     if write_distributed:
         (r / "distributed_papers.jsonl").write_text(
             "\n".join(json.dumps(d.model_dump(mode="json"), ensure_ascii=False) for d in distributed), encoding="utf-8")
     _w(rep / "fairness_report.json", report.model_dump(mode="json"))
     _w(rep / "candidate_groups.json", {
-        "note": "PROPOSED grouping (overlap-minimised). M1's allocator currently reshuffles; not actual centre assignment.",
+        "note": "Overlap-minimised triples. Pass as candidate_groups to M1 ingest (D036) so each triple goes to one centre.",
         "groups": [{"group_id": f"G{i + 1:03d}", "paper_ids": g} for i, g in enumerate(groups)]})
     ov = overlap_stats(papers, groups)
     ex = exposure_stats(papers, bank)
