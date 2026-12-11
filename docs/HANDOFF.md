@@ -879,3 +879,10 @@ forensics, dashboard or compliance logic. All requirements pending.
 - **2026-12-11 live restart (owner-approved):** central and centres restarted on commit 154ced4 (backup `~/ghost-backups/prerestart-20261211-061647`); chain process kept running (contract reused, anchors preserved); data untouched (existing exam EX-MM left as is).
 
 - **2026-12-11 live walkthrough (owner-approved):** EX-DEMO01 on live: 17/17 tests, 129/129 checks (docs/LIVE_WALKTHROUGH_REPORT.md). Live trustee keys T1–T5 now enrolled. `deploy/trustee_approve.sh N` = one trustee approves with their own keystore. Judge guide: docs/JUDGE_DEMO.md.
+
+## 2026-12-11: Browser trustee signing (D062) and LAN deployment (D063)
+
+- Trustee Authorize page signs in the browser with the imported existing keystore (no server signing, nothing stored). Its signature is byte-identical to the CLI on the test fixture, and central verifies it.
+- `deploy/lan_prepare.sh` builds a separate LAN deployment (`~/ghost-lan`, ports 7443-7445, own CA, authority key copied, chain reused, time service on loopback). Guide: docs/LAN_DEPLOYMENT.md.
+- Rehearsal of that deployment on this Mac (loopback IPs, exam EX-LANREH1): 17/17 tests, 131/131 checks; trustee 3 signed in the browser with the real T3 keystore and quorum was reached. Live (84xx, EX-DEMO01) untouched.
+- **PENDING_PHYSICAL_VERIFICATION:** iPhone, 2 Android, Xiaomi, PC1-PC3. Blocker: the Mac has only a public-range wired address (50.50.49.83); the devices need one private router or hotspot.

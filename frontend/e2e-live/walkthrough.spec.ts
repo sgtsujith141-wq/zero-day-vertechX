@@ -538,9 +538,20 @@ test.describe.serial(`Live walkthrough (${EXAM}, ${MODE})`, () => {
       const msg = await expectRejected(s1, /Online release/, /no_quorum|trustee approvals/i)
       return msg
     })
-    await check('trustee3', a, 'trustee 3 signs approval on their device', 'approval accepted (quorum 3 of 5)', async () => {
-      execFileSync(PY, [HELPER, 'approve', KEYDIR, '3', EXAM, CENTRAL, CA, CREDS])
-      return 'accepted'
+    const t = S.trustee!
+    await check('trustee3', t, 'trustee 3 signs IN THE BROWSER with their imported keystore (D062)', 'central verifies; quorum 3 of 5', async () => {
+      await loginOk(t, 'Exam Trustee', 'trustee.03', pw('trustee.03'))
+      await spaGo(t, '/trustee/authorize')
+      await expect(t.getByText('Sign in this browser (phone or tablet)')).toBeVisible({ timeout: 30_000 })
+      await t.getByLabel('Trustee keystore file').setInputFiles(path.join(KEYDIR, 'T3.keystore.json'))
+      await expect(t.getByTestId('signer-checks')).toContainText('assignment commitment signature valid (pinned authority key)', { timeout: 20_000 })
+      const checks = (await t.getByTestId('signer-checks').innerText()).replace(/\s+/g, ' ')
+      await t.getByLabel('Keystore passphrase').fill(fs.readFileSync(path.join(KEYDIR, 'T3.passphrase'), 'utf8').trim())
+      await t.getByLabel('Confirm exam id').fill(EXAM)
+      await t.getByRole('button', { name: /Sign approval in this browser/ }).click()
+      await expect(t.getByTestId('signer-done')).toContainText(/quorum REACHED/, { timeout: 60_000 })
+      if (await t.getByLabel('Keystore passphrase').count()) throw new Error('keystore form still holds state after signing')
+      return `${checks} → ${(await t.getByTestId('signer-done').innerText()).replace(/\s+/g, ' ')}`
     })
     await s1.waitForTimeout(1500)
     await check('supt-C001', s1, 'request online release with 3 approvals before T', 'refused: before_release_time', async () => {
@@ -548,9 +559,8 @@ test.describe.serial(`Live walkthrough (${EXAM}, ${MODE})`, () => {
       const msg = await expectRejected(s1, /Online release/, /before_release_time|release time not reached/i)
       return msg
     })
-    const t = S.trustee!
-    await check('trustee1', t, 'trustee sees the quorum', '3 verified approvals', async () => {
-      await loginOk(t, 'Exam Trustee', 'trustee.01', pw('trustee.01'))
+    await check('trustee3', t, 'trustee sees the quorum', '3 verified approvals', async () => {
+      await spaGo(t, '/trustee/status')
       await expect(t.getByText(/Verified approvals/).first()).toBeVisible({ timeout: 30_000 })
       return (await t.getByText(/Verified approvals/).first().locator('xpath=..').innerText()).replace(/\s+/g, ' ').slice(0, 120)
     })

@@ -16,6 +16,7 @@ import {
   useTrustees,
   type ApprovalStatusResponse,
 } from '@/services/live/hooks'
+import { BrowserTrusteeSigner } from '@/features/live/trusteeBrowserSign'
 import { centralFetch } from '@/services/live/liveApi'
 import { getRuntimeConfig } from '@/services/config'
 import { useAegisStore } from '@/stores/aegisStore'
@@ -242,7 +243,7 @@ export function LiveTrustee({ section }: { section: 'overview' | 'authorize' | '
     <div className="space-y-5">
       <PageHeader
         title={`Exam Trustee ${n ? `T${n}` : ''}`}
-        subtitle="Review the release statement and sign it on your own device. This browser never holds your signing key."
+        subtitle="Review the release statement and sign it on your own device: in this browser with your keystore, or with the terminal signer."
         badge={<LiveBadge />}
       />
       {!examId ? (
@@ -272,8 +273,11 @@ export function LiveTrustee({ section }: { section: 'overview' | 'authorize' | '
                   </GlassPanel>
                 )}
                 {section === 'authorize' && s.statement && (
+                  <BrowserTrusteeSigner status={s} commitment={commitment.data} trusteeNumber={n} />
+                )}
+                {section === 'authorize' && s.statement && (
                   <GlassPanel>
-                    <SectionTitle>Sign on your trustee device</SectionTitle>
+                    <SectionTitle>Or sign with the terminal signer (fallback)</SectionTitle>
                     <p className="text-xs text-[#A1A1AA]">
                       The signer independently checks the authority-signed commitment (and the on-chain root when given an RPC URL),
                       shows you the statement, asks you to type the exam id, then submits a signature made with your local key.

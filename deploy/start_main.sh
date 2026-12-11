@@ -49,11 +49,12 @@ fi
 
 AUTH_PUB="$(cd "$ROOT" && "$PY" -m deploy.bootstrap authority-pub --data-dir "$DATA_DIR")"
 if [ "${TIME_SERVICE:-local}" = "local" ]; then
-  (cd "$ROOT" && "$PY" -m time_service --host "$MAIN_IP" --port "$TIME_PORT" --data-dir "$DATA_DIR/time_service" \
+  TIME_IP="${TIME_IP:-$MAIN_IP}"  # LAN deployments keep the time service on loopback (TIME_IP=127.0.0.1)
+  (cd "$ROOT" && "$PY" -m time_service --host "$TIME_IP" --port "$TIME_PORT" --data-dir "$DATA_DIR/time_service" \
      --authority-public-b64 "$AUTH_PUB" --tls-cert "$PKI_DIR/main.crt" --tls-key "$PKI_DIR/main.key" \
      >"$DATA_DIR/logs/time.log" 2>&1) &
   PIDS+=($!)
-  TIME_URL="https://$MAIN_IP:$TIME_PORT"
+  TIME_URL="https://$TIME_IP:$TIME_PORT"
   wait_http "$TIME_URL/v1/health"
 else
   TIME_URL="$TIME_SERVICE"
