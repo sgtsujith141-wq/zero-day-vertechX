@@ -1,5 +1,5 @@
 /** Shared building blocks for live-mode workspace views (built only from the approved design components). */
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Radio } from 'lucide-react'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { StatusTag, type StatusTagTone } from '@/components/shared/StatusTag'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { describeError } from '@/services/live/liveApi'
 import { useAegisStore } from '@/stores/aegisStore'
 
@@ -28,9 +29,33 @@ export function QueryView<T>({
   title: string
   children: (data: T) => ReactNode
 }) {
+  const status = query.error ? (query.error as { status?: number }).status : undefined
+  const msg = query.error ? (query.error instanceof Error ? query.error.message : String(query.error)) : ''
+  // Lifecycle "not yet" answers (exam not created, centre not registered, assignments not frozen) are not failures:
+  // they are shown as empty states and re-checked, so the page fills in by itself once the step happens.
+  const notYet = status === 404 && /unknown exam|unknown centre|not frozen/i.test(msg)
+  const refetch = query.refetch
+  useEffect(() => {
+    if (!notYet) return
+    const t = window.setInterval(() => void refetch(), 10_000)
+    return () => window.clearInterval(t)
+  }, [notYet, refetch])
   if (query.isLoading) return <LoadingState title={`Loading ${title}`} detail="Contacting the live backend" />
   if (query.error) {
-    const status = (query.error as { status?: number }).status
+    if (notYet) {
+      const description = /unknown exam/i.test(msg)
+        ? `${msg.replace(/^.*unknown exam/i, 'Examination')} has not been created by the Central Authority yet.`
+        : /unknown centre/i.test(msg)
+          ? `${msg.replace(/^.*unknown centre/i, 'Centre')} has not been registered by the Central Authority yet.`
+          : 'Assignments have not been frozen yet; this appears after the Central Authority freezes them.'
+      return (
+        <EmptyState
+          title={`No ${title} yet`}
+          description={`${description} This page checks again every 10 seconds.`}
+          action={<Button size="sm" variant="secondary" onClick={() => void refetch()}>Check again</Button>}
+        />
+      )
+    }
     return (
       <ErrorState
         title={`${title} unavailable`}

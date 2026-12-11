@@ -530,6 +530,7 @@ export function LiveCentreCandidates() {
         )}
       </QueryView>
       {local.data?.paper_in_memory && <DeliveryPanel />}
+      {local.data?.paper_in_memory && <ManifestsPanel />}
     </div>
   )
 }
@@ -579,6 +580,47 @@ function DeliveryPanel() {
           />
         </GlassPanel>
       )}
+    </QueryView>
+  )
+}
+
+/** Centre-signed submission manifests (no answers key, no paper text), each re-verified by the centre server. */
+function ManifestsPanel() {
+  const m = useQuery({
+    queryKey: ['live', 'manifests'],
+    queryFn: () =>
+      localFetch<{
+        centre_key_id: string
+        manifests: Array<{ manifest: { candidate_id: string; answered: number; finalized_reason: string; submitted_at: string }; manifest_sha256: string; sync_status: string; signature_verified: boolean }>
+      }>('/local/v1/manifests'),
+    refetchInterval: 10_000,
+    retry: false,
+  })
+  return (
+    <QueryView query={m} title="submission manifests">
+      {(v) => {
+        const bad = v.manifests.filter((x) => !x.signature_verified).length
+        return (
+          <GlassPanel>
+            <SectionTitle>Signed submission manifests (centre key {v.centre_key_id})</SectionTitle>
+            <div className="flex flex-wrap gap-2 text-xs" data-testid="manifests-summary">
+              <Tag ok={bad === 0}>{bad === 0 ? `${v.manifests.length} manifest(s), all signatures verified` : `${bad} manifest signature(s) FAILED`}</Tag>
+            </div>
+            <DataTable
+              data={v.manifests}
+              emptyMessage="No submissions yet."
+              columns={[
+                { id: 'c', header: 'Candidate', cell: (c) => <Mono>{c.row.original.manifest.candidate_id}</Mono> },
+                { id: 'a', header: 'Answered', cell: (c) => String(c.row.original.manifest.answered) },
+                { id: 'r', header: 'Closed by', cell: (c) => c.row.original.manifest.finalized_reason },
+                { accessorKey: 'manifest_sha256', header: 'Manifest SHA-256', cell: (c) => <Mono>{short(String(c.getValue()))}</Mono> },
+                { accessorKey: 'signature_verified', header: 'Signature', cell: (c) => <Tag ok={Boolean(c.getValue())}>{c.getValue() ? 'verified' : 'INVALID'}</Tag> },
+                { accessorKey: 'sync_status', header: 'Sync' },
+              ]}
+            />
+          </GlassPanel>
+        )
+      }}
     </QueryView>
   )
 }

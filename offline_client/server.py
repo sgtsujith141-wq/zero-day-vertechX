@@ -52,7 +52,8 @@ from backend.security.package import package_sha256
 from backend.security.secure_files import write_secret
 from backend.schemas.canonical import canonical_json, sha256_hex
 from backend.core.sqlite_locked import locked
-from backend.security.primitives import b64e, ed25519_public_from_private, ed25519_sign, key_id
+from backend.security.primitives import (CryptoError, b64d, b64e, ed25519_public_from_private, ed25519_sign,
+                                        ed25519_verify, key_id)
 
 from .edge import CentreCredential, EdgeError, VerifiedBundle, release_locally, token_fingerprint, verify_bundle
 from .local_auth import CAND_COOKIE, OP_COOKIE, AuthFailure, LocalAuth, LocalClock, iso, new_candidate_secret, parse, sha
@@ -695,12 +696,23 @@ def create_local_app(bundle_path: Path | None, credential_path: Path, data_dir: 
 
     @app.get("/local/v1/manifests", dependencies=[Depends(operator)])
     def manifests_export():
-        """Centre-signed response manifests (no answer keys, no paper content) for central scoring."""
+        """Centre-signed response manifests (no answer keys, no paper content) for central scoring. Each one is
+        re-verified here: its SHA-256 and its Ed25519 signature under this centre's key (`signature_verified`)."""
         rows = db.execute("SELECT manifest_json, manifest_sha256, signature_b64, sync_status FROM manifests "
                           "ORDER BY candidate_id").fetchall()
+
+        def ok(text: str, digest: str, sig: str) -> bool:
+            raw = text.encode()
+            try:
+                ed25519_verify(ed_pub, MANIFEST_LABEL, raw, b64d(sig, what="signature"))
+            except CryptoError:
+                return False
+            return sha256_hex(raw) == digest
+
         return {"exam_id": exam(), "centre_id": cred.centre_id, "centre_key_id": key_id(ed_pub),
                 "label": MANIFEST_LABEL, "manifests": [{"manifest": json.loads(a), "manifest_sha256": b,
-                                                        "signature_b64": c, "sync_status": d} for a, b, c, d in rows]}
+                                                        "signature_b64": c, "sync_status": d,
+                                                        "signature_verified": ok(a, b, c)} for a, b, c, d in rows]}
 
     @app.get("/local/v1/delivery", dependencies=[Depends(operator)])
     def delivery_view():

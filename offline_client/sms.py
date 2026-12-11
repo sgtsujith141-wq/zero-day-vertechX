@@ -6,6 +6,8 @@ Real SMS delivery is out of scope (proposed clarification in the speaker notes).
 
 from __future__ import annotations
 
+import io
+
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,7 +44,11 @@ class SimulatedSmsGateway:
 
 def token_qr_svg(token_b64: str) -> str:
     qr = segno.make(token_b64, error="m", micro=False)
-    return qr.svg_inline(scale=4)
+    # Standalone SVG WITH the SVG namespace: browsers render an <img src="data:image/svg+xml;..."> only when the
+    # document declares xmlns (svg_inline omits it, which showed a broken image instead of the QR).
+    buf = io.BytesIO()
+    qr.save(buf, kind="svg", scale=4, xmldecl=False, svgns=True, nl=False, border=4)
+    return buf.getvalue().decode("ascii")
 
 
 def token_qr_png(token_b64: str, path: Path) -> dict:

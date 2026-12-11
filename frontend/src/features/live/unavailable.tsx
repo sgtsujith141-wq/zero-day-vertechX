@@ -6,9 +6,9 @@ import { LiveBadge, SectionTitle } from '@/features/live/kit'
 export function LiveUnavailable({ title, reason }: { title: string; reason: string }) {
   return (
     <div className="space-y-5">
-      <PageHeader title={title} subtitle="Not available in this deployment" badge={<LiveBadge label="Live · not implemented" />} />
+      <PageHeader title={title} subtitle="Planned: not available in this deployment" badge={<LiveBadge label="Live · planned" />} />
       <GlassPanel>
-        <SectionTitle>Unavailable</SectionTitle>
+        <SectionTitle>Planned (not implemented)</SectionTitle>
         <p className="text-sm text-[#E3E5E8]">{reason}</p>
         <p className="mt-2 text-xs text-[#A1A1AA]">The development build shows a design mock of this module; it is deliberately disabled here so no simulated result can be mistaken for a real one.</p>
       </GlassPanel>

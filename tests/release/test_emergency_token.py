@@ -54,11 +54,30 @@ def test_emergency_path_still_needs_quorum(tmp_path):
     env.after_T()
     with pytest.raises(ServiceError) as e:
         env.system.issue_offline_token(EXAM, ONLINE, emergency_reason="central link failed before T")
-    # two approvals never make the exam RELEASE_READY, so every release path (online, offline, emergency) refuses
-    assert e.value.code == "wrong_state" and env.system.state(EXAM).value == "DISTRIBUTED"
+    # two approvals never make the exam RELEASE_READY; every release path refuses with the precise reason
+    assert e.value.code == "no_quorum" and env.system.state(EXAM).value == "DISTRIBUTED"
 
 
 def test_offline_centres_need_no_reason(ready):
     ready.after_T()
     t = ready.system.issue_offline_token(EXAM, "C005")
     assert t["emergency"] is False
+
+
+def test_online_release_with_two_approvals_is_no_quorum(tmp_path):
+    env = to_state(build(tmp_path, 6, 2), "RELEASE_READY", approvals=(1, 2))
+    env.after_T()
+    with pytest.raises(ServiceError) as e:
+        env.system.release_online(EXAM, "C001")
+    assert e.value.code == "no_quorum" and "2 of the required 3" in str(e.value)
+
+
+def test_emergency_token_after_online_release_keeps_the_online_status(ready):
+    ready.after_T()
+    ready.system.release_online(EXAM, ONLINE)
+    assert ready.system.centre_statuses(EXAM)[ONLINE] == "RELEASED_ONLINE"
+    t = ready.system.issue_offline_token(EXAM, ONLINE, emergency_reason="central link flapping after T (test)")
+    assert t["emergency"] is True
+    assert ready.system.centre_statuses(EXAM)[ONLINE] == "RELEASED_ONLINE"  # not overwritten
+    chans = {r["channel"] for r in ready.system.releases(EXAM) if r["centre_id"] == ONLINE}
+    assert chans == {"online", "offline"}  # both recorded

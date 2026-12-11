@@ -158,6 +158,7 @@ export function LiveLedger() {
           </GlassPanel>
         )}
       </QueryView>
+      {(role === 'exam_authority' || role === 'security_ops') && <AuditChainsPanel examId={examId} />}
       {role === 'exam_authority' && (
         <GlassPanel>
           <SectionTitle>Actions</SectionTitle>
@@ -303,6 +304,15 @@ export function LiveAudit() {
                   { accessorKey: 'timestamp', header: 'Time', cell: (c) => <Mono>{String(c.getValue())}</Mono> },
                   { accessorKey: 'actor_id', header: 'Actor', cell: (c) => <Mono>{String(c.getValue())}</Mono> },
                   { accessorKey: 'action', header: 'Action' },
+                  {
+                    accessorKey: 'details',
+                    header: 'Details (non-sensitive summary)',
+                    cell: (c) => {
+                      const d = (c.getValue() ?? {}) as Record<string, unknown>
+                      const t = Object.entries(d).map(([k, v]) => `${k}=${String(v)}`).join(' · ')
+                      return <span className="text-[11px] text-[#A1A1AA]">{t.length > 160 ? `${t.slice(0, 160)}…` : t}</span>
+                    },
+                  },
                   { accessorKey: 'event_sha256', header: 'Event hash', cell: (c) => <Mono>{short(String(c.getValue()), 16)}</Mono> },
                 ]}
               />
@@ -311,5 +321,45 @@ export function LiveAudit() {
         </QueryView>
       )}
     </div>
+  )
+}
+
+type ChainRow = { chain_id: string; actor_type: string | null; length: number; chain_status: string; sync_status: string; anchor_status: string; checkpoint_status: string; errors: string[] }
+
+/** Every signed audit chain central holds for this exam (central + each centre's synced chain), verified in full. */
+function AuditChainsPanel({ examId }: { examId: string }) {
+  const snap = useQuery({
+    queryKey: ['live', 'audit-snapshot', examId],
+    queryFn: () => centralFetch<{ snapshot_sha256: string; taken_at: string; chains: ChainRow[] }>(
+      `/api/v1/exams/${examId}/forensics/audit-snapshot?actions=chain_anchored`),
+    refetchInterval: 15_000,
+    retry: false,
+  })
+  return (
+    <QueryView query={snap} title="audit chains">
+      {(v) => {
+        const bad = v.chains.filter((c) => c.chain_status !== 'verified')
+        return (
+          <GlassPanel>
+            <SectionTitle>Signed audit chains held by central</SectionTitle>
+            <div className="flex flex-wrap gap-2 text-xs" data-testid="audit-chains-summary">
+              <Tag ok={bad.length === 0}>{bad.length === 0 ? `all ${v.chains.length} chains verified` : `${bad.length} of ${v.chains.length} chains NOT verified`}</Tag>
+              <Tag>snapshot {short(v.snapshot_sha256)}</Tag>
+            </div>
+            <DataTable
+              data={v.chains}
+              columns={[
+                { accessorKey: 'chain_id', header: 'Chain', cell: (c) => <Mono>{String(c.getValue())}</Mono> },
+                { accessorKey: 'actor_type', header: 'Actor' },
+                { accessorKey: 'length', header: 'Events' },
+                { accessorKey: 'chain_status', header: 'Signatures + hash chain', cell: (c) => <Tag ok={c.getValue() === 'verified'}>{String(c.getValue())}</Tag> },
+                { accessorKey: 'sync_status', header: 'Sync' },
+                { accessorKey: 'checkpoint_status', header: 'Checkpoint' },
+              ]}
+            />
+          </GlassPanel>
+        )
+      }}
+    </QueryView>
   )
 }

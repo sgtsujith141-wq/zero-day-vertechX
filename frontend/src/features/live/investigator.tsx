@@ -122,6 +122,11 @@ function InvestigatorOverview({ examId }: { examId: string }) {
 }
 
 // ---------------------------------------------------------------- GhostEvidence
+/** The verify endpoint reports `integrity_status` ("intact" when the stored bytes re-hash to the recorded SHA-256). */
+export function evidenceIntact(r: Record<string, unknown>): boolean {
+  return r.integrity_status === 'intact' || r.ok === true
+}
+
 export function LiveEvidenceVault() {
   return (
     <Page title="GhostEvidence" subtitle="Content-addressed, encrypted evidence with chain of custody">
@@ -185,7 +190,7 @@ function EvidenceVault({ examId }: { examId: string }) {
           <SectionTitle>{sel}</SectionTitle>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" disabled={busy !== null} loading={busy === 'Verify evidence'}
-              onClick={async () => setDetail((await run('Verify evidence', () => centralFetch<Json>(`/api/v1/exams/${examId}/evidence/${sel}:verify`, { method: 'POST' }), (r) => (r.ok ? 'stored bytes match the recorded hash' : 'INTEGRITY FAILURE'))) ?? null)}>
+              onClick={async () => setDetail((await run('Verify evidence', () => centralFetch<Json>(`/api/v1/exams/${examId}/evidence/${sel}:verify`, { method: 'POST' }), (r) => (evidenceIntact(r) ? 'intact: stored bytes match the recorded SHA-256' : `INTEGRITY FAILURE (${String(r.integrity_status ?? 'unknown')})`))) ?? null)}>
               <ShieldCheck className="h-3.5 w-3.5" /> Verify integrity
             </Button>
             <Button size="sm" variant="secondary" disabled={busy !== null}

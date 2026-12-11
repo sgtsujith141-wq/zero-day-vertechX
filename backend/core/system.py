@@ -884,6 +884,10 @@ class GhostPaperSystem:
                 "valid_trustee_approvals": valid, "gates": gates}
 
     def _issue(self, exam_id: str, centre_id: str, *, offline: bool, emergency_reason: str | None = None) -> ReleaseToken:
+        if self.state(exam_id) == ExamState.DISTRIBUTED:
+            # Packages are out but the trustee quorum is not met yet: say so precisely (not just "wrong state").
+            n = len(self._valid_approvers(exam_id))
+            raise Conflict(f"only {n} of the required 3 trustee approvals", code="no_quorum")
         self._require(exam_id, ExamState.RELEASE_READY, ExamState.RELEASED)
         ex = self._exam(exam_id)
         pkg = self.package(exam_id, centre_id)
@@ -927,8 +931,12 @@ class GhostPaperSystem:
             "INSERT INTO releases VALUES (?,?,?,?,?,?,?,1) ON CONFLICT(exam_id, centre_id, channel) DO UPDATE SET "
             "last_released_at=excluded.last_released_at, count=count+1",
             (exam_id, centre_id, channel, pkg.context.paper_id, hashlib.sha256(raw).hexdigest(), now, now))
-        self._set_centre_status(exam_id, centre_id,
-                                CentreStatus.RELEASED_OFFLINE if offline else CentreStatus.RELEASED_ONLINE)
+        # The first release channel defines the centre's status; a later token on another channel (e.g. an emergency
+        # offline token for a centre that already released online) is recorded in `releases` and the audit chain only.
+        if self.centre_statuses(exam_id).get(centre_id) not in (CentreStatus.RELEASED_ONLINE.value,
+                                                                CentreStatus.RELEASED_OFFLINE.value):
+            self._set_centre_status(exam_id, centre_id,
+                                    CentreStatus.RELEASED_OFFLINE if offline else CentreStatus.RELEASED_ONLINE)
         self.conn.commit()
         if self.state(exam_id) == ExamState.RELEASE_READY:
             self.log.append(exam_id, AuditAction.TIME_FACTOR_PUBLISHED, details={"source": "time_service"})

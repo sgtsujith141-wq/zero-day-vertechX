@@ -60,7 +60,8 @@ def test_sms_and_qr_transport(released, tmp_path):
     meta = gw.send(cid, t["token_b64"])
     assert meta["chars"] == 132 and "body" not in meta
     assert gw.receive(cid) == t["token_b64"]
-    assert "<svg" in token_qr_svg(t["token_b64"])
+    svg = token_qr_svg(t["token_b64"])
+    assert svg.startswith("<svg") and 'xmlns="http://www.w3.org/2000/svg"' in svg  # renders inside <img> data URIs
     info = token_qr_png(t["token_b64"], tmp_path / "t.png")
     assert Path(info["path"]).stat().st_size > 0
     # QR decode round trip is not tested (no decoder dependency); the QR encodes exactly the 132-char string.

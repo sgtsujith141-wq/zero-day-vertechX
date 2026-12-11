@@ -388,6 +388,8 @@ export function LiveFairnessPanel({ examId }: { examId: string }) {
         const fr = (d.fairness_report ?? null) as Record<string, unknown> | null
         const spreads = (d.rasch_spreads ?? {}) as Record<string, Record<string, { spread?: number; min?: number; max?: number }>>
         const cand = spreads.candidates ?? {}
+        const setterMax = ((d.exposure as Record<string, { setter?: { max_in_any_paper?: number } } | null> | undefined)?.candidates?.setter?.max_in_any_paper)
+        const co = (d.centre_overlap ?? null) as { max_overlap: number; mean_overlap: number; pairs: number } | null
         if (!fr) {
           return (
             <GlassPanel>
@@ -417,6 +419,19 @@ export function LiveFairnessPanel({ examId }: { examId: string }) {
                   ['Report', <Mono key="r">{String(fr.report_id ?? '')}</Mono>],
                   ['Mean / max pairwise overlap', `${String(fr.mean_pairwise_overlap ?? '—')} / ${String(fr.max_pairwise_overlap ?? '—')}`],
                   ['Max question reuse', String(fr.max_question_reuse ?? '—')],
+                  [
+                    'Max questions from one setter in any paper',
+                    <span key="s" data-testid="max-per-setter">
+                      {String(setterMax ?? '—')} <Tag ok={setterMax !== undefined && setterMax <= 6}>{setterMax !== undefined && setterMax <= 6 ? 'within cap 6' : 'over cap 6'}</Tag>
+                    </span>,
+                  ],
+                  [
+                    'Intra-centre overlap (A/B/C held by one centre)',
+                    <span key="o" data-testid="intra-centre-overlap">
+                      {co ? `max ${String(co.max_overlap)} · mean ${String(co.mean_overlap)} shared questions over ${String(co.pairs)} pairs` : 'not allocated yet'}{' '}
+                      {co && <Tag ok={co.max_overlap === 0}>{co.max_overlap === 0 ? 'zero overlap' : 'overlap'}</Tag>}
+                    </span>,
+                  ],
                   ['Generator', ((d.generator_versions as string[]) ?? []).join(', ')],
                   ['Data source', String(d.data_source ?? '')],
                 ]}

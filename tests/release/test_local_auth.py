@@ -149,3 +149,12 @@ def test_window_immutable_stale_replay_deadline_and_signed_manifest(released):
         assert "correct" not in json.dumps(m) and "stem" not in json.dumps(m)
         pub = ed25519_public_from_private(CentreCredential.load(released.creds[cid]).ed25519_private)
         ed25519_verify(pub, MANIFEST_LABEL, canonical_json(m["manifest"]), b64d(m["signature_b64"]))
+        assert m["signature_verified"] is True
+        # an altered stored manifest is reported, never silently accepted
+        import sqlite3
+        dbs = list((released.tmp / "local" / cid).rglob("*.sqlite3"))
+        raw = sqlite3.connect(dbs[0])
+        raw.execute("UPDATE manifests SET manifest_json=replace(manifest_json, '\"answered\":1', '\"answered\":2')")
+        raw.commit()
+        raw.close()
+        assert c.get("/local/v1/manifests", headers=op).json()["manifests"][0]["signature_verified"] is False

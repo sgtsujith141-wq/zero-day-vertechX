@@ -180,8 +180,9 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
   }, [])
   const remaining = deadline ? Math.max(0, Math.floor((deadline - (now + offset)) / 1000)) : null
 
+  const supersededRef = useRef(false) // once superseded, this terminal never sends again (no retry storm of 401s)
   const flush = useCallback(async () => {
-    if (flushing.current) return
+    if (flushing.current || supersededRef.current) return
     flushing.current = true
     try {
       while (queue.current.length) {
@@ -199,6 +200,7 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
           }
           if (st === 401) {
             // The candidate signed in on another terminal: this terminal's session secret was replaced.
+            supersededRef.current = true
             setSuperseded(true)
             break
           }
@@ -221,9 +223,10 @@ function ExamConsole({ view, sid, confirmSubmit }: { view: PaperView; sid: strin
   }, [sid, pushToast])
 
   useEffect(() => {
+    if (superseded) return
     const t = window.setInterval(() => void flush(), 3000)
     return () => window.clearInterval(t)
-  }, [flush])
+  }, [flush, superseded])
 
   // Heartbeat: is the centre server reachable from this terminal right now?
   useEffect(() => {

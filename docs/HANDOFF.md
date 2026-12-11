@@ -867,3 +867,11 @@ forensics, dashboard or compliance logic. All requirements pending.
   - `frontend/e2e-live/pipeline.spec.ts` (13 steps, one browser context per role, step timings) + `trustee_helper.py`; `docs/FRONTEND_CONTROL_INVENTORY.md`.
 - **Verification (isolated copy, ports 9443/9444/9445/9100/9545, never the live data):** see the commit message for the final run's counts. Live is restarted only after this entry's commit is pushed.
 - **Not done yet:** Phase 2 items 5, 7–11 (tamper panel, setter-cap visibility, USB export, configurable windows), Phases 3–7.
+
+## 2026-12-11: Targeted debugging and isolated acceptance (D059–D061)
+
+- **Stopped full-restart loops.** Run #15 failed at step 9 (selector). Steps 9–17 were then re-checked one by one with `LIVE_RESUME_FROM=N` on the same released isolated exam: no reset, no gate bypassed.
+- **Application defects fixed (10):** `no_quorum` refusal; release-channel stickiness; QR SVG without xmlns (broken image); evidence verify always said INTEGRITY FAILURE; not-yet empty states with auto recheck (3); candidate session restore on reload; superseded-tab 401 loop; "planned" labels. UI for the setter cap, overlap, audit chains, manifest signatures and audit details. See `docs/WALKTHROUGH_ACCEPTANCE_REPORT.md`.
+- **Acceptance:** one fresh uninterrupted isolated run: 17/17 tests, 131/131 checks PASS, no unexpected network or console errors. Regression results are in the commit message.
+- **Live untouched**; still on the Phase 1 build. **Not verified:** physical camera QR scan, physical cable pull, the walkthrough on live.
+- **Paused by the owner until they verify the build:** `provision rebind`, Phase 2 items 5, 7–11, GhostReview/GhostScore/GhostVault.

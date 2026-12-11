@@ -113,20 +113,21 @@ export async function liveCentreOperatorLogin(username: string, password: string
   return session
 }
 
-export async function liveCandidateLogin(candidateId: string, pin: string, centreId: string): Promise<AuthSession> {
-  const r = await localFetch<{ session_id: string; resumed: boolean }>('/local/v1/sessions', {
-    method: 'POST',
-    body: { candidate_id: candidateId.trim().toUpperCase(), pin: pin.trim() },
-  })
+/** Survives a page reload on the SAME terminal: only the session id and candidate id (no PIN, no secret) are kept in
+ * sessionStorage; the secret stays in the centre server's HttpOnly cookie and is re-checked before restoring. */
+export const CANDIDATE_RESUME_KEY = 'gp:candidate-session'
+
+function candidateSession(sessionId: string, candidateId: string, centreId: string): AuthSession {
+  const id = candidateId.trim().toUpperCase()
   const now = new Date()
-  const session: AuthSession = {
-    sessionId: r.session_id, // local examination session id (centre server only)
+  return {
+    sessionId, // local examination session id (centre server only)
     user: {
-      id: candidateId.trim().toUpperCase(),
-      username: candidateId.trim().toUpperCase(),
+      id,
+      username: id,
       email: '',
       mobile: '',
-      displayName: `Candidate ${candidateId.trim().toUpperCase()}`,
+      displayName: `Candidate ${id}`,
       role: 'candidate',
       status: 'active',
       assignedCentreId: centreId,
@@ -138,12 +139,53 @@ export async function liveCandidateLogin(candidateId: string, pin: string, centr
     verifiedFactors: ['pin'],
     isSimulated: false,
   }
+}
+
+export async function liveCandidateLogin(candidateId: string, pin: string, centreId: string): Promise<AuthSession> {
+  const r = await localFetch<{ session_id: string; resumed: boolean }>('/local/v1/sessions', {
+    method: 'POST',
+    body: { candidate_id: candidateId.trim().toUpperCase(), pin: pin.trim() },
+  })
+  const session = candidateSession(r.session_id, candidateId, centreId)
+  try {
+    sessionStorage.setItem(CANDIDATE_RESUME_KEY, JSON.stringify({ sid: r.session_id, candidate_id: session.user.id, centre_id: centreId }))
+  } catch {
+    /* storage unavailable: reload then needs the PIN again */
+  }
   useAegisStore.getState().setSession(session)
   return session
 }
 
+/** Called once at boot on a centre host. Restores the candidate session only if the centre server still accepts this
+ * terminal's cookie for it (a newer login elsewhere, or a cleared cookie, means sign in again). */
+export async function restoreCandidateSession(): Promise<boolean> {
+  type Saved = { sid?: unknown; candidate_id?: unknown; centre_id?: unknown }
+  const read = (): Saved | null => {
+    try {
+      return JSON.parse(sessionStorage.getItem(CANDIDATE_RESUME_KEY) ?? 'null') as Saved | null
+    } catch {
+      return null
+    }
+  }
+  const saved = read()
+  if (!saved || typeof saved.sid !== 'string' || typeof saved.candidate_id !== 'string') return false
+  try {
+    await localFetch(`/local/v1/sessions/${encodeURIComponent(saved.sid)}/paper`)
+  } catch {
+    sessionStorage.removeItem(CANDIDATE_RESUME_KEY)
+    return false
+  }
+  useAegisStore.getState().setSession(candidateSession(saved.sid, saved.candidate_id, String(saved.centre_id ?? '')))
+  return true
+}
+
 export async function liveLogout(): Promise<void> {
   const session = useAegisStore.getState().session
+  try {
+    sessionStorage.removeItem(CANDIDATE_RESUME_KEY)
+  } catch {
+    /* ignore */
+  }
   if (session?.sessionId.startsWith(CENTRE_LOCAL_SESSION_PREFIX)) {
     try {
       await localFetch('/local/v1/operator/logout', { method: 'POST' })
