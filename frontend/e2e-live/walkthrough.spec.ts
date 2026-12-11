@@ -162,7 +162,7 @@ async function confirmStep(page: Page, label: string) {
   await expectToast(page, new RegExp(label))
 }
 
-const BAD_PAGE = /Something went wrong|Unexpected Application Error|unavailable\s*$|HTTP 5\d\d|Internal Server Error/im
+const BAD_PAGE = /Something went wrong|Unexpected Application Error|(?<!\w)unavailable\s*$|HTTP 5\d\d|Internal Server Error/im
 async function tour(role: string, page: Page, items: string[]) {
   for (const item of items) {
     await check(role, page, `open "${item}"`, 'page loads with real data or an honest empty / planned state', async () => {

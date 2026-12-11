@@ -877,3 +877,5 @@ forensics, dashboard or compliance logic. All requirements pending.
 - **Paused by the owner until they verify the build:** `provision rebind`, Phase 2 items 5, 7–11, GhostReview/GhostScore/GhostVault.
 
 - **2026-12-11 live restart (owner-approved):** central and centres restarted on commit 154ced4 (backup `~/ghost-backups/prerestart-20261211-061647`); chain process kept running (contract reused, anchors preserved); data untouched (existing exam EX-MM left as is).
+
+- **2026-12-11 live walkthrough (owner-approved):** EX-DEMO01 on live: 17/17 tests, 129/129 checks (docs/LIVE_WALKTHROUGH_REPORT.md). Live trustee keys T1–T5 now enrolled. `deploy/trustee_approve.sh N` = one trustee approves with their own keystore. Judge guide: docs/JUDGE_DEMO.md.
