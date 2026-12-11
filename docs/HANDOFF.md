@@ -875,3 +875,5 @@ forensics, dashboard or compliance logic. All requirements pending.
 - **Acceptance:** one fresh uninterrupted isolated run: 17/17 tests, 131/131 checks PASS, no unexpected network or console errors. Regression results are in the commit message.
 - **Live untouched**; still on the Phase 1 build. **Not verified:** physical camera QR scan, physical cable pull, the walkthrough on live.
 - **Paused by the owner until they verify the build:** `provision rebind`, Phase 2 items 5, 7–11, GhostReview/GhostScore/GhostVault.
+
+- **2026-12-11 live restart (owner-approved):** central and centres restarted on commit 154ced4 (backup `~/ghost-backups/prerestart-20261211-061647`); chain process kept running (contract reused, anchors preserved); data untouched (existing exam EX-MM left as is).
